@@ -1,0 +1,192 @@
+//! Right column: issue and PR lists, requests to the leader, and read requests from the leader.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::mpsc::Sender;
+
+use anyhow::{Result, anyhow, bail};
+use crossterm::event::MouseEventKind;
+use ratatui::Frame;
+use ratatui::layout::Position;
+
+use super::App;
+use super::jobs::respond;
+use super::popup::Popup;
+use crate::github::{self, Item, Kind, Look, Source};
+use crate::ipc::Reply;
+use crate::panel::{self, Click, Hits, List};
+use crate::search::{Entry, Search, Target};
+use crate::session::Input;
+
+/// The project and list being shown.
+type Page = (PathBuf, Kind);
+
+#[derive(Default)]
+pub struct GitHub {
+    pub source: Source,
+    lists: HashMap<Page, List>,
+    pub page: Page,
+    hits: Hits,
+    /// The page that was visible at the last draw.
+    shown: Option<Page>,
+}
+
+const PLAN: &str = "Read each one with Mandor's `issue read`, check the related code, then give me \
+a plan: what to change, the risks, and how to split it into workers. Wait for my agreement before \
+proposing workers. Answer in the language of the issues.";
+
+const REVIEW: &str = "Read each one with Mandor's `pr read` and `pr diff`, and check the related \
+code. Then report to me: bugs, risks, missing tests, and whether it is ready to merge. Do not \
+propose workers. Answer in the language of the PRs.";
+
+const FIX: &str = "Read each one with Mandor's `pr read`, `pr diff`, and `pr log`, and check the \
+related code. Then give me a plan to fix failed CI, conflicts, and review comments, or tell me that \
+nothing needs fixing. Wait for my agreement before giving work to workers. If a worker \
+already has the PR's branch, use it. Otherwise propose one with `worker new --pr`. \
+Answer in the language of the PRs.";
+
+impl App {
+    /// Right column for a leader. `false` if the open session is not a leader.
+    pub(super) fn draw_github(&mut self, f: &mut Frame) -> bool {
+        self.github.hits = Hits::default();
+        let shown = self.github.shown.take();
+        let area = self.areas.right;
+        let session = self.sessions.get(self.active);
+        let leader = session.and_then(|s| s.leader.as_deref());
+        let projects = leader.map_or(Vec::new(), |l| self.store.projects(l));
+        let Some(first) = projects.first() else {
+            return false;
+        };
+        if area.is_empty() {
+            return true;
+        }
+        if !projects.contains(&self.github.page.0) {
+            self.github.page.0 = first.clone();
+        }
+        let page = self.github.page.clone();
+        let opened = shown.as_ref() != Some(&page);
+        self.github.shown = Some(page.clone());
+        if self.items_of(&page).stale(opened) {
+            self.load(&page);
+        }
+        let list = self.github.lists.entry(page.clone()).or_default();
+        self.github.hits = panel::draw(f, area, &projects, &page, list);
+        true
+    }
+
+    fn items_of(&mut self, page: &Page) -> &mut List {
+        self.github.lists.entry(page.clone()).or_default()
+    }
+
+    /// The list being shown.
+    fn current(&mut self) -> &mut List {
+        self.items_of(&self.github.page.clone())
+    }
+
+    /// Fetch from GitHub in another thread.
+    pub(super) fn load(&mut self, page: &Page) {
+        if !self.items_of(page).start() {
+            return;
+        }
+        let (fetch, page) = (self.github.source.list, page.clone());
+        let job = move || (fetch(&page.0, page.1), page);
+        self.work(job, |app, (result, page)| {
+            app.items_of(&page).finish(result)
+        });
+    }
+
+    pub(super) fn right_mouse(&mut self, kind: MouseEventKind, pos: Position) -> bool {
+        if self.github.shown.is_none() {
+            return false;
+        }
+        match kind {
+            MouseEventKind::ScrollUp => {
+                let list = self.current();
+                list.first = list.first.saturating_sub(1);
+            }
+            // The lower limit is enforced when drawing.
+            MouseEventKind::ScrollDown => self.current().first += 1,
+            MouseEventKind::Down(_) => match self.github.hits.at(pos) {
+                Some(click) => {
+                    if let Err(e) = self.panel_click(click) {
+                        self.notice(&e);
+                    }
+                }
+                None => return false,
+            },
+            _ => return false,
+        }
+        true
+    }
+
+    fn panel_click(&mut self, click: Click) -> Result<()> {
+        match click {
+            Click::Project(path) => self.github.page.0 = path,
+            Click::Tab(kind) => self.github.page.1 = kind,
+            Click::Toggle(number) => self.toggle_item(number),
+            Click::Find => self.popups.push(Popup::Search(Search::items())),
+            Click::Refresh => self.load(&self.github.page.clone()),
+            Click::Plan => self.ask_leader("Plan these GitHub issues", PLAN)?,
+            Click::Review => self.ask_leader("Review these GitHub pull requests", REVIEW)?,
+            Click::Fix => self.ask_leader("Plan fixes for these GitHub pull requests", FIX)?,
+            Click::Merge => {
+                let checked = &self.current().checked;
+                let Some(number) = checked.first().copied().filter(|_| checked.len() == 1) else {
+                    bail!("Check exactly one PR to merge.");
+                };
+                self.ask_merge(self.github.page.0.clone(), number);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn toggle_item(&mut self, number: u64) {
+        self.current().toggle(number);
+    }
+
+    /// Content of the issue or PR search popup.
+    pub(super) fn item_entries(&self) -> Vec<Entry> {
+        let list = self.github.lists.get(&self.github.page);
+        let all = list.into_iter().flat_map(|l| l.items());
+        let entry = |i: &Item| Entry {
+            text: format!("#{} {}", i.number, i.title),
+            target: Target::Item(i.number),
+        };
+        all.map(entry).collect()
+    }
+
+    /// Ask the leader to do something for the checked issue or PR.
+    fn ask_leader(&mut self, what: &str, how: &str) -> Result<()> {
+        let page = self.github.page.clone();
+        let list = self.github.lists.get_mut(&page);
+        let list = list.filter(|l| !l.checked.is_empty());
+        let list = list.ok_or_else(|| anyhow!("Check at least one item first."))?;
+        let session = &mut self.sessions[self.active];
+        // Enter must not answer a dialog, or send text the user has not finished.
+        let input = session.screen().input();
+        match input {
+            _ if !session.alive() => bail!("The leader has stopped. Reopen it first."),
+            Input::Empty => {}
+            Input::Draft => bail!("The leader's input box has text. Send or clear it first."),
+            Input::Hidden => bail!("The leader is not ready. Check its screen first."),
+        }
+        let numbers: Vec<_> = list.checked.iter().map(|n| format!("#{n}")).collect();
+        let numbers = numbers.join(", ");
+        let project = page.0.file_name().unwrap_or_default().to_string_lossy();
+        // The title is left out, because someone else wrote it.
+        session.queue(&format!("{what} of project {project}: {numbers}. {how}"));
+        list.checked.clear();
+        Ok(())
+    }
+
+    /// A read request from the leader. Only for its own projects.
+    pub(super) fn look(&self, leader: &str, project: &str, look: Look, reply: Sender<Reply>) {
+        match self.store.project_path(leader, project) {
+            Err(e) => respond(&reply, Err(e)),
+            Ok(path) => {
+                let job = move || github::look(&path, &look);
+                self.work(job, move |_, result| respond(&reply, result));
+            }
+        }
+    }
+}

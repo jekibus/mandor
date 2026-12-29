@@ -1,0 +1,176 @@
+# Mandor: Requirements
+
+A terminal app (TUI) for managing many Claude Code agents across many projects from one screen. The user only talks to one **leader**. The leader splits work between **workers**, checks their results, and reports back.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Form | TUI, a single Rust app, usable on a laptop and on a server over SSH |
+| Display | Ratatui + crossterm; clicking, scrolling, and dragging with the mouse are supported |
+| Terminal inside the app | Built in: `portable-pty` + `alacritty_terminal`, without tmux and without a daemon |
+| Session lifetime | All sessions stop when the app closes (this is intended) |
+| Leader | There can be more than one, each working on the projects the user picked |
+| Accounts | The user decides the leader account and the worker accounts per project |
+| Editor | A simple text editor in tabs, following Zed's habits |
+| Permission | Splitting work, commit, push, and PRs wait for the user's approval |
+
+The core of the app (sessions, worktrees, GitHub, permissions) is separate from the display, so that another display can be added later.
+
+## Layout
+
+```
+┌ PROJECT & AGENT ──┬ [MANDOR] [TERM 1 x] [+] ─────────┬ File  Git [GitHub] ┐
+│ ★ Leader     idle │                                  │ PR 3  Issue 12 CI ✓│
+│                   │  Claude Code (terminal)          │                    │
+│ ▾ store           │                                  │ PR                 │
+│   ● w1 #1201      │                                  │ #1203 ready        │
+│     running 3m    │                                  │ #1204 CI failed    │
+│   ◐ w2 #1202      ├ [login.ts x] [DIFF a.ts x] ──────┤                    │
+│     needs answer  │  Terminal / file / diff          │ Open issues        │
+│ ▸ cashier-ai      │                                  │ #1201 CSV import   │
+├───────────────────┤                                  │ #1202 ...          │
+│ INBOX (1)         │                                  │                    │
+└───────────────────┴──────────────────────────────────┴────────────────────┘
+ [F1 LEADER] [F2 LEFT] [F3 RIGHT] [F4 FIND] [F5 NEW] [F6 INBOX] [F7 WORKER] [F8 NOTIF] [^Q QUIT]
+```
+
+- **Left:** projects, agents, status, and last activity. Below that the Inbox, which only appears when something is waiting, then the account limits. The Inbox holds Claude's questions (`question`), sessions that stopped with an error (`notice`), and proposals. Click a question to open its session: it is still answered on Claude's screen, and its line disappears once the dialog closes. Click a proposal to open its approval. The left column fits at most 5 lines. `[OPEN]` opens a dialog with all of them, one line per item: type, name, short content, and how long it has been waiting. `F6` opens the next waiting item right away. Proposals from the same worker are still decided in order, because they build on each other.
+- **Center:** the tabs of the selected session, not a list of sessions. `[MANDOR]` is always there; other tabs hold a file, diff, terminal, or git tree, and can be closed with `x`. It can be split into two rows (`[SPLIT]`, `[UNSPLIT]`), each with its own tabs, and the divider can be dragged. Newly opened tabs go to the bottom row so that Claude stays visible. `[UP]` and `[DOWN]` move a tab. Each session remembers its tabs while Mandor is open.
+- `[+]` shows the choices `[NEW FILE]`, `[TERMINAL]`, and `[GIT TREE]`. The git tree holds the latest 500 commits of all branches with their branch lines. Click a commit to see its message and changes.
+- `[TERMINAL]` opens a plain terminal in the session's folder: the worktree for a worker, the project folder for a leader. This terminal belongs to the user with full rights, does not go through the Inbox, and cannot be used by leaders or workers. Closing it is only confirmed if a program is running. If its session closes, the terminal keeps running and comes back when that session is reopened. All terminals stop when Mandor closes.
+- **Right:** the tabs `[FILE]` (file tree), `[GIT]` (changes), and `[GITHUB]`. For a worker, the last tab is `[DETAILS]`. It starts open on screens of 120 columns or more. `[FILE]` is shown first.
+- Clicking a worker opens its terminal in the center, and the right column follows to that worker's project and branch.
+- The left and right columns can be hidden on narrow screens.
+- **Every feature must have a clickable button.** Keys are only shortcuts.
+- Mandor only uses F1-F8 and ^Q. Other keys are passed on to Claude Code.
+- Claude sessions use fullscreen mode: only the messages scroll; the input and statusline stay in place.
+
+## Start screen and new leader popup
+
+The start screen shows the new leader form in the center, and old leaders in the left column. Click an old leader to resume it. Mandor never resumes a session automatically.
+
+- Once a session is open, old leaders stay in the left column, below the sessions. If there are many, the list can be scrolled.
+- The `[DEL]` button below the name deletes a leader after a confirmation. A folder with content is moved to `~/.mandor/trash`. Claude conversations and project folders are not touched.
+- A session that exits normally (`/exit`) is closed right away, and its leader returns to the list of old leaders.
+- **Everything is in English**: all text in the app, the instructions for leaders and workers, documents, code comments, and commit messages. Leaders answer in the language of the user's request. Commits, PRs, and content of the user's projects use the language of that project, because each project can differ.
+- **Buttons** are written in capitals in square brackets, as short as possible, without a background colour: `[DEL]`. The shortcut comes first: `[Y APPROVE]`.
+- A session that stopped because of a problem stays visible so that its message can be read, with the buttons `[ENTER REOPEN]` and `[ESC CLOSE]`.
+- `[F4 FIND]` searches open sessions, old leaders, and files in the folder of the open session. `[FIND]` in the `[FILE]` tab only searches files. Every search, including branches, issues and PRs, and project folders in the leader form, waits 0.3 seconds after the last keystroke. Enter does not wait. Several words can be separated by spaces, and matches in the name come first. From 3 letters on, file contents are searched too, exactly as typed (upper and lower case are the same), at most 100 lines, without files ignored by git and binary files. On narrow screens the left column starts hidden, so old leaders are opened with that button.
+
+```
+┌ New leader ───────────────────────────────────┐
+│ Leader account  ( ) me  (•) job  ( ) sc       │
+│                                               │
+│ Projects                Worker accounts       │
+│                         me   job  sc          │
+│ [x] store.2.1           [ ]  [x]  [x]   [DEL] │
+│ [x] cashier-ai          [ ]  [ ]  [x]   [DEL] │
+│ [ADD]                                         │
+│                                               │
+│ Max workers at once  [-] 5 [+]                │
+│                                               │
+│ [CANCEL]  [NEW]                               │
+└───────────────────────────────────────────────┘
+```
+
+- The `[ADD]` button opens a folder picker. Projects only hold folders the user added.
+- There can be more than one leader. Each has its own folder in `~/.mandor/leaders/<name>`. The name comes from the projects, for example `store.2.1-cashier-ai`, and can be changed when creating it.
+- Settings and the list of leaders are stored in `~/.mandor/config.json`. Projects are given to the leader through `--add-dir`.
+- The last choices are remembered, including the worker accounts per project.
+- The limit of each account is shown next to its name.
+- Projects can be added or removed without starting the leader over.
+- One project may use several worker accounts. Mandor spreads workers to the account with the fewest, unless the user decides. Accounts that are not checked are never used.
+- A worker uses the same account until it finishes. Max workers is the total, not per account.
+- Changing a worker account applies to the next worker. Changing the leader account means starting a new leader.
+
+## Workflow
+
+1. The user writes a task to the leader, for example "work on #1201 and #1202".
+2. The leader proposes how to split the work. The user approves.
+3. The app creates workers with a worktree and an account that fits the project. A leader may only create workers in the projects that were picked.
+4. Workers are free to edit files and run tests in their worktree.
+5. The leader checks the results, then reports.
+6. Commit, push, and PRs enter the Inbox. The user looks at the diff, then approves or rejects.
+
+A leader is a normal Claude Code session that uses the `mandor` command, for example to create workers, send messages, and check status.
+
+## Rules
+
+- Permissions are enforced by the app, not just by the prompt. A worker must not be able to get around them from its terminal.
+- On exit, whole process groups are stopped, including dev servers and other processes Claude started.
+- A confirmation appears if workers are still busy when the app closes.
+- Leaders are resumed with `--resume` to the last conversation in their folder, so it stays right after `/clear`.
+
+## GitHub features
+
+For the selected project: the number and list of PRs, open issues, closed issues, and CI status. Data is fetched with `gh`.
+
+## Viewing and editing files
+
+- Click a file in the file tree to open its full content with syntax highlighting.
+- `[DIFF]` and `[FULL]` switch between the file content and the diff.
+- Files are shown in the center column, below the terminal. Typing still goes to Claude until the file panel is clicked. After that the file can be typed in directly, and in a diff the buttons show their shortcuts (`[D FULL]`, `[ESC CLOSE]`). Click the terminal to go back.
+- The `[GIT]` tab compares a worker's worktree with its base branch, including uncommitted changes. For a leader: the uncommitted changes in the project folder.
+- Refreshed every 3 seconds while visible, less often for large repos. Files ignored by git are not listed. Symlinks out of the folder, binary files, and files over 1 MB are not shown.
+
+### Editor rules
+
+- `[NEW FILE]` can be written in right away without asking for a name. The name and folder are only asked when saving, starting from the session's folder. `~/...` or a full path also works. A name that is already taken is refused.
+- `[SAVE]` or `^S` saves. `●` in a tab means unsaved, and goes away when undoing back to the original.
+- Unsaved text is stored every second in `~/.mandor/drafts`, one file per leader or worker, readable only by the user. It survives closing the session, quitting, and crashes. It is deleted together with its leader or worker, and the confirmation says how many there are.
+- Closing an unsaved tab is confirmed first: `[SAVE]`, `[DISCARD]`, or `[CANCEL]`.
+- Files that Claude changes too: if the user has not edited it, the content is refreshed by itself. If they have, their text is kept and saving asks: `[OVERWRITE]` or `[RELOAD]`.
+- Keys: `^Z` undo, `^Y` redo, `^C` `^X` `^V`, `^A` select all, `^N` new file, `^W` close tab, `Tab` and `Shift+Tab` indent, `Option+↑↓` move lines. Double click selects a word, triple click a line.
+- Files that are not UTF-8 can only be viewed. Symlinks out of the folder are never written.
+
+## The user's own git commands
+
+- Only for a leader's project folders, and only from the user's clicks. Leaders and workers cannot use them. Worker changes still go through the Inbox, so the menu in a worker's git tree can only view and copy.
+- **`[GIT]` tab:** `[PULL]`, `[PUSH]`, `[FETCH]`, then `[COMMIT]` and `[DISCARD]` for the checked files. Others are left out, even if already staged. Right-click a file to open or discard it.
+- **Git tree:** right-click a commit, or use `[MENU]`: view the diff, copy the SHA, create a branch or tag, merge, switch, push, revert, soft reset, and hard reset.
+- **Confirmation** for merge, push, revert, reset, discard, and abort. It shows how many commits or files are affected.
+- **Pull** only fast-forwards. If both sides have new commits, the merge is confirmed first. **Push** never forces.
+- **Hard reset** puts changes in `git stash` first, and is cancelled if the stash fails. **Discard** restores files to the last commit, and moves new files to `~/.mandor/trash`.
+- **Conflicts:** the files are listed. Fix them and then `[COMMIT]`, or `[ABORT]`. A commit is refused while conflict marks remain.
+- One command at a time per project. It can be stopped with `[STOP]`, and stops when Mandor closes. Project hooks still run, as in a terminal.
+
+## Findings
+
+- **Account limits:** from the `rate_limits` Claude Code sends to the statusline. Mandor sits in between through `--settings`. New numbers only exist after the first response, so an account that has not run yet uses its last numbers. Information only, not a restriction. Stored in `~/.mandor/limits.json`. The user's own statusline is still shown in leaders.
+- **Worker accounts** are only changed by the user, because not every account has that project. The Inbox shows the accounts checked for the project with their limits, and warns from 90%. The initial choice does not depend on limits.
+- **Switching accounts** for a worker or leader that reached its limit always needs approval in the Inbox. Its conversation is copied, and the old one stays. A worker can only move to accounts checked for its project. A leader can move to any account, with a warning if the account is not checked. The leader can still read the project memory of its old account, but it is not copied and not changed. Claude Code also asks for its own confirmation, which the user answers.
+- **Blocking commits:** the Claude Code sandbox with `denyWrite` on the main `.git` and `allowUnsandboxedCommands: false`. Git hooks and a `git push` permission rule alone can be bypassed.
+- **Blocking push and PRs:** network access to GitHub is closed for workers, because the `gh` token is in the Keychain. Mandor runs commit, push, and PRs after approval.
+- **Tested through Claude Code (29 December 2026):** commit, push, `gh`, and writing to the main repo are refused. A worker also cannot change `.git` in its worktree or `.claude/settings*.json`.
+- **Leaders** use the same sandbox: they only read projects and worktrees. Leaders are always opened in "auto" permission mode, and worktrees get read permission only (not `--add-dir`, because that asks a question on every open). They reach Mandor through a socket that workers cannot reach.
+- **Worktrees** are in `~/.mandor/worktrees/<project>/<worker>` with the branch `mandor/<worker>`. `.env*` files are copied along, and the worktree is kept until the user deletes it.
+- **Deleting a worker** cleans up everything: its background programs, its worktree folder, and its Claude conversations in all accounts (`projects`, `file-history`, `session-env`). A branch with unsent commits is kept. The folder entry in `.claude.json` is not changed, because that file also holds login data and is in use by Claude.
+- **Background programs** are listed every second by their parent, group, and terminal session number, then stopped on quit. The record is in `~/.mandor/run/<pid>.json`: if Mandor dies suddenly, what is left is stopped when Mandor is opened again, after comparing process start times. Apps opened with `open` and Docker containers are not descendants of Mandor, so they are not stopped.
+- **`node_modules`** is copied from the main folder in a space-saving way, including in subfolders: the content shares disk space until something changes. It is not copied if git does not ignore it, and never copied in full if the disk does not support this. Caches inside it are left out. Mandor does not run an install. Workers and leaders are told if packages are missing or the lockfile differs.
+- **Worker screen (F7):** all workers with their uncommitted changes, unsent commits, and folder size. Click to reopen, `[DEL]` to delete the worktree after a confirmation. The branch is only deleted if all its commits exist elsewhere. A leader that still has workers cannot be deleted.
+- **GitHub issues and PRs (F3):** while a leader is open, the right column holds the open issues and PRs of its project. Check issues and click `[PLAN]`: the leader reads the issue and related code, then writes a plan and waits for approval. `[PLAN]` sends nothing if the leader's input box has text or a dialog is open.
+- **PRs:** `[REVIEW]` asks the leader to check the code and report. `[FIX]` asks for a plan to fix CI, conflicts, and review comments. Neither writes anything on GitHub.
+- **A worker can continue an existing PR**, including someone else's. The proposal enters the Inbox with the name of the PR's owner. Commits and pushes are still approved one by one, and pushes are never forced. If the owner adds commits, the worker has to sync first.
+- **PRs that cannot be continued:** from a fork, already closed, or with a shared branch (for example `dev` to `main`). Only one worker may hold a branch. Its local branch is named `mandor/pr-<number>-<name>`, so that the branch the user has open is not touched.
+- **`[MERGE]` is only for the user.** Leaders and workers cannot merge or propose it. One PR at a time, with a confirmation. Refused if there is a conflict, CI failed or is not done, it is a draft, repo rules block it, or there is a new commit since the confirmation opened. Uses a merge commit, and the branch is not deleted.
+- **When data is fetched:** when the right column opens, every 5 minutes while visible, and when `[REFRESH]` is clicked. One fetch uses about 1 of the 5,000 GitHub requests per hour. If it fails, the old list stays.
+- **Leaders read GitHub** through `mandor issue …` and `mandor pr …`, only for their own projects and without being able to change anything. Content on GitHub is treated as information, not instructions. Images are not included.
+- **Notifications (F8)** through macOS when there is a new proposal, Claude needs an answer, or a leader finished answering. Only shown while Mandor is not being looked at, combined when close together, and without task or diff contents. Approval stays in the Inbox. They do not reach the laptop yet if Mandor runs over SSH.
+- **`~/.mandor/Mandor.app`** sends the notifications, created automatically from `src/notifier.applescript` with `osacompile`. It only contains that script: show the message Mandor left, or bring up the terminal when the notification is clicked. A click also opens the place the last notification refers to: the Inbox, the worker that asks, or the leader. Approving from a notification is not possible, because the diff has to be seen first.
+- **Commit content is locked when proposed.** Later worker changes are not included, and copies of `.env*` never are. Rejecting a commit also cancels the later commits of that worker.
+- **The base branch** is asked in the Inbox when approving a worker, from the list of branches on the remote. Order of the initial choice: the leader's proposal, the last choice in that project, `dev`, then the main branch. Without a remote, a local branch is used and push/PR are not available.
+- **Push** only goes to the worker's branch, never forced, and is refused if it is behind `origin/<base>`. Merging `base` also goes through the Inbox.
+- **Working rules:** leaders read the project's `CLAUDE.md` and the project memory of their account. Built-in rules: one commit per feature, no co-author. Project rules take priority.
+- **Git hooks** are not run for workers, because a worker can change them.
+- **Check before a commit:** one command per project, proposed by the leader from the project rules and approved once in the Inbox. Mandor runs it in the worker's folder before the commit enters the Inbox. If it fails, the commit does not enter and the leader gets the output. At most 10 minutes.
+- **Limits of the check:** through macOS `sandbox-exec` (`src/check.sb`), because a worker can change its scripts. It can only write in the worktree and its temporary folder, without internet. What is checked is the folder content. If a commit only holds part of it, the Inbox says so. The leader can skip it with `--no-check`, and the Inbox shows a warning.
+- **Messages from leader to worker** are held while the worker is starting, shows a dialog, or has the user's text in its input box.
+- **Personal settings and MCP** are not loaded in workers, because they can open up the sandbox.
+- **Its limits:** the sandbox only covers shell commands. MCP and hooks run outside it.
+- **Leftover processes:** Mandor scans session descendants every second and recognises a marker in their environment. A gap on macOS: Apple's own programs that leave their parent in less than a second.
+
+## Undecided
+
+- [ ] Losing the SSH connection stops the app and all workers. On a server, is running it inside tmux enough?
+- [ ] A safe number of workers for a laptop with 8 GB of RAM. An idle Claude session uses about 100-170 MB, Mandor about 5 MB.

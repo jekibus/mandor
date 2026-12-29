@@ -1,0 +1,38 @@
+; Limits for the project check. A worker can change its scripts, so the rules are as
+; strict as the worker sandbox: only write in the worktree, no outgoing network.
+(version 1)
+(allow default)
+
+(deny file-write*)
+(allow file-write* (subpath (param "WORKTREE")) (subpath (param "TEMP")))
+(allow file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty")
+  (literal "/dev/dtracehelper"))
+(deny file-write*
+  (literal (param "WORKTREE"))
+  (subpath (string-append (param "WORKTREE") "/.git"))
+  (literal (string-append (param "WORKTREE") "/.mcp.json"))
+  (subpath (string-append (param "WORKTREE") "/.claude")))
+
+; Test servers on this laptop are fine. The internet and sockets of other programs are not.
+(deny network*)
+(allow network-bind network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote ip "localhost:*"))
+(allow network* (subpath (param "WORKTREE")) (subpath (param "TEMP")))
+
+; Must not make other programs act outside this sandbox.
+(deny appleevent-send)
+(deny lsopen)
+(deny job-creation)
+(deny signal)
+(allow signal (target same-sandbox))
+(deny mach-lookup)
+(allow mach-lookup
+  (global-name "com.apple.system.opendirectoryd.libinfo")
+  (global-name "com.apple.system.opendirectoryd.membership")
+  (global-name "com.apple.system.notification_center")
+  (global-name "com.apple.system.logger")
+  (global-name "com.apple.logd")
+  (global-name "com.apple.diagnosticd")
+  (global-name "com.apple.trustd.agent")
+  (global-name "com.apple.FSEvents")
+  (global-name "com.apple.SystemConfiguration.configd"))

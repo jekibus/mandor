@@ -1,0 +1,283 @@
+//! Popups stacked on top of the screen, and how they are closed.
+
+mod answer;
+
+use crossterm::event::{KeyCode, KeyEvent, MouseEvent, MouseEventKind};
+use ratatui::Frame;
+use ratatui::layout::{Position, Rect};
+
+use super::App;
+use super::manage::warning;
+use super::merge::MergePopup;
+use crate::bar::Action;
+use crate::cleanup::State;
+use crate::editor::ask::Ask;
+use crate::form::Form;
+use crate::gitops::popup::GitPopup;
+use crate::inbox::{InboxPopup, all};
+use crate::limits;
+use crate::manager::Manager;
+use crate::search::{Kind, Search};
+use crate::store::Worker;
+use crate::view::{self, Buttons};
+
+pub enum Popup {
+    Search(Search),
+    Form(Box<Form>),
+    Quit(Buttons),
+    Inbox(InboxPopup),
+    /// Everything that is waiting, with details.
+    All(all::List),
+    Workers(Manager),
+    /// The worker to delete, and its state when asked.
+    DeleteWorker(Box<(Worker, State)>, Buttons),
+    /// Name of the leader to delete.
+    Delete(String, Buttons),
+    /// A terminal that is still running something.
+    CloseTerm(u64, Buttons),
+    Merge(MergePopup),
+    /// A file that is not saved yet.
+    Ask(Box<Ask>),
+    /// Menus and confirmations for git commands.
+    Git(Box<GitPopup>),
+    /// Details of account limits.
+    Limits(limits::Hits),
+    /// An error message.
+    Notice(String, Buttons),
+}
+
+impl App {
+    /// Close the top popup. With no session open, the start screen holds the new leader form.
+    pub fn close_popup(&mut self) {
+        self.popups.pop();
+        self.show_home();
+    }
+
+    pub(super) fn show_home(&mut self) {
+        if self.popups.is_empty() && self.sessions.is_empty() {
+            self.open_form();
+        }
+    }
+
+    pub(super) fn open_form(&mut self) {
+        let is_form = |p: &Popup| matches!(p, Popup::Form(_));
+        if !self.popups.last().is_some_and(is_form) {
+            let choices = self.store.choices().clone();
+            let home = self.sessions.is_empty();
+            let form = Form::new(choices, self.store.accounts(), self.store.home(), home);
+            self.popups.push(Popup::Form(Box::new(form)));
+        }
+    }
+
+    pub(super) fn notice(&mut self, error: &anyhow::Error) {
+        let text = format!("{error:#}");
+        self.popups.push(Popup::Notice(text, Buttons::default()));
+    }
+
+    pub(super) fn draw_popups(&mut self, f: &mut Frame) {
+        let alive = self.sessions.iter().filter(|s| s.alive()).count();
+        let terminals = self.count_terminals();
+        let workers = self.alive_workers();
+        if let Some(Popup::Search(Search { kind, .. })) = self.popups.last()
+            && matches!(kind, Kind::Open | Kind::File)
+        {
+            self.load_files();
+        }
+        self.debounce();
+        self.search_texts();
+        let entries = self.found(self.seeks());
+        let middle = self.areas.center;
+        let busy = !self.git.running.is_empty();
+        let (accounts, costs) = (self.accounts(), self.costs());
+        let waiting = self.waiting_entries();
+        let unsaved = match self.popups.last() {
+            Some(Popup::Delete(name, _)) => self.count_unsaved(&format!("leader {name}")),
+            Some(Popup::DeleteWorker(asked, _)) => {
+                self.count_unsaved(&format!("worker {}", asked.0.session_id))
+            }
+            Some(Popup::Quit(_)) => self.all_unsaved(),
+            _ => 0,
+        };
+        for popup in &mut self.popups {
+            match popup {
+                Popup::All(list) => list.draw(f, &waiting),
+                Popup::Search(search) => search.draw(f, &entries),
+                Popup::Form(form) => form.draw(f, middle, &self.limits),
+                Popup::Inbox(popup) => {
+                    if let Some(p) = self.inbox.first() {
+                        popup.draw(f, p, &accounts, self.inbox.len());
+                    }
+                }
+                Popup::Workers(manager) => manager.draw(f, &workers),
+                Popup::DeleteWorker(asked, buttons) => {
+                    let (worker, state) = &**asked;
+                    let alive = workers.contains(&worker.session_id);
+                    let text = warning(state, &worker.branch, alive, unsaved);
+                    let title = format!(" Delete worker {}? ", worker.name);
+                    *buttons = view::confirm(f, &title, &text, "[Y DEL]");
+                }
+                Popup::Quit(buttons) => {
+                    let mut text = format!("Will be stopped. Running sessions: {alive}.");
+                    if terminals > 0 {
+                        text += &format!("\nOpen terminals: {terminals}.");
+                    }
+                    if busy {
+                        text += "\nA git command is still running.";
+                    }
+                    if unsaved > 0 {
+                        text += &format!("\nUnsaved files: {unsaved}, kept for next time.");
+                    }
+                    *buttons = view::confirm(f, " Quit Mandor? ", &text, "[Y QUIT]");
+                }
+                Popup::Delete(name, buttons) => {
+                    let mut text = "The conversation in Claude is not deleted.".to_string();
+                    if unsaved > 0 {
+                        text += &format!("\nUnsaved files that will be LOST: {unsaved}.");
+                    }
+                    *buttons = view::confirm(f, &format!(" Delete {name}? "), &text, "[Y DEL]");
+                }
+                Popup::CloseTerm(_, buttons) => {
+                    let text = "A program is still running in it and will be stopped.";
+                    *buttons = view::confirm(f, " Close this terminal? ", text, "[Y CLOSE]");
+                }
+                Popup::Merge(popup) => popup.draw(f),
+                Popup::Ask(ask) => ask.draw(f),
+                Popup::Git(popup) => popup.draw(f),
+                Popup::Limits(buttons) => *buttons = limits::popup(f, &self.limits, &costs),
+                Popup::Notice(text, buttons) => *buttons = view::confirm(f, " Failed ", text, ""),
+            }
+        }
+    }
+
+    pub(super) fn popup_key(&mut self, k: &KeyEvent, action: Option<Action>) {
+        // Enter picks from what was typed, not from the list before the delay.
+        if let (Some(Popup::Search(search)), KeyCode::Enter) = (self.popups.last_mut(), k.code) {
+            search.apply();
+        }
+        let entries = self.found(self.seeks());
+        match (self.popups.last_mut(), action) {
+            (Some(Popup::Form(_)), Some(action)) => self.run(action),
+            (Some(Popup::Search(_)), Some(Action::Quit)) => self.run(Action::Quit),
+            (Some(Popup::Search(search)), _) => {
+                let outcome = search.on_key(k, &entries);
+                self.searched(outcome);
+            }
+            (Some(Popup::Form(form)), None) => {
+                let outcome = form.on_key(k);
+                self.filled(outcome);
+            }
+            (Some(Popup::Inbox(popup)), _) => {
+                let choice = popup.on_key(k);
+                self.chosen(choice);
+            }
+            (Some(Popup::Ask(ask)), _) => {
+                let choice = ask.on_key(k);
+                self.answered(choice);
+            }
+            (Some(Popup::Git(popup)), _) => {
+                let answer = popup.on_key(k);
+                self.git_answered(answer);
+            }
+            (Some(Popup::All(list)), _) => {
+                let outcome = list.on_key(k);
+                self.listed(outcome);
+            }
+            (Some(Popup::Workers(manager)), _) => {
+                let outcome = manager.on_key(k);
+                self.managed(outcome);
+            }
+            (Some(Popup::Limits(hits)), _) if matches!(k.code, KeyCode::Char('1'..='9')) => {
+                if let Some(session) = hits.switch_key(k.code) {
+                    self.ask_switch(session);
+                }
+            }
+            (Some(Popup::Quit(_)), _) if k.code == KeyCode::Enter => self.quit = true,
+            _ => match k.code {
+                KeyCode::Char('y' | 'Y') => self.confirmed(),
+                KeyCode::Char('n' | 'N') | KeyCode::Esc => self.close_popup(),
+                _ => {}
+            },
+        }
+    }
+
+    /// Returns `false` if the click was not for the popup, for example in the left column.
+    pub(super) fn popup_mouse(&mut self, m: &MouseEvent) -> bool {
+        let pos = Position::new(m.column, m.row);
+        let down = matches!(m.kind, MouseEventKind::Down(_));
+        let entries = self.found(self.seeks());
+        match self.popups.last_mut() {
+            None => return false,
+            Some(Popup::Form(form)) => {
+                if !form.area.contains(pos) {
+                    return false;
+                }
+                let outcome = form.on_mouse(m);
+                self.filled(outcome);
+            }
+            Some(Popup::Search(search)) => {
+                let outcome = search.on_mouse(m, &entries);
+                self.searched(outcome);
+            }
+            Some(Popup::Inbox(popup)) => {
+                let choice = popup.on_mouse(m);
+                self.chosen(choice);
+            }
+            Some(Popup::All(list)) => {
+                let outcome = list.on_mouse(m);
+                self.listed(outcome);
+            }
+            Some(Popup::Workers(manager)) => {
+                let outcome = manager.on_mouse(m);
+                self.managed(outcome);
+            }
+            Some(Popup::Limits(hits)) if down => {
+                if let Some(session) = hits.switch_at(pos) {
+                    self.ask_switch(session);
+                } else if hits.close.contains(pos) {
+                    self.close_popup();
+                }
+            }
+            Some(Popup::Limits(_)) => {}
+            Some(Popup::Git(popup)) => {
+                let answer = popup.on_mouse(m);
+                self.git_answered(answer);
+            }
+            Some(Popup::Ask(ask)) => {
+                let choice = ask.click(pos).filter(|_| down);
+                self.answered(choice);
+            }
+            Some(
+                Popup::Quit(b)
+                | Popup::DeleteWorker(_, b)
+                | Popup::Delete(_, b)
+                | Popup::CloseTerm(_, b)
+                | Popup::Notice(_, b)
+                | Popup::Merge(MergePopup { buttons: b, .. }),
+            ) => {
+                if down && b.yes.contains(pos) {
+                    self.confirmed();
+                } else if down && b.no.contains(pos) {
+                    self.close_popup();
+                }
+            }
+        }
+        true
+    }
+}
+
+/// Keys that still work while a popup is open are handled in `popup_key`;
+/// the button bar follows the same rules through this function.
+pub fn bar_works(popup: Option<&Popup>, action: Action) -> bool {
+    match popup {
+        None | Some(Popup::Form(_)) => true,
+        Some(Popup::Search(_)) => action == Action::Quit,
+        Some(_) => false,
+    }
+}
+
+pub fn covers(popup: Option<&Popup>) -> Rect {
+    match popup {
+        Some(Popup::Form(form)) => form.area,
+        _ => Rect::ZERO,
+    }
+}

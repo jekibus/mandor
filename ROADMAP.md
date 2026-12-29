@@ -1,0 +1,84 @@
+# Roadmap
+
+## 0. Prototype
+- [x] Sidebar with 2 clickable sessions
+- [x] Claude Code displays correctly: colours, statusline, typing, scrolling, resizing
+- [x] No processes left behind after the app closes
+
+## 1. Multi-project terminal
+- [x] App text, docs, code comments, and commit messages in English; short buttons in square brackets
+- [x] 3-column layout with a top and bottom split
+- [x] Inbox list in the left column
+- [x] Tabs per session in the center column (Mandor, files, diffs), in one or two rows with a draggable divider
+- [x] Plain terminal tabs in the session's folder, opened with `[+]`
+- [x] Git tree tab: commit history with branch lines, click a commit to see its changes
+- [x] Claude's questions enter the Inbox, and disappear once answered on its screen
+- [x] `[OPEN]` dialog: everything that is waiting, one line per item, scrollable
+- [x] New leader popup: accounts, projects, max workers
+- [x] Leader name from its projects, can be changed
+- [x] One project can use several worker accounts
+- [x] Resume the last session
+- [x] List of old leaders on the start screen and in the left column
+- [x] Choice to reopen or close when Claude stops
+- [x] Delete old leaders from the list
+- [x] Clickable button bar, F1-F4, and ^Q
+- [x] Show and hide the left and right columns
+- [x] Find sessions
+- [x] Find files with `[F4 FIND]` and `[FIND]` in the `[FILE]` tab
+- [x] Find text in files in the same popup, and open it right at the line
+- [ ] Find projects
+- [x] Fullscreen mode for Claude sessions
+- [ ] Copy text over SSH and in shell sessions
+
+## 2. GitHub and files
+- [x] List of open issues in the right column, pick some and send `[PLAN]` to the leader
+- [x] Leaders read issues, PRs, diffs, and CI logs (read-only)
+- [x] List of open PRs with CI, conflict, and review status, plus `[REVIEW]` `[FIX]` `[MERGE]`
+- [x] Workers continue the branch of an existing PR, so that `[FIX]` works for anyone's PR
+- [x] Try a real `[MERGE]` on GitHub (test repo)
+- [x] The user's own git commands: pull, push, fetch, commit, and discard in the `[GIT]` tab, and a right-click menu in the git tree
+- [ ] Stash, delete branch, and rebase from the git menu
+- [ ] Closed issues and PRs in the right column
+- [x] `[GIT]` and `[FILE]` tabs in the right column: changes, file tree, coloured file contents, and diffs below the terminal
+- [x] Drag to change the height of the file panel
+
+## 3. Workers
+- [x] A worktree per worker, accounts spread evenly over the checked ones
+- [x] `node_modules` copied in a space-saving way (APFS clone) to the worktree, with a note if the lockfile differs
+- [x] Background programs stop on quit and when a worker is deleted, including leftovers after a crash
+- [x] Deleting a worker also deletes its Claude conversations
+- [ ] Try installing packages from inside the worker sandbox, for branches with different packages
+- [x] Worker status in the sidebar
+- [x] Sandbox tested through Claude Code: commit and push refused, MCP restricted
+- [x] Reopen and delete old workers from the screen, with a warning for uncommitted changes
+- [x] Choose the worker's base branch in the Inbox, remembered per project
+- [x] Mark workers that need the user's answer, also while their permission dialog blinks
+- [x] A leader that still has workers cannot be deleted
+
+## 4. Leader
+- [x] The `mandor` command for leaders
+- [x] Approval of how work is split
+- [x] Permission Inbox for commit, push, and PR
+- [x] Leaders read CLAUDE.md and project memory
+- [x] Try creating a real PR on GitHub (test repo)
+- [x] Reopened leaders no longer ask about the worktree folder (read permission is enough)
+- [x] Leaders are always opened in "auto" permission mode
+- [ ] Extra instructions from the user for all leaders
+- [x] Check before a commit: Mandor runs the project's command in a sandbox, a failure keeps it out of the Inbox
+- [x] Messages to a worker are held until its input box is ready, so that they are not lost and do not answer a permission dialog
+- [x] `mandor --help` for old leaders, because Claude keeps the guide from when its conversation was created
+- [ ] Try the check before a commit in a large project (`bun run check`): duration, RAM, and whether it passes in the sandbox
+
+## 5. Extras
+- [x] Cost and limits per account in the left column, details popup, and new leader form
+- [x] Choose the worker account in the Inbox, with a warning if it is almost used up. Mandor never changes it by itself
+- [x] Move a worker or leader to another account when its limit is reached, or with `[SWITCH]` in the limits popup. Always through the Inbox
+- [x] A leader that switched accounts can still read the project memory of its old account. Not copied, because each account has its own memory that could clash
+- [x] Laptop notifications, can be turned off (F8)
+- [x] Clicking a notification opens the terminal, through `~/.mandor/Mandor.app` (from `src/notifier.applescript`)
+- [x] Clicking a notification opens the Inbox, worker, or leader right away
+- [ ] Reply to a leader from a notification (needs a Swift app), to be decided after trying it
+- [ ] Notifications when Mandor runs over SSH
+- [x] Create and edit files in tabs, like Zed. Unsaved ones are marked `●` and survive closing the session
+- [x] `[OVERWRITE]` and `[RELOAD]` when the edited file was also changed by Claude
+- [ ] Editor: multi-cursor, autocomplete, find in file, and automatic formatting

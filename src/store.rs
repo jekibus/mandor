@@ -1,0 +1,188 @@
+//! Mandor's settings in `~/.mandor`: projects, accounts, and the list of leaders.
+
+mod launch;
+mod leaders;
+mod workers;
+
+use std::collections::HashMap;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Deserializer, Serialize};
+
+use crate::claude;
+use crate::worker::Link;
+
+pub use self::workers::{Pr, Task, Worker};
+
+pub const MAX_WORKERS: u8 = 8;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Project {
+    pub path: PathBuf,
+    pub enabled: bool,
+    /// Accounts workers may use. Old settings only held one account.
+    #[serde(alias = "worker_account", deserialize_with = "one_or_many")]
+    pub worker_accounts: Vec<String>,
+}
+
+/// Leaders that were created, kept so that their conversation can be resumed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Leader {
+    pub name: String,
+    pub account: String,
+    pub session_id: String,
+    pub projects: Vec<Project>,
+    pub max_workers: u8,
+    /// Accounts used before. Their project memory may still be read.
+    #[serde(default)]
+    pub past_accounts: Vec<String>,
+    /// Last opened, in seconds since 1970.
+    #[serde(default)]
+    pub opened_at: u64,
+}
+
+/// Choices in the new leader popup.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Choices {
+    pub leader_account: String,
+    pub projects: Vec<Project>,
+    pub max_workers: u8,
+}
+
+impl Default for Choices {
+    fn default() -> Self {
+        Self {
+            leader_account: String::new(),
+            projects: Vec::new(),
+            max_workers: 5,
+        }
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Config {
+    choices: Choices,
+    leaders: Vec<Leader>,
+    workers: Vec<Worker>,
+    /// Last base branch for each project.
+    bases: HashMap<PathBuf, String>,
+    /// Check command before a commit for each project.
+    checks: HashMap<PathBuf, String>,
+    /// Laptop notifications are turned off.
+    muted: bool,
+}
+
+pub struct Store {
+    base: PathBuf,
+    home: PathBuf,
+    config: Config,
+    /// Absent in UI tests.
+    pub link: Option<Link>,
+}
+
+impl Store {
+    pub fn load(home: &Path, base: &Path) -> Result<Self> {
+        let file = base.join("config.json");
+        let config = match fs::read(&file) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .with_context(|| format!("{} is damaged", file.display()))?,
+            Err(e) if e.kind() == ErrorKind::NotFound => Config::default(),
+            Err(e) => return Err(e).with_context(|| format!("cannot read {}", file.display())),
+        };
+        Ok(Self {
+            base: base.to_path_buf(),
+            home: home.to_path_buf(),
+            config,
+            link: None,
+        })
+    }
+
+    pub fn base(&self) -> &Path {
+        &self.base
+    }
+
+    pub fn home(&self) -> &Path {
+        &self.home
+    }
+
+    pub fn choices(&self) -> &Choices {
+        &self.config.choices
+    }
+
+    pub fn muted(&self) -> bool {
+        self.config.muted
+    }
+
+    pub fn set_muted(&mut self, muted: bool) -> Result<()> {
+        self.config.muted = muted;
+        self.save()
+    }
+
+    pub fn check(&self, project: &Path) -> Option<&String> {
+        self.config.checks.get(project)
+    }
+
+    pub fn set_check(&mut self, project: &Path, command: Option<String>) -> Result<()> {
+        match command {
+            Some(command) => self.config.checks.insert(project.into(), command),
+            None => self.config.checks.remove(project),
+        };
+        self.save()
+    }
+
+    pub fn accounts(&self) -> Vec<String> {
+        claude::accounts(&self.home)
+    }
+
+    /// Write to a temporary file first, so that the settings do not break if interrupted.
+    fn save(&self) -> Result<()> {
+        fs::create_dir_all(&self.base)?;
+        let file = self.base.join("config.json");
+        let temp = self.base.join("config.json.tmp");
+        fs::write(&temp, serde_json::to_vec_pretty(&self.config)?)?;
+        fs::rename(&temp, &file).with_context(|| format!("cannot save {}", file.display()))
+    }
+}
+
+fn one_or_many<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Accounts {
+        One(String),
+        Many(Vec<String>),
+    }
+    Ok(match Accounts::deserialize(d)? {
+        Accounts::One(name) => vec![name],
+        Accounts::Many(names) => names,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_old_single_account() {
+        let old = r#"{"path":"/x","enabled":true,"worker_account":"job"}"#;
+        let project: Project = serde_json::from_str(old).unwrap();
+        assert_eq!(project.worker_accounts, ["job"]);
+        let new = serde_json::to_string(&project).unwrap();
+        assert_eq!(serde_json::from_str::<Project>(&new).unwrap(), project);
+    }
+
+    #[test]
+    fn refuses_broken_config() {
+        let dir = crate::tests::temp_dir();
+        fs::write(dir.join("config.json"), "{broken").unwrap();
+        assert!(Store::load(&dir, &dir).is_err());
+        assert_eq!(
+            fs::read_to_string(dir.join("config.json")).unwrap(),
+            "{broken"
+        );
+    }
+}

@@ -1,0 +1,120 @@
+//! Arguments for running Claude Code as a leader or worker.
+
+use std::path::Path;
+
+use anyhow::Result;
+
+use super::{Leader, Store, Worker};
+use crate::session::Spec;
+use crate::worker::Link;
+use crate::{claude, command, statusline, worker};
+
+impl Store {
+    /// Resume the last conversation in that folder. `fresh` is for a newly created one, because
+    /// its folder can reuse an old name that was deleted.
+    pub(super) fn conversation(
+        &self,
+        account: &str,
+        cwd: &Path,
+        id: &str,
+        fresh: bool,
+    ) -> [String; 2] {
+        let last = || claude::last_conversation(&self.home, account, cwd);
+        match (!fresh).then(last).flatten() {
+            Some(last) => ["--resume".into(), last],
+            None => ["--session-id".into(), id.into()],
+        }
+    }
+
+    pub(super) fn leader_spec(&self, leader: &Leader, fresh: bool) -> Result<Spec> {
+        let mut spec = claude::spec(&self.home, &leader.account)?;
+        spec.cwd = self.leader_dir(&leader.name);
+        spec.name = format!("{} {}", leader.name, leader.account);
+        spec.leader = Some(leader.name.clone());
+        let args = self.conversation(&leader.account, &spec.cwd, &leader.session_id, fresh);
+        spec.args = args.to_vec();
+        if let Some(link) = &self.link {
+            self.lead(&mut spec, leader, link)?;
+        }
+        // Projects whose folder was moved or deleted are skipped.
+        for p in leader.projects.iter().filter(|p| p.path.is_dir()) {
+            spec.args.push("--add-dir".into());
+            spec.args.push(p.path.to_string_lossy().into());
+        }
+        Ok(spec)
+    }
+
+    /// Limit the leader to reading, and tell it how to use workers.
+    pub(super) fn lead(&self, spec: &mut Spec, leader: &Leader, link: &Link) -> Result<()> {
+        let worktrees = self.base.join("worktrees");
+        std::fs::create_dir_all(&worktrees)?;
+        let mut locked = vec![worktrees.clone()];
+        let mut memories = Vec::new();
+        for project in &leader.projects {
+            locked.push(project.path.clone());
+            if let Ok(repo) = worker::repo(&project.path) {
+                let memory = |account: &String| claude::memory(&self.home, account, &repo.root);
+                memories.extend(memory(&leader.account));
+                // Memory of an old account is only read, not copied and not changed.
+                let past: Vec<_> = leader.past_accounts.iter().filter_map(memory).collect();
+                memories.extend(past.clone());
+                locked.extend(past);
+                locked.extend([repo.root, repo.git]);
+            }
+        }
+        // Worktrees only need to be readable. Through `--add-dir`, Claude asks whether the folder is
+        // trusted every time the leader is opened.
+        let readable = [&memories[..], &[worktrees]].concat();
+        let mut settings = worker::leader_settings(&locked, &readable, &link.socket);
+        settings["hooks"] = link.hooks();
+        let personal = statusline::personal(&claude::config_dir(&self.home, &leader.account));
+        settings["statusLine"] = link.status_line(personal);
+        let settings = settings.to_string();
+        let guide = command::guide(&link.program, &memories);
+        let args = [
+            "--settings",
+            &settings,
+            // Without this a reopened leader goes back to manual mode.
+            "--permission-mode",
+            "auto",
+            "--append-system-prompt",
+            &guide,
+        ];
+        spec.args.extend(args.map(String::from));
+        // Without this CLAUDE.md from `--add-dir` is not read.
+        let name = "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD";
+        spec.env.push((name.into(), "1".into()));
+        Ok(())
+    }
+
+    pub fn worker_spec(&self, w: &Worker, fresh: bool) -> Result<Spec> {
+        let repo = worker::repo(&w.project)?;
+        let mut spec = claude::spec(&self.home, &w.account)?;
+        spec.name = format!("{} {}", w.name, w.account);
+        spec.cwd = w.worktree.clone();
+        let [flag, id] = self.conversation(&w.account, &w.worktree, &w.session_id, fresh);
+        let mut settings = worker::settings(&repo, &w.worktree);
+        spec.worker = Some(w.session_id.clone());
+        if let Some(link) = &self.link {
+            settings["hooks"] = link.hooks();
+            settings["statusLine"] = link.status_line(None);
+        }
+        let settings = settings.to_string();
+        let args = [
+            &flag,
+            &id,
+            "--settings",
+            &settings,
+            // Personal settings can open up the sandbox, and MCP runs outside it.
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
+            "--permission-mode",
+            "acceptEdits",
+            "--append-system-prompt",
+            command::WORKER_GUIDE,
+        ];
+        spec.args = args.map(String::from).to_vec();
+        Ok(spec)
+    }
+}

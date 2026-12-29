@@ -1,0 +1,272 @@
+//! The commands `mandor worker …`, `check …`, `issue …`, and `pr …` for the leader, and `mandor hook` for reports from workers.
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+
+use crate::github::Look;
+use crate::ipc::{self, LEADER, Request, SOCKET};
+use crate::store::Task;
+
+/// Worker ID, only given to worker sessions.
+pub const WORKER: &str = "MANDOR_WORKER";
+
+#[derive(Debug, PartialEq)]
+pub enum Command {
+    New(Task),
+    List,
+    Read(String),
+    Send(String, String),
+    Stop(String),
+    Wait,
+    Commit {
+        name: String,
+        message: String,
+        /// Empty means all changes.
+        files: Vec<String>,
+        /// Without the project check, with the user's permission.
+        skip: bool,
+    },
+    /// Project name, and its check command. Empty turns it off.
+    Check(String, Option<String>),
+    Sync(String),
+    Push(String),
+    Pr {
+        name: String,
+        title: String,
+        body: String,
+    },
+    Status(String),
+    /// Read GitHub. The project name, and what to read.
+    Look(String, Look),
+    /// Worker ID (empty for a leader), and the limit numbers from the statusline.
+    Limits(String, String),
+    /// Worker ID, event name, and its message.
+    Hook(String, String, String),
+}
+
+pub fn parse(args: &[String]) -> Result<Command> {
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let own = |text: &str| text.to_string();
+    Ok(match words[..] {
+        ["worker", "new", ref rest @ ..] => Command::New(task(rest)?),
+        ["worker", "list"] => Command::List,
+        ["worker", "wait"] => Command::Wait,
+        ["worker", "read", name] => Command::Read(own(name)),
+        ["worker", "stop", name] => Command::Stop(own(name)),
+        ["worker", "send", name, text] => Command::Send(own(name), own(text)),
+        ["worker", "sync", name] => Command::Sync(own(name)),
+        ["worker", "push", name] => Command::Push(own(name)),
+        ["worker", "pr-status", name] => Command::Status(own(name)),
+        [
+            "worker",
+            "commit",
+            name,
+            ref files @ ..,
+            "--message",
+            message,
+        ] => {
+            let skip = files.first() == Some(&"--no-check");
+            Command::Commit {
+                name: own(name),
+                message: own(message),
+                files: files_of(&files[usize::from(skip)..])?,
+                skip,
+            }
+        }
+        ["check", "set", "--project", project, "--command", check] => {
+            Command::Check(own(project), Some(own(check)))
+        }
+        ["check", "off", "--project", project] => Command::Check(own(project), None),
+        ["worker", "pr", name, "--title", title, "--body", body] => Command::Pr {
+            name: own(name),
+            title: own(title),
+            body: own(body),
+        },
+        [
+            kind @ ("issue" | "pr"),
+            "list",
+            "--project",
+            project,
+            ref rest @ ..,
+        ] => {
+            let query = match rest {
+                [] => String::new(),
+                ["--search", query] => own(query),
+                _ => bail!("use: {kind} list --project <folder> [--search <text>]"),
+            };
+            let look = if kind == "pr" {
+                Look::Prs
+            } else {
+                Look::Issues
+            };
+            Command::Look(own(project), look(query))
+        }
+        [kind @ ("issue" | "pr"), verb, number, "--project", project] => {
+            let look: fn(u64) -> Look = match (kind, verb) {
+                ("issue", "read") => Look::Issue,
+                ("pr", "read") => Look::Pr,
+                ("pr", "diff") => |n| Look::Diff(n, None),
+                ("pr", "log") => Look::Log,
+                _ => bail!("unknown command: {kind} {verb}"),
+            };
+            let number = number.trim_start_matches('#').parse();
+            Command::Look(own(project), look(number.context("invalid number")?))
+        }
+        ["pr", "diff", number, "--project", project, "--file", file] => {
+            let number = number.parse().context("invalid number")?;
+            Command::Look(own(project), Look::Diff(number, Some(own(file))))
+        }
+        ["limits", id, data] => Command::Limits(own(id), own(data)),
+        ["hook", id, event, text] => Command::Hook(own(id), own(event), own(text)),
+        _ => bail!("wrong command or arguments, run `mandor --help` for the current guide"),
+    })
+}
+
+fn files_of(args: &[&str]) -> Result<Vec<String>> {
+    let file = |pair: &[&str]| match *pair {
+        ["--file", name] if !name.is_empty() => Ok(name.to_string()),
+        _ => bail!("files must be given as --file <path>"),
+    };
+    args.chunks(2).map(file).collect()
+}
+
+fn task(args: &[&str]) -> Result<Task> {
+    let mut task = Task::default();
+    for pair in args.chunks(2) {
+        let [flag, value] = *pair else {
+            bail!("{} has no value", pair[0]);
+        };
+        let value = value.to_string();
+        match flag {
+            "--project" => task.project = value,
+            "--name" => task.name = value,
+            "--account" => task.account = Some(value),
+            "--branch" => task.branch = Some(value),
+            "--base" => task.base = Some(value),
+            "--pr" => {
+                let number = value.trim_start_matches('#').parse();
+                task.pr = Some(number.context("invalid number")?);
+            }
+            "--task" => task.prompt = value,
+            _ => bail!("unknown option {flag}"),
+        }
+    }
+    Ok(task)
+}
+
+/// Run from inside a leader session. A trailing "-" means the text comes from stdin.
+pub fn worker(mut args: Vec<String>) -> Result<()> {
+    let hint = "this command only works for a leader inside Mandor";
+    let leader = std::env::var(LEADER).context(hint)?;
+    let socket = std::env::var_os(SOCKET).context(hint)?;
+    if args.last().is_some_and(|a| a == "-") {
+        args.pop();
+        let mut text = String::new();
+        std::io::stdin().read_to_string(&mut text)?;
+        args.push(text);
+    }
+    parse(&args)?;
+    println!(
+        "{}",
+        ipc::ask(Path::new(&socket), &Request { leader, args })?
+    );
+    Ok(())
+}
+
+/// Called by the Claude Code of leaders and workers. Never makes the session fail.
+pub fn hook() -> Option<()> {
+    // A leader has no worker ID, so it is recognised by its name.
+    let id = std::env::var(WORKER).unwrap_or_default();
+    let leader = std::env::var(LEADER).unwrap_or_default();
+    let socket = std::env::var_os(SOCKET)?;
+    let mut text = String::new();
+    std::io::stdin().read_to_string(&mut text).ok()?;
+    let data: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let event = data["hook_event_name"].as_str()?;
+    // Only a reminder that the worker has been idle since it finished.
+    if data["notification_type"] == "idle_prompt" {
+        return None;
+    }
+    let message = data["last_assistant_message"].as_str();
+    let message = message.or(data["message"].as_str()).unwrap_or_default();
+    // The type is written first, for example "rate_limit: ...".
+    let message = &match data["error"].as_str() {
+        Some(kind) if event == "StopFailure" => format!("{kind}: {message}"),
+        _ => message.to_string(),
+    };
+    let request = Request {
+        leader,
+        args: ["hook", &id, event, message].map(String::from).to_vec(),
+    };
+    ipc::ask(Path::new(&socket), &request).ok().map(drop)
+}
+
+/// Instructions for a worker, added to the system prompt.
+pub const WORKER_GUIDE: &str = "You are a worker in Mandor, working in your own git worktree. \
+Commit, push, and PR are blocked on purpose: do not try them, and do not suggest that the user \
+runs them. Leave your changes uncommitted. Do not use `$?` in shell commands: it makes Claude \
+Code ask the user for permission, and the tool already reports failures. End with a short summary: what you changed, the test \
+results, and any remaining problems. The summary is sent to the leader. Reply in the language of the task. \
+Write code comments, docs, and app text in the language the task asks for, or else the one the \
+project already uses.";
+
+/// Instructions for a leader, added to the system prompt. `memories` are the memory folders
+/// of its projects.
+pub fn guide(program: &str, memories: &[PathBuf]) -> String {
+    let mut text = include_str!("leader.md").replace("MANDOR", program);
+    if !memories.is_empty() {
+        text += "\nProject memory. Read MEMORY.md in these folders before assigning tasks:\n";
+        for dir in memories {
+            text += &format!("- {}\n", dir.display());
+        }
+    }
+    text
+}
+
+/// The guide of this version, for leaders whose conversation was made with an older one.
+pub fn latest_guide() -> Result<String> {
+    let link = crate::worker::Link::new(Path::new(""))?;
+    Ok(guide(&link.program, &[]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_worker_commands() {
+        let parse = |text: &str| {
+            let args: Vec<String> = text.split(' ').map(String::from).collect();
+            parse(&args)
+        };
+        let task = Task {
+            project: "shop".into(),
+            name: "login".into(),
+            prompt: "--fix".into(),
+            ..Task::default()
+        };
+        let line = "worker new --project shop --name login --task --fix";
+        assert_eq!(parse(line).unwrap(), Command::New(task));
+        assert_eq!(parse("worker wait").unwrap(), Command::Wait);
+        let look = |look| Command::Look("shop".into(), look);
+        let line = "issue read #12 --project shop";
+        assert_eq!(parse(line).unwrap(), look(Look::Issue(12)));
+        let line = "pr list --project shop --search --web";
+        assert_eq!(parse(line).unwrap(), look(Look::Prs("--web".into())));
+        for wrong in [
+            "issue close 12 --project shop",
+            "issue diff 12 --project shop",
+            "pr merge 12 --project shop",
+            "pr read --web --project shop",
+            "issue read 12",
+            "worker",
+            "worker new --name",
+            "worker new --x y",
+            "worker read",
+        ] {
+            assert!(parse(wrong).is_err(), "{wrong}");
+        }
+    }
+}

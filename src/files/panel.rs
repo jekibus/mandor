@@ -1,0 +1,251 @@
+//! Right column: tabs, the list of git changes, and the file tree.
+
+mod git;
+
+use std::path::PathBuf;
+
+use ratatui::Frame;
+use ratatui::layout::{Position, Rect};
+use ratatui::style::{Color, Style, Stylize};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
+
+pub use self::git::Buttons;
+use super::{Change, Status, Tree};
+use crate::gitops::Doing;
+use crate::text::{clip, short_path};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Tab {
+    /// GitHub for leaders, session details for workers.
+    Main,
+    Git,
+    #[default]
+    File,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Click {
+    Tab(Tab),
+    Project(PathBuf),
+    /// A changed file, opened as a diff.
+    Change(String),
+    /// A file in the tree, opened with its full content.
+    File(String),
+    Folder(String),
+    Refresh,
+    Find,
+    /// Check one file, or all of them.
+    Pick(String),
+    PickAll,
+    Fetch,
+    Pull,
+    Push,
+    Commit,
+    Discard,
+    Abort(Doing),
+    /// Stop the running git command.
+    Stop,
+}
+
+#[derive(Default)]
+pub struct Hits(pub Vec<(Click, Rect)>);
+
+impl Hits {
+    pub fn at(&self, pos: Position) -> Option<Click> {
+        let hit = self.0.iter().find(|(_, area)| area.contains(pos));
+        hit.map(|(click, _)| click.clone())
+    }
+}
+
+/// Tabs on the top border of the column, in place of its title.
+pub fn tabs(f: &mut Frame, area: Rect, main: &str, on: Tab) -> Hits {
+    let mut hits = Hits::default();
+    // Clear the old title on this line first.
+    let top = Rect { height: 1, ..area };
+    f.render_widget(Clear, top);
+    f.render_widget(Block::new().borders(Borders::LEFT | Borders::TOP), top);
+    let mut x = area.x + 1;
+    for (tab, name) in [(Tab::File, "FILE"), (Tab::Git, "GIT"), (Tab::Main, main)] {
+        let text = format!("[{name}]");
+        let place = Rect::new(x, area.y, text.len() as u16, 1).intersection(area);
+        let style = match tab == on {
+            true => Style::new().fg(Color::LightCyan).bold(),
+            false => Style::new(),
+        };
+        f.render_widget(Paragraph::new(text).style(style), place);
+        x += place.width + 1;
+        hits.0.push((Click::Tab(tab), place));
+    }
+    hits
+}
+
+/// What is drawn below the tabs.
+pub struct Page<'a> {
+    pub projects: &'a [PathBuf],
+    pub project: &'a PathBuf,
+    /// The base branch, for the description.
+    pub base: Option<&'a str>,
+    pub status: Option<&'a Status>,
+    pub tree: Option<&'a Tree>,
+    pub error: Option<&'a str>,
+    /// The file open in the center.
+    pub shown: Option<&'a str>,
+    /// Only for a leader's project. Workers go through the Inbox.
+    pub buttons: Option<Buttons<'a>>,
+}
+
+/// `first`: the first visible line, kept from going past the end.
+pub fn draw(f: &mut Frame, area: Rect, page: &Page, first: &mut usize, hits: &mut Hits) {
+    let block = Block::new().borders(Borders::LEFT | Borders::TOP);
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+    let width = usize::from(inner.width.saturating_sub(1));
+    let row = |y: u16| Rect::new(inner.x + 1, y, width as u16, 1).intersection(inner);
+    let mut y = inner.y;
+    if page.projects.len() > 1 {
+        for path in page.projects {
+            let mark = if path == page.project { "(•)" } else { "( )" };
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let text = clip(&format!("{mark} {name}"), width);
+            f.render_widget(Paragraph::new(text).dim(), row(y));
+            hits.0.push((Click::Project(path.clone()), row(y)));
+            y += 1;
+        }
+    }
+    let mut bottom = inner.bottom().saturating_sub(1);
+    let mut buttons = vec![(Click::Refresh, "[REFRESH]")];
+    if page.tree.is_some() {
+        buttons.insert(0, (Click::Find, "[FIND]"));
+    }
+    let mut place = row(bottom);
+    place = git::put(f, place, hits, buttons);
+
+    if let Some((buttons, status)) = page.buttons.as_ref().zip(page.status) {
+        if let Some(doing) = status.doing {
+            git::put(f, place, hits, vec![(Click::Abort(doing), "[ABORT]")]);
+        }
+        bottom = bottom.saturating_sub(1);
+        buttons.bottom(f, row(bottom), hits, status);
+    }
+    let mut lines: Vec<(Line, Option<Click>)> = Vec::new();
+    if let Some(status) = page.status {
+        for text in summary(status, page) {
+            f.render_widget(Paragraph::new(clip(&text, width)).dim(), row(y));
+            y += 1;
+        }
+        let picked = page.buttons.as_ref().map(|b| b.picked);
+        if let Some(buttons) = &page.buttons {
+            buttons.top(f, row(y), hits);
+            y += 1;
+        }
+        let line = |c: &Change| {
+            let on = page.shown == Some(c.path.as_str());
+            let line = change(c, width, on, picked.map(|p| p.contains(&c.path)));
+            (line, Some(Click::Change(c.path.clone())))
+        };
+        lines.extend(status.changes.iter().map(line));
+    }
+    if let Some(tree) = page.tree {
+        for (deep, path, open) in tree.rows() {
+            let name = path.rsplit('/').next().unwrap_or(path);
+            let mark = match open {
+                Some(true) => "▾ ",
+                Some(false) => "▸ ",
+                None => "  ",
+            };
+            let text = clip(&format!("{}{mark}{name}", "  ".repeat(deep)), width);
+            let line = match open {
+                Some(_) => Line::from(text).light_cyan(),
+                None if page.shown == Some(path) => Line::from(text).bold().reversed(),
+                None => Line::from(text),
+            };
+            let click = match open {
+                Some(_) => Click::Folder(path.into()),
+                None => Click::File(path.into()),
+            };
+            lines.push((line, Some(click)));
+        }
+    }
+    y += 1;
+    let room = usize::from(bottom.saturating_sub(y + 1));
+    if let Some(error) = page.error {
+        let place = Rect::new(inner.x + 1, y, width as u16, room as u16).intersection(inner);
+        let text = Paragraph::new(error).light_red().wrap(Wrap { trim: true });
+        return f.render_widget(text, place);
+    }
+    *first = (*first).min(lines.len().saturating_sub(room));
+    for (line, click) in lines.into_iter().skip(*first).take(room) {
+        f.render_widget(Paragraph::new(line), row(y));
+        // The checkbox is in front of the file name.
+        if let (Some(Click::Change(path)), Some(_)) = (&click, &page.buttons) {
+            let mark = Rect { width: 4, ..row(y) };
+            hits.0
+                .push((Click::Pick(path.clone()), mark.intersection(row(y))));
+        }
+        hits.0.extend(click.map(|c| (c, row(y))));
+        y += 1;
+    }
+}
+
+fn summary(status: &Status, page: &Page) -> [String; 2] {
+    let count = |pick: fn((usize, usize)) -> usize| -> usize {
+        let lines = status.changes.iter().filter_map(|c| c.lines);
+        lines.map(pick).sum()
+    };
+    let mut branch = match (status.branch.as_str(), page.base) {
+        ("", _) => "(no branch)".into(),
+        (name, Some(base)) => format!("{name} from {base}"),
+        (name, None) => name.to_string(),
+    };
+    if let (Some(_), Some((ahead, behind))) = (&page.buttons, status.apart) {
+        branch += &format!("  ↑{ahead} ↓{behind}");
+    }
+    if let Some(note) = page.buttons.as_ref().and_then(|b| b.note) {
+        return [branch, note.into()];
+    }
+    if let Some(doing) = status.doing {
+        let left = status.changes.iter().filter(|c| c.kind == 'U').count();
+        return [branch, format!("In a {}, conflicts: {left}", doing.name())];
+    }
+    let total = match status.changes.len() {
+        0 => "No changes.".into(),
+        n => {
+            let files = if n == 1 { "file" } else { "files" };
+            format!("{n} {files} +{} -{}", count(|l| l.0), count(|l| l.1))
+        }
+    };
+    [branch, total]
+}
+
+/// `picked`: its checkbox, if any.
+fn change(c: &Change, width: usize, on: bool, picked: Option<bool>) -> Line<'static> {
+    let mark = match picked {
+        Some(true) => "[x] ",
+        Some(false) => "[ ] ",
+        None => "",
+    };
+    let (added, removed) = match c.lines {
+        Some((added, removed)) => (format!(" +{added}"), format!(" -{removed}")),
+        None => (" binary".into(), String::new()),
+    };
+    let room = width.saturating_sub(mark.len() + 2 + added.len() + removed.len());
+    // The file name matters most, so the front of the path is cut.
+    let path = short_path(c.path.as_ref(), "\0".as_ref(), room);
+    let color = match c.kind {
+        'A' | '?' => Color::Green,
+        'D' | 'U' => Color::Red,
+        _ => Color::Yellow,
+    };
+    let style = match on {
+        true => Style::new().bold().reversed(),
+        false => Style::new(),
+    };
+    Line::from(vec![
+        Span::raw(mark),
+        Span::styled(format!("{} ", c.kind), color),
+        Span::styled(format!("{path:<room$}"), style),
+        Span::raw(added).green(),
+        Span::raw(removed).red(),
+    ])
+}

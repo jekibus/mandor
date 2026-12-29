@@ -1,0 +1,118 @@
+//! Tests the session tabs and the Inbox list in the left column.
+
+use std::fs;
+
+use crossterm::event::{Event, KeyCode};
+
+use super::{approve, ask, propose, setup};
+
+#[test]
+fn inbox_list_opens_the_clicked_proposal() {
+    let (mut ui, _) = setup();
+    ui.hides("INBOX (");
+    propose(&mut ui, "one");
+    propose(&mut ui, "two");
+    ui.shows("INBOX (2)");
+    ui.click("new worker two");
+    ui.shows("Inbox (2): new worker");
+    ui.shows("Worker   two");
+    ui.click("[ESC LATER]");
+    ui.click("[OPEN]");
+    ui.shows("Inbox: 2 waiting");
+    ui.shows("new worker  one  shop · do this");
+    ui.click("new worker  two ");
+    ui.shows("Worker   two");
+    ui.click("[R REJECT]");
+    // Back to the list, which now has one left.
+    ui.shows("Inbox: 1 waiting");
+    ui.click("[ESC CLOSE]");
+    ui.shows("INBOX (1)");
+    ui.shows("new worker one");
+    ui.hides("new worker two");
+}
+
+#[test]
+fn commits_of_one_worker_stay_in_order() {
+    let (mut ui, home) = setup();
+    propose(&mut ui, "one");
+    approve(&mut ui);
+    ui.shows("●  one job");
+    let tree = home.join(".mandor/worktrees/shop/one");
+    for name in ["a", "b"] {
+        fs::write(tree.join(name), "text\n").unwrap();
+        let args = ["worker", "commit", "one", "--file", name, "--message", name];
+        let reply = ask(&mut ui, &args);
+        assert!(reply.ok, "{}", reply.text);
+    }
+    propose(&mut ui, "two");
+    ui.shows("INBOX (3)");
+    ui.click("new worker two");
+    ui.click("[ESC LATER]");
+    // The last line is the second commit, but the first must be decided first.
+    ui.click_below("commit one", "commit one");
+    ui.shows("diff --git a/a b/a");
+    ui.click("[ESC LATER]");
+    ui.shows("INBOX (3)");
+}
+
+#[test]
+fn questions_wait_in_the_inbox_until_answered() {
+    let (mut ui, _) = setup();
+    propose(&mut ui, "one");
+    approve(&mut ui);
+    ui.shows("●  one job");
+    ui.click("●  one job");
+    ui.shows("❯");
+    // The leader asks: its dialog uses "❯" and a normal space.
+    ui.click("●  alfa job");
+    ui.app.handle(Event::Paste("❯ 1. Black\n".into()));
+    ui.shows("❯ 1. Black");
+    ask(&mut ui, &["hook", "", "Notification", ""]);
+    propose(&mut ui, "two");
+    ui.shows("INBOX (2)");
+    ui.click("●  one job");
+    ui.click("question alfa job");
+    ui.shows("❯ 1. Black");
+    // Pressing arrows or clicking does not answer it yet.
+    ui.app.handle(Event::Key(KeyCode::Down.into()));
+    ui.click("❯ 1. Black");
+    ui.shows("question alfa job");
+    // Already in the session that asks, so F6 goes on to the proposal.
+    ui.click("INBOX]");
+    ui.shows("Worker   two");
+    ui.click("[ESC LATER]");
+    ui.click("●  one job");
+    ui.click("INBOX]");
+    ui.shows("❯ 1. Black");
+    // Answered: its input box appears again.
+    ui.app.handle(Event::Paste("❯\u{a0}\n".into()));
+    ui.shows("INBOX (1)");
+    ui.hides("question alfa");
+}
+
+#[test]
+fn dialog_lists_one_line_per_item() {
+    let (mut ui, _) = setup();
+    let rule = "─".repeat(30);
+    let ask_color = format!("{rule}\nAsk · Colour\nPick colour?\n❯ 1. Black\n2. White\n");
+    ui.app.handle(Event::Paste(ask_color));
+    ui.shows("❯ 1. Black");
+    ask(&mut ui, &["hook", "", "Notification", "needs an answer"]);
+    propose(&mut ui, "one");
+    propose(&mut ui, "two");
+    ui.click("[OPEN]");
+    ui.shows("question    alfa job  Pick colour? ");
+    ui.shows("new worker  one       shop · do this");
+    ui.shows("just now");
+    ui.app.handle(Event::Key(KeyCode::Down.into()));
+    ui.app.handle(Event::Key(KeyCode::Down.into()));
+    ui.app.handle(Event::Key(KeyCode::Enter.into()));
+    ui.shows("Worker   two");
+    ui.click("[R REJECT]");
+    ui.shows("Inbox: 2 waiting");
+    ui.click("new worker  one");
+    ui.click("[R REJECT]");
+    ui.click("question  alfa");
+    ui.hides("Inbox: ");
+    ui.shows("❯ 1. Black");
+}

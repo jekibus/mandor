@@ -1,0 +1,155 @@
+//! Tests choosing the base branch, deleting, and reopening workers.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use crossterm::event::{Event, KeyCode};
+
+use super::{approve, ask, git, propose, setup};
+use crate::store::Store;
+use crate::tests::wait;
+use crate::ui_tests::Ui;
+
+/// Add a remote with `dev` and `release`, with `dev` as the main branch.
+fn add_remote(home: &Path) {
+    let project = home.join("shop");
+    git(home, &["init", "-q", "--bare", "-b", "dev", "remote.git"]);
+    let url = home.join("remote.git");
+    git(
+        &project,
+        &["remote", "add", "origin", url.to_str().unwrap()],
+    );
+    git(
+        &project,
+        &["push", "-q", "origin", "HEAD:dev", "HEAD:release"],
+    );
+}
+
+#[test]
+fn asks_for_base_branch_and_remembers_it() {
+    let (mut ui, home) = setup();
+    add_remote(&home);
+    propose(&mut ui, "one");
+    ui.click("INBOX]");
+    ui.shows("(•) dev");
+    // Those not shown as buttons are found through [M MORE].
+    ui.hides("release");
+    ui.click("[M MORE]");
+    ui.shows("Pick a base branch");
+    ui.app.handle(Event::Paste("rel".into()));
+    ui.app.handle(Event::Key(KeyCode::Enter.into()));
+    ui.shows("(•) release");
+    ui.click("[Y APPROVE]");
+    ui.shows("●  one job");
+    let saved = Store::load(&home, &home.join(".mandor")).unwrap();
+    assert_eq!(saved.workers("alfa")[0].base.as_deref(), Some("release"));
+
+    // Next time that choice is the default, and it can be changed with the arrows.
+    propose(&mut ui, "two");
+    ui.click("INBOX]");
+    ui.shows("(•) release");
+    ui.app.handle(Event::Key(KeyCode::Left.into()));
+    ui.shows("(•) dev");
+}
+
+#[test]
+fn deletes_worker_without_losing_commits() {
+    let (mut ui, home) = setup();
+    add_remote(&home);
+    let project = home.join("shop");
+    git(&project, &["config", "user.name", "test"]);
+    git(&project, &["config", "user.email", "test@example.invalid"]);
+    for name in ["empty", "filled"] {
+        propose(&mut ui, name);
+        approve(&mut ui);
+        ui.shows(&format!("●  {name} job"));
+    }
+    let folder = home.join(".mandor/worktrees/shop");
+    fs::write(folder.join("filled/a"), "a").unwrap();
+    git(&folder.join("filled"), &["add", "a"]);
+    git(&folder.join("filled"), &["commit", "-qm", "a"]);
+    fs::write(folder.join("filled/b"), "b").unwrap();
+    assert!(ask(&mut ui, &["worker", "stop", "empty"]).ok);
+
+    ui.click("WORKER]");
+    ui.shows("1 uncommitted · 1 unpushed");
+    ui.shows("clean");
+    ui.click_in(" empty ", "[DEL]");
+    ui.shows("All work is already saved");
+    ui.click("[Y DEL]");
+    wait("deleted", || {
+        ui.screen();
+        !folder.join("empty").exists()
+    });
+    ui.shows("Workers (1)");
+    ui.click_in(" filled ", "[DEL]");
+    ui.shows("is still running and will be stopped");
+    ui.shows("LOST");
+    ui.click("[ESC CANCEL]");
+    assert!(folder.join("filled/b").exists());
+    ui.click_in(" filled ", "[DEL]");
+    ui.click_when("[Y DEL]");
+    ui.shows("Workers (0)");
+    assert!(!folder.join("filled").exists());
+    // A branch that is safe elsewhere is deleted too, one that was not sent is kept.
+    git(&project, &["rev-parse", "--verify", "mandor/filled"]);
+    let gone = Command::new("git")
+        .current_dir(&project)
+        .args(["rev-parse", "--verify", "mandor/empty"])
+        .output();
+    assert!(!gone.unwrap().status.success());
+}
+
+#[test]
+fn reopens_old_worker_and_protects_its_leader() {
+    let (mut ui, home) = setup();
+    propose(&mut ui, "one");
+    ui.click("INBOX]");
+    ui.shows("No remote");
+    ui.click("[Y APPROVE]");
+    ui.shows("●  one job");
+    let error = ask(&mut ui, &["worker", "push", "one"]);
+    assert!(error.text.contains("has no remote"), "{}", error.text);
+    ask(&mut ui, &["worker", "stop", "one"]);
+    let base = home.join(".mandor");
+    let mut store = Store::load(&home, &base).unwrap();
+    assert!(store.delete_leader("alfa").is_err());
+
+    let mut ui = Ui::empty(&home);
+    ui.app.close_popup();
+    ui.click("WORKER]");
+    ui.click(" one ");
+    ui.shows("●  one job");
+    ui.hides("Workers (");
+    ui.shows("worktrees/shop/one");
+}
+
+/// Clicking a notification opens the Inbox for a proposal, and the worker's screen for a question.
+#[test]
+fn clicked_notification_opens_the_right_place() {
+    let (mut ui, home) = setup();
+    let run = home.join(".mandor/run");
+    fs::create_dir_all(&run).unwrap();
+    fs::write(run.join("sender"), std::process::id().to_string()).unwrap();
+    // Wait until the notification is sent, then click.
+    let click = |ui: &mut Ui| {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        ui.screen();
+        fs::write(run.join("clicked"), "").unwrap();
+    };
+    propose(&mut ui, "one");
+    ui.hides("Inbox (1)");
+    click(&mut ui);
+    ui.shows("Inbox (1)");
+    ui.click("[Y APPROVE]");
+    ui.shows("●  one job");
+    ui.hides("worktrees/shop/one");
+
+    let store = Store::load(&home, &home.join(".mandor")).unwrap();
+    let id = store.workers("alfa")[0].session_id.clone();
+    ask(&mut ui, &["hook", &id, "Notification", ""]);
+    click(&mut ui);
+    ui.shows("worktrees/shop/one");
+    assert!(!run.join("clicked").exists());
+}

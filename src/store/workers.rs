@@ -1,0 +1,256 @@
+//! Stored workers: which leader owns them, their project, account, and worktree.
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize};
+
+use super::{Project, Store};
+use crate::session::Spec;
+use crate::text::folder_name;
+use crate::worker;
+
+/// The PR a worker continues.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Pr {
+    pub number: u64,
+    /// The PR's branch on origin.
+    pub branch: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Worker {
+    pub name: String,
+    pub leader: String,
+    pub project: PathBuf,
+    pub account: String,
+    /// The local branch in the worktree.
+    pub branch: String,
+    /// Set if the worker continues an existing PR.
+    #[serde(default)]
+    pub pr: Option<Pr>,
+    /// The branch on origin that is the base and target of the PR.
+    #[serde(default)]
+    pub base: Option<String>,
+    /// A project without a remote: `base` is a local branch.
+    #[serde(default)]
+    pub local: bool,
+    pub worktree: PathBuf,
+    pub session_id: String,
+}
+
+impl Worker {
+    /// The branch on origin that receives pushes.
+    pub fn remote_branch(&self) -> &str {
+        self.pr.as_ref().map_or(&self.branch, |pr| &pr.branch)
+    }
+
+    /// Branch name for display.
+    pub fn branch_label(&self) -> String {
+        match &self.pr {
+            Some(pr) => format!("{} (PR #{})", pr.branch, pr.number),
+            None => self.branch.clone(),
+        }
+    }
+}
+
+/// A request for a new worker from the leader.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Task {
+    pub project: String,
+    pub name: String,
+    pub account: Option<String>,
+    pub branch: Option<String>,
+    pub base: Option<String>,
+    /// The PR to continue.
+    pub pr: Option<u64>,
+    pub prompt: String,
+}
+
+impl Store {
+    pub fn workers(&self, leader: &str) -> Vec<Worker> {
+        let all = self.config.workers.iter();
+        all.filter(|w| w.leader == leader).cloned().collect()
+    }
+
+    pub fn all_workers(&self) -> &[Worker] {
+        &self.config.workers
+    }
+
+    pub fn forget_worker(&mut self, id: &str) -> Result<()> {
+        self.config.workers.retain(|w| w.session_id != id);
+        self.save()
+    }
+
+    /// The base branch the user last chose in this project.
+    pub fn last_base(&self, project: &Path) -> Option<String> {
+        self.config.bases.get(project).cloned()
+    }
+
+    pub fn worker_by_id(&self, id: &str) -> Option<&Worker> {
+        self.config.workers.iter().find(|w| w.session_id == id)
+    }
+
+    /// A leader's project, looked up by its full path or folder name.
+    fn project(&self, leader: &str, wanted: &str) -> Result<&Project> {
+        let found = self.config.leaders.iter().find(|l| l.name == leader);
+        let projects = &found.context("unknown leader")?.projects;
+        let same = |p: &&Project| {
+            p.path == Path::new(wanted) || p.path.file_name().is_some_and(|n| n == wanted)
+        };
+        let mut matches = projects.iter().filter(same);
+        match (matches.next(), matches.next()) {
+            (Some(project), None) => Ok(project),
+            (Some(_), Some(_)) => bail!("several projects are named {wanted}, use the full path"),
+            (None, _) => bail!("project {wanted} is not selected for this leader"),
+        }
+    }
+
+    /// Folder of a leader's project.
+    pub fn project_path(&self, leader: &str, wanted: &str) -> Result<PathBuf> {
+        self.project(leader, wanted).map(|p| p.path.clone())
+    }
+
+    /// Accounts checked for that project.
+    pub fn worker_accounts(&self, leader: &str, project: &Path) -> Vec<String> {
+        let found = self.project(leader, &project.to_string_lossy());
+        found.map_or(Vec::new(), |p| p.worker_accounts.clone())
+    }
+
+    /// All project folders of a leader.
+    pub fn projects(&self, leader: &str) -> Vec<PathBuf> {
+        let mut all = self.config.leaders.iter();
+        let found = all.find(|l| l.name == leader);
+        let projects = found.into_iter().flat_map(|l| &l.projects);
+        projects.map(|p| p.path.clone()).collect()
+    }
+
+    /// Check a request and decide its account. `open` are the workers that are open now.
+    pub fn check_task(&self, leader: &str, task: &Task, open: &[Worker]) -> Result<Worker> {
+        let project = self.project(leader, &task.project)?;
+        let found = self.config.leaders.iter().find(|l| l.name == leader);
+        let max = usize::from(found.map_or(0, |l| l.max_workers));
+        if open.iter().filter(|w| w.leader == leader).count() >= max {
+            bail!("{max} workers are already running, wait or stop one of them");
+        }
+        if task.prompt.trim().is_empty() {
+            bail!("the worker's task is empty");
+        }
+        let used: Vec<String> = open.iter().map(|w| w.account.clone()).collect();
+        let allowed = &project.worker_accounts;
+        let account = match &task.account {
+            Some(name) if allowed.contains(name) => name,
+            Some(name) => bail!("account {name} is not checked for this project"),
+            None => {
+                worker::pick_account(allowed, &used).context("there is no worker account yet")?
+            }
+        };
+        let name = folder_name(&task.name);
+        let folder = project.path.file_name().and_then(|n| n.to_str());
+        let folder = folder_name(folder.unwrap_or("project"));
+        if name.is_empty() {
+            bail!("the worker name is empty");
+        }
+        let worktree = self.base.join("worktrees").join(folder).join(&name);
+        if worktree.exists() || self.config.workers.iter().any(|w| w.worktree == worktree) {
+            bail!("worker name {name} is taken, pick another");
+        }
+        let branch = task.branch.clone();
+        if task.pr.is_some() && (branch.is_some() || task.base.is_some()) {
+            bail!("--pr already sets the branch and base, leave out --branch and --base");
+        }
+        // A separate local name, because the user may have the PR branch open in the main folder.
+        let branch = branch.unwrap_or_else(|| match task.pr {
+            Some(number) => format!("mandor/pr-{number}-{name}"),
+            None => format!("mandor/{name}"),
+        });
+        let names = [Some(&branch), task.base.as_ref()];
+        if names
+            .iter()
+            .flatten()
+            .any(|n| n.is_empty() || n.starts_with('-'))
+        {
+            bail!("invalid branch name");
+        }
+        Ok(Worker {
+            branch,
+            pr: None,
+            base: task.base.clone(),
+            local: false,
+            name,
+            leader: leader.into(),
+            project: project.path.clone(),
+            account: account.clone(),
+            worktree,
+            session_id: uuid::Uuid::new_v4().to_string(),
+        })
+    }
+
+    /// Save a worker whose worktree has been created, and prepare its session.
+    pub fn new_worker(&mut self, worker: Worker, prompt: &str) -> Result<Spec> {
+        let mut spec = self.worker_spec(&worker, true)?;
+        // After "--", a task that starts with "-" is not read as an option.
+        spec.args.extend(["--".into(), prompt.into()]);
+        // The target of someone else's PR is not the user's choice.
+        if let Some(base) = worker.base.as_ref().filter(|_| worker.pr.is_none()) {
+            let project = worker.project.clone();
+            self.config.bases.insert(project, base.clone());
+        }
+        self.config.workers.push(worker);
+        self.save()?;
+        Ok(spec)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::Choices;
+
+    #[test]
+    fn checks_worker_requests() {
+        let home = crate::tests::temp_dir();
+        std::fs::create_dir_all(home.join(".claude-job")).unwrap();
+        let mut store = Store::load(&home, &home.join(".mandor")).unwrap();
+        let project = Project {
+            path: "/work/shop".into(),
+            enabled: true,
+            worker_accounts: vec!["job".into(), "sc".into()],
+        };
+        let choices = Choices {
+            leader_account: "job".into(),
+            projects: vec![project],
+            max_workers: 2,
+        };
+        store.new_leader("alfa", choices).unwrap();
+        let task = |project: &str, account: Option<&str>| Task {
+            project: project.into(),
+            name: "Fix Login".into(),
+            account: account.map(String::from),
+            prompt: "fix".into(),
+            ..Task::default()
+        };
+        let first = store.check_task("alfa", &task("shop", None), &[]).unwrap();
+        assert_eq!(first.account, "job");
+        assert!(
+            first
+                .worktree
+                .starts_with(home.join(".mandor/worktrees/shop"))
+        );
+        let open = [first];
+        let second = store.check_task("alfa", &task("/work/shop", None), &open);
+        let second = second.unwrap();
+        assert_eq!(second.account, "sc");
+        let error = |leader: &str, task: Task, open: &[Worker]| {
+            store
+                .check_task(leader, &task, open)
+                .unwrap_err()
+                .to_string()
+        };
+        assert!(error("alfa", task("other", None), &[]).contains("not selected"));
+        assert!(error("alfa", task("shop", Some("me")), &[]).contains("not checked"));
+        assert!(error("beta", task("shop", None), &[]).contains("unknown leader"));
+        let full = [open[0].clone(), second];
+        assert!(error("alfa", task("shop", None), &full).contains("2 workers are already"));
+    }
+}

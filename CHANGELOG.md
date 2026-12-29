@@ -1,0 +1,98 @@
+# Changelog
+
+## 0.1.1 - 2026-12-30
+
+### Added
+- Workers get node_modules from the main folder right away, using almost no extra disk space.
+- Find files with [F4 FIND] or [FIND] in the right column. Just type part of the name.
+- FIND also searches inside files. Click a result to open that line.
+- Every search waits until you stop typing for a moment, so it is lighter.
+- Create a note with [+] and then [NEW FILE], and save it with [SAVE] or Ctrl+S.
+- Files can be edited right away: open one, click its text, and type.
+- Unsaved text is marked ● and is still there after Mandor closes.
+- If Claude also changed the file you are editing, you choose which version to use.
+- Pull, push, fetch, commit, and discard from the [GIT] tab on the right.
+- Right-click a commit in GIT TREE to merge, switch, revert, reset, branch, or tag.
+
+### Changed
+- The first tab in the center is now called [MANDOR] instead of [CLAUDE].
+- All documents and code notes are now in English.
+- Worker sizes in F7 no longer count node_modules.
+- Deleting a worker now makes sure its folder is really gone.
+- Deleting a worker also deletes its Claude conversations and stops its background programs.
+
+### Fixed
+- Background programs are no longer left behind after Mandor closes.
+- If Mandor dies suddenly, leftover programs are stopped when it is opened again.
+
+## 0.1.0 - 2026-12-29
+
+### Added
+- Open several Claude accounts at once on one screen.
+- Switch sessions by clicking the list on the left.
+- Scroll with the mouse to see the history.
+- A confirmation before quitting, then all sessions are stopped.
+- Buttons on the bottom row for every function, by click or with F1-F8.
+- The left and right columns can be shown and hidden.
+- Find sessions and old leaders with the FIND button.
+- When scrolling in Claude, the input box and statusline stay in place.
+- A new leader popup to choose accounts, projects, worker accounts, and max workers.
+- Add projects with a clickable folder picker.
+- Your last choices are remembered.
+- Leaders are named after their projects, and you can change the name.
+- One project can use several worker accounts.
+- Resume a leader's last conversation when Mandor is opened again.
+- Delete old leaders from the list, with a confirmation.
+- The start screen shows the new leader form, with old leaders in the left column.
+- When Claude stops, you can choose to reopen or close the session.
+- The default for max workers is now 5.
+- Leaders can propose workers. You approve or reject them in the Inbox (F6).
+- Each worker works in its own copy of the project, and cannot commit or push.
+- Approve commits, pushes, and PRs one by one in the Inbox, with their changes.
+- Leaders follow the project rules from CLAUDE.md and project memory.
+- Workers that need your answer are marked in the left column.
+- Choose a worker's base branch in the Inbox. The last choice is remembered per project.
+- The Worker button (F7) reopens or deletes old workers, with a warning.
+- Laptop notifications when something waits for your decision. Turn them off with F8.
+- Click a notification to open the Inbox, the worker that asks, or the leader.
+- The ✕ button in the left column is now [DEL] and [CLOSE], which is clearer.
+- All text in the app is now in English.
+- All buttons are short and in capitals, without a background colour.
+- The reject button in the Inbox is now R, and more branches is now M.
+- Commits, PRs, and project content follow your request and each project's language.
+- GitHub issues in the right column (F3). Pick some, click [PLAN], and the leader makes a plan.
+- The issue list refreshes every 5 minutes while visible, or with [REFRESH].
+- Leaders can read issues, PRs, and CI results, without changing them.
+- A list of PRs in the right column, with CI, conflict, and review status.
+- [REVIEW] and [FIX] ask the leader to check a PR or plan its fixes.
+- A [MERGE] button with a confirmation. Refused if CI failed or there is a conflict.
+- Workers can continue existing PRs, including a teammate's, after you approve.
+- The "needs your answer" mark now stays while Claude waits for your permission.
+- Workers that were just reopened are no longer wrongly marked as needing an answer.
+- Workers ask for permission less often when running checks.
+- Opening an old leader no longer asks about the worktree folder.
+- Leaders always open in "auto" mode, so they ask for permission less often.
+- Messages from the leader are no longer lost when a worker has just opened.
+- Leader messages can no longer answer a permission dialog a worker is showing.
+- Mandor can run project checks, such as lint and tests, before a commit enters the Inbox.
+- Commits that fail the check stay out of the Inbox, and the leader is told why.
+- Old leaders can now read Mandor's latest guide.
+- The 5-hour and 7-day limits of each account are at the bottom left. Click for details.
+- Choose the worker account in the Inbox, with a warning if its limit is almost used up.
+- When a limit is reached, Mandor offers another account for the worker or leader. You approve.
+- A [SWITCH] button in the limit details to change accounts at any time.
+- A leader that switched accounts can still read project memory from its old account.
+- The [GIT] tab in the right column shows files a worker changed, while it works.
+- The [FILE] tab shows all project files. Click one to read it below Claude's screen.
+- [DIFF] and [FULL] switch between the changes and the file content.
+- Waiting proposals are shown in the left column. Click one to open it.
+- Claude's questions now appear in the Inbox too, and disappear once you answer.
+- [OPEN] in the Inbox shows everything that waits, one line per item, and can be scrolled.
+- More space between the Inbox and the limits in the left column.
+- The right column starts open, in the order [FILE] [GIT] [GITHUB].
+- Folder names and code that were dark blue are now cyan, which is easier to read.
+- Center tabs now belong to the selected session: Claude, files, and diffs.
+- The center can be split into two rows, so you can chat while viewing a file.
+- [+] in the center opens a plain terminal in the open project's or worker's folder.
+- [GIT TREE] shows commit history with branch lines. Click a commit to see its content.
+- The right column shows [FILE] first when Mandor opens.
