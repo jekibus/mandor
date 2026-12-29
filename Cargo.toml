@@ -2,6 +2,9 @@
 name = "mandor"
 version = "0.1.1"
 edition = "2024"
+description = "Terminal app for managing many Claude Code agents from one screen"
+license = "MIT"
+repository = "https://github.com/jekibus/mandor"
 
 [dependencies]
 alacritty_terminal = "0.26.0"

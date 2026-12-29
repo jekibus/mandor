@@ -82,3 +82,4 @@
 - [x] Create and edit files in tabs, like Zed. Unsaved ones are marked `●` and survive closing the session
 - [x] `[OVERWRITE]` and `[RELOAD]` when the edited file was also changed by Claude
 - [ ] Editor: multi-cursor, autocomplete, find in file, and automatic formatting
+- [x] README and MIT license for the public repo

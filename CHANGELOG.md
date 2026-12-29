@@ -13,6 +13,7 @@
 - If Claude also changed the file you are editing, you choose which version to use.
 - Pull, push, fetch, commit, and discard from the [GIT] tab on the right.
 - Right-click a commit in GIT TREE to merge, switch, revert, reset, branch, or tag.
+- A README that explains how to install and use Mandor, and an MIT license.
 
 ### Changed
 - The first tab in the center is now called [MANDOR] instead of [CLAUDE].
