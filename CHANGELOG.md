@@ -21,6 +21,7 @@
 - Pick [STATUS] to only see issues such as Todo. Your choice is kept per project.
 - Leaders can get the latest code from GitHub before planning, without changing your files.
 - Leaders ask with a choice box: answer one by one, then send all answers together.
+- The choice box also appears next to a plan, but only when you really have to choose.
 - A README that explains how to install and use Mandor, and an MIT license.
 
 ### Changed

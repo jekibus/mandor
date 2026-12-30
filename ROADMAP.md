@@ -42,6 +42,7 @@
 - [x] The issue list shows 20 at first with `[MORE]`, and `[STATUS]` picks one board status, kept per project
 - [x] `mandor fetch`: leaders get the latest `origin/` branches through Mandor before planning, because plain `git fetch` is blocked together with push
 - [x] The leader guide asks for decisions through Claude Code's question box (up to 4 at once), so the user answers one by one and sends once
+- [x] The question box also appears when Claude Code shows the plan in its side panel, but only for real choices. Otherwise `[ Start ]` is enough
 - [ ] Closed issues and PRs in the right column
 - [x] `[GIT]` and `[FILE]` tabs in the right column: changes, file tree, coloured file contents, and diffs below the terminal
 - [x] Drag to change the height of the file panel

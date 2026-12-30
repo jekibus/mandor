@@ -33,8 +33,9 @@ pub struct GitHub {
 }
 
 const PLAN: &str = "Read each one with Mandor's `issue read`, check the related code, then give me \
-a plan: what to change, the risks, and how to split it into workers. Wait for my agreement before \
-proposing workers. Answer in the language of the issues.";
+a plan: what to change, the risks, and how to split it into workers. If I really have to choose \
+something, ask me with AskUserQuestion in the same turn, also when the plan goes in a file. Wait for \
+my agreement before proposing workers. Answer in the language of the issues.";
 
 const REVIEW: &str = "Read each one with Mandor's `pr read` and `pr diff`, and check the related \
 code. Then report to me: bugs, risks, missing tests, and whether it is ready to merge. Do not \
