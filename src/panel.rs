@@ -154,7 +154,9 @@ pub fn draw(
         f.render_widget(text.wrap(Wrap { trim: true }), room);
     }
     let rows = match kind {
-        Kind::Issues => 2,
+        // Only projects with a board need the extra line.
+        Kind::Issues if list.items().iter().all(|i| i.status.is_none()) => 2,
+        Kind::Issues => 3,
         Kind::Prs => 3,
     };
     let shown = usize::from(room.height / rows);
@@ -188,9 +190,10 @@ fn draw_item(f: &mut Frame, area: Rect, item: &Item, on: bool) {
     ];
     if let Some((text, tone)) = &item.status {
         let color = match tone {
-            Tone::Good => Color::LightGreen,
-            Tone::Wait => Color::LightYellow,
-            Tone::Bad => Color::LightRed,
+            Tone::Good => Style::new().fg(Color::LightGreen),
+            Tone::Wait => Style::new().fg(Color::LightYellow),
+            Tone::Bad => Style::new().fg(Color::LightRed),
+            Tone::Plain => Style::new().dim(),
         };
         lines.push(Line::styled(indent(text), color));
     }

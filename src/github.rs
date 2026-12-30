@@ -1,6 +1,7 @@
 //! Reads issues and PRs through `gh`. The only thing that changes GitHub is `prs::merge`.
 
 mod head;
+mod issues;
 mod prs;
 mod read;
 
@@ -9,7 +10,6 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, bail};
-use serde::Deserialize;
 
 pub use self::head::Head;
 pub use self::prs::Check;
@@ -36,15 +36,16 @@ pub enum Tone {
     Good,
     Wait,
     Bad,
+    /// No colour.
+    Plain,
 }
 
 /// One issue or PR.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Item {
     pub number: u64,
     pub title: String,
-    /// PRs only: CI, conflicts, and review.
-    #[serde(skip)]
+    /// PRs: CI, conflicts, and review. Issues: the status on the project board, if any.
     pub status: Option<(String, Tone)>,
 }
 
@@ -105,24 +106,19 @@ pub fn gh(dir: &Path, args: &[&str], input: &str) -> Result<String> {
 
 /// Issues or PRs that are still open, newest first.
 fn open_items(project: &Path, kind: Kind) -> Result<Vec<Item>> {
-    if kind == Kind::Prs {
-        return prs::list(project);
+    match kind {
+        Kind::Issues => issues::list(project),
+        Kind::Prs => prs::list(project),
     }
-    let limit = LIMIT.to_string();
-    let args = ["issue", "list", "--limit", &limit, "--json", "number,title"];
-    let text = gh(project, &args, "")?;
-    serde_json::from_str(&text).context("cannot read the answer from gh")
 }
 
 pub fn look(project: &Path, look: &Look) -> Result<String> {
     let text = match look {
-        Look::Issues(query) => list(
-            project,
-            "issue",
-            query,
-            "number,title,labels,assignees,updatedAt",
-            include_str!("github/issues.jq"),
-        )?,
+        Look::Issues(query) => {
+            let filter = include_str!("github/issues.jq");
+            let run = |fields: &str| list(project, "issue", query, fields, filter);
+            issues::with_board("number,title,labels,assignees,updatedAt", run)?
+        }
         Look::Prs(query) => list(
             project,
             "pr",
@@ -131,14 +127,10 @@ pub fn look(project: &Path, look: &Look) -> Result<String> {
             include_str!("github/prs.jq"),
         )?,
         Look::Issue(n) => {
+            let filter = include_str!("github/issue.jq");
+            let run = |fields: &str| view(project, "issue", *n, fields, filter);
             let fields = "number,title,url,state,author,labels,assignees,body,comments";
-            view(
-                project,
-                "issue",
-                *n,
-                fields,
-                include_str!("github/issue.jq"),
-            )?
+            issues::with_board(fields, run)?
         }
         Look::Pr(n) => read_pr(project, *n)?,
         Look::Diff(n, file) => {

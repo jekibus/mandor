@@ -24,7 +24,10 @@ fn list(project: &Path, kind: Kind) -> Result<Vec<Item>> {
     };
     Ok(match (project.ends_with("shop"), kind) {
         (true, Kind::Issues) => vec![
-            item(12, "Importing customer data fails in the report"),
+            Item {
+                status: Some(("WIP".into(), Tone::Wait)),
+                ..item(12, "Importing customer data fails in the report")
+            },
             item(7, "Colour"),
         ],
         (true, Kind::Prs) => vec![pr(20, "Fix import"), pr(21, "Broken")],
@@ -89,6 +92,7 @@ fn setup() -> (Ui, PathBuf) {
 fn picks_issues_and_asks_leader_for_plan() {
     let (mut ui, _) = setup();
     ui.shows("updated just now");
+    ui.shows("    WIP");
     ui.click("[PLAN]");
     ui.shows("Check at least one item");
     ui.click("[ESC CLOSE]");

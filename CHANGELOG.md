@@ -16,6 +16,7 @@
 - Approve several commits, the push, and the PR in one go in the Inbox.
 - The leader can also commit one by one, and asks before each next commit.
 - Leaders can read more from GitHub, such as labels, CI runs, and project boards.
+- The issue list shows each issue's board status, such as Todo or WIP, if there is one.
 - A README that explains how to install and use Mandor, and an MIT license.
 
 ### Changed

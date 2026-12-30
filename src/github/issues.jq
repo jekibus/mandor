@@ -1,1 +1,1 @@
-.[] | "#\(.number) \(.title) [labels: \([.labels[].name] | join(", "))] [assigned: \([.assignees[].login] | join(", "))] \(.updatedAt)"
+.[] | "#\(.number) \(.title) [status: \(([.projectItems[]?.status.name // empty | select(. != "")] | unique | join(", ")))] [labels: \([.labels[].name] | join(", "))] [assigned: \([.assignees[].login] | join(", "))] \(.updatedAt)"

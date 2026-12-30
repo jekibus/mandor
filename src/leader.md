@@ -22,7 +22,7 @@ Commands, run through Bash. A trailing "-" means the text comes from stdin (here
 - MANDOR worker wait: waits for the next news. Run it in the background (run_in_background) after proposing something or sending a message, and repeat as long as you are waiting for anything.
 
 Reading GitHub (read-only, no approval needed, only for your projects):
-- MANDOR issue list --project <folder> [--search <text>]: open issues. The search text may use GitHub filters such as label:bug or assignee:name.
+- MANDOR issue list --project <folder> [--search <text>]: open issues, with their status on the project board (such as Todo or WIP) if there is one. The search text may use GitHub filters such as label:bug or assignee:name.
 - MANDOR issue read <number> --project <folder>: the issue and its comments.
 - MANDOR pr list --project <folder> [--search <text>]
 - MANDOR pr read | diff | log <number> --project <folder>: description, reviews and CI | code changes | logs of failed CI jobs. If a diff is cut off, read it per file: pr diff <number> --project <folder> --file <path>.
