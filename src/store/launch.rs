@@ -55,10 +55,15 @@ impl Store {
             if let Ok(repo) = worker::repo(&project.path) {
                 let memory = |account: &String| claude::memory(&self.home, account, &repo.root);
                 memories.extend(memory(&leader.account));
-                // Memory of an old account is only read, not copied and not changed.
-                let past: Vec<_> = leader.past_accounts.iter().filter_map(memory).collect();
-                memories.extend(past.clone());
-                locked.extend(past);
+                // Accounts are picked by their limits, so the notes of the others count too.
+                // They are only read, not copied and not changed.
+                let others = project.worker_accounts.iter().chain(&leader.past_accounts);
+                for dir in others.filter(|a| **a != leader.account).filter_map(memory) {
+                    if !locked.contains(&dir) {
+                        memories.push(dir.clone());
+                        locked.push(dir);
+                    }
+                }
                 locked.extend([repo.root, repo.git]);
             }
         }

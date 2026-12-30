@@ -158,3 +158,23 @@ fn moved_leader_still_reads_its_old_project_memory() {
     let (settings, listed) = moved_to("job");
     assert!(listed && settings.contains(&read) && !settings.contains(&edit));
 }
+
+#[test]
+fn leader_reads_the_memory_of_every_checked_account() {
+    let (_, home) = setup_with(&["job", "me", "sc"], &["job", "me"]);
+    let memory = |account: &str| folder(&home, account, &home.join("shop")).join("memory");
+    for account in ["job", "me", "sc"] {
+        fs::create_dir_all(memory(account)).unwrap();
+        fs::write(memory(account).join("MEMORY.md"), account).unwrap();
+    }
+    let mut store = Store::load(&home, &home.join(".mandor")).unwrap();
+    store.link = Some(crate::worker::Link::new(Path::new("/s")).unwrap());
+    let args = store.resume_leader("alfa").unwrap().args;
+    let all = args.join("\n");
+    let count = |text: String| all.matches(&text).count();
+    let listed = |account: &str| count(format!("- {}\n", memory(account).display()));
+    let locked = |account: &str| count(format!("Edit(/{}/**)", memory(account).display()));
+    assert_eq!([listed("job"), locked("job")], [1, 0], "its own");
+    assert_eq!([listed("me"), locked("me")], [1, 1], "only read");
+    assert_eq!([listed("sc"), locked("sc")], [0, 0], "not checked");
+}

@@ -233,6 +233,9 @@ pub fn guide(program: &str, memories: &[PathBuf]) -> String {
         for dir in memories {
             text += &format!("- {}\n", dir.display());
         }
+        text += "One project can have several folders, one per account of the user. All of them \
+count, whichever account you run on. Only read them. If two notes contradict each other, follow the \
+one whose file was changed last, and ask the user if it is still unclear which one is right.\n";
     }
     text
 }
