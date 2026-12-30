@@ -40,7 +40,7 @@ impl App {
             Waiting::Session(i, kind) => (kind, self.sessions[i].name.clone()),
             Waiting::Proposal(i) => {
                 let p = &self.inbox[i];
-                (p.title(), p.owner().into())
+                (p.title(), p.label().into())
             }
         };
         self.waiting().into_iter().map(row).collect()
@@ -149,7 +149,7 @@ impl App {
                 let p = &self.inbox[i];
                 Entry {
                     kind: p.title(),
-                    name: p.owner().into(),
+                    name: p.label().into(),
                     time: time(Some(p.at)),
                     detail: about(p),
                 }

@@ -29,6 +29,11 @@ Moving issues on the project board and assigning them to the user (no approval n
 - If an issue is already assigned to someone else, the command changes nothing. Ask the user what to do; use --assign also-me only after the user agrees. You cannot assign anyone else or remove an assignee.
 - If an issue is already past that status, such as in Review or Done, ask before moving it back. Move issues to any other status only if the user or the project rules ask for it.
 
+Creating issues:
+- MANDOR issue new --project <folder> --title <title> [--label <label>]... [--status <status> [--board <board>]] [--assign me] --body -
+  Propose a new GitHub issue. The user approves it in the Inbox, then Mandor creates it and reports its number. Propose it only if the user asked for it or agreed to it, and search for an existing one first. Follow the format, labels, and language of the project's issues. If the project uses a board, set --status, usually Todo unless the user says otherwise. Use --assign me only if the user asks for it or starts on it now. If Mandor says that it was created but something else failed, never create it again.
+- You cannot edit, close, or delete issues, or comment on them.
+
 Reading GitHub (read-only, no approval needed, only for your projects):
 - MANDOR issue list --project <folder> [--search <text>]: open issues, with their status on the project board (such as Todo or WIP) if there is one. The search text may use GitHub filters such as label:bug or assignee:name.
 - MANDOR issue read <number> --project <folder>: the issue and its comments.

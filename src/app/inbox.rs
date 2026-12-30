@@ -5,7 +5,7 @@ use anyhow::Result;
 use super::{App, Popup};
 use crate::bases::Bases;
 use crate::delivery::{self, Bundle, Commit};
-use crate::github::Kind;
+use crate::github::{Kind, Ready};
 use crate::inbox::InboxPopup;
 use crate::notify::Place;
 use crate::store::{Task, Worker};
@@ -28,6 +28,8 @@ pub enum Step {
     Sync,
     /// The commits that will be sent.
     Push(String),
+    /// A new GitHub issue.
+    Issue(Box<Ready>),
     /// PR title. The body is in `Proposal::text`.
     Pr(String),
 }
@@ -59,6 +61,14 @@ impl Proposal {
         match self.worker.name.as_str() {
             "" => &self.worker.leader,
             name => name,
+        }
+    }
+
+    /// What it is called in a list.
+    pub fn label(&self) -> &str {
+        match &self.step {
+            Step::Issue(ready) => &ready.draft.title,
+            _ => self.owner(),
         }
     }
 
@@ -107,6 +117,7 @@ impl Proposal {
             Step::Sync => "merge base branch",
             Step::Push(_) => "push",
             Step::Pr(_) => "new PR",
+            Step::Issue(_) => "new issue",
         }
     }
 }
@@ -157,7 +168,11 @@ impl App {
         let quiet = p.about_leader();
         let sends = matches!(p.step, Step::Deliver(_) | Step::Push(_) | Step::Pr(_));
         let w = p.worker.clone();
-        let long = sends || matches!(p.step, Step::Sync);
+        let long = sends || matches!(p.step, Step::Sync | Step::Issue(_));
+        let (owner, place) = match w.name.as_str() {
+            "" => (w.leader.clone(), Place::Leader(w.leader.clone())),
+            name => (name.into(), Place::Worker(w.session_id.clone())),
+        };
         self.awake.tasks += usize::from(long);
         let done = move |app: &mut App, result: Result<String>| {
             app.awake.tasks -= usize::from(long);
@@ -167,8 +182,7 @@ impl App {
                     Ok(_) => ("done", false),
                     Err(_) => ("failed", true),
                 };
-                let place = Place::Worker(w.session_id.clone());
-                app.add_news(format!("{what} {end} for {}", w.name), bad, place);
+                app.add_news(format!("{what} {end} for {owner}"), bad, place);
             }
             if sends {
                 app.items_of(&(w.project.clone(), Kind::Prs)).hurry();
@@ -215,6 +229,17 @@ impl App {
             Step::Push(id) => {
                 let job = move || delivery::push(&w, &id).map(|()| "Pushed.".into());
                 self.work(job, done);
+            }
+            Step::Issue(ready) => {
+                let (create, folder) = (self.github.source.create, w.project.clone());
+                let page = (w.project, Kind::Issues);
+                self.work(
+                    move || create(&folder, &ready),
+                    move |app, result| {
+                        app.load(&page);
+                        done(app, result);
+                    },
+                );
             }
             Step::Pr(title) => {
                 let body = p.text[title.len()..].trim().to_string();

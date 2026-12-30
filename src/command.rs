@@ -49,6 +49,8 @@ pub enum Command {
     Look(String, Look),
     /// Move issues of this project on their board.
     Move(String, github::Request),
+    /// Propose a new issue in this project.
+    Issue(String, github::Draft),
     /// Worker ID (empty for a leader), and the limit numbers from the statusline.
     Limits(String, String),
     /// Worker ID, event name, and its message.
@@ -61,6 +63,10 @@ pub fn parse(args: &[String]) -> Result<Command> {
     Ok(match words[..] {
         ["worker", "new", ref rest @ ..] => Command::New(task(rest)?),
         ["worker", "list"] => Command::List,
+        ["issue", "new", ref rest @ ..] => {
+            let (project, draft) = github::Draft::parse(rest)?;
+            Command::Issue(project, draft)
+        }
         ["worker", "wait"] => Command::Wait,
         ["worker", "read", name] => Command::Read(own(name)),
         ["worker", "stop", name] => Command::Stop(own(name)),

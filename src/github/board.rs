@@ -8,30 +8,30 @@ use serde::Deserialize;
 use super::gh;
 
 /// Built-in name of the field that decides the column of a card.
-const FIELD: &str = "Status";
+pub(super) const FIELD: &str = "Status";
 
 const MOVE: &str = "mutation($project:ID!,$item:ID!,$field:ID!,$option:String!){\
 updateProjectV2ItemFieldValue(input:{projectId:$project,itemId:$item,fieldId:$field,\
 value:{singleSelectOptionId:$option}}){projectV2Item{id}}}";
 
 #[derive(Debug, Deserialize)]
-struct Choice {
-    id: String,
-    name: String,
+pub(super) struct Choice {
+    pub id: String,
+    pub name: String,
 }
 
 #[derive(Debug, Deserialize)]
-struct Field {
-    id: String,
-    options: Vec<Choice>,
+pub(super) struct Field {
+    pub id: String,
+    pub options: Vec<Choice>,
 }
 
 #[derive(Debug, Deserialize)]
-struct Board {
-    id: String,
-    title: String,
-    closed: bool,
-    field: Option<Field>,
+pub(super) struct Board {
+    pub id: String,
+    pub title: String,
+    pub closed: bool,
+    pub field: Option<Field>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -48,8 +48,8 @@ struct Card {
 }
 
 #[derive(Debug, Deserialize)]
-struct Nodes<T> {
-    nodes: Vec<T>,
+pub(super) struct Nodes<T> {
+    pub nodes: Vec<T>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -115,18 +115,8 @@ pub fn move_issues(project: &Path, request: &Request) -> Result<String> {
     let (moves, mut lines) = plan(&issues, &request.status)?;
     let assign = to_assign(&people, request.assign)?;
     for Move { number, ids, text } in moves {
-        let [project_id, item, field, option] = &ids;
-        let query = format!("query={MOVE}");
-        let ids = [
-            format!("project={project_id}"),
-            format!("item={item}"),
-            format!("field={field}"),
-            format!("option={option}"),
-        ];
-        let mut args = vec!["api", "graphql", "-f", &query];
-        args.extend(ids.iter().flat_map(|id| ["-f", id.as_str()]));
-        lines.push(match gh(project, &args, "") {
-            Ok(_) => format!("#{number}: moved, {text}"),
+        lines.push(match set(project, ids.each_ref().map(String::as_str)) {
+            Ok(()) => format!("#{number}: moved, {text}"),
             Err(e) => format!("#{number}: NOT moved, {text}: {e:#}"),
         });
     }
@@ -139,6 +129,20 @@ pub fn move_issues(project: &Path, request: &Request) -> Result<String> {
         });
     }
     Ok(lines.join("\n"))
+}
+
+/// Set the status of a card. `ids`: project, item, field, and option.
+pub(super) fn set(project: &Path, ids: [&str; 4]) -> Result<()> {
+    let query = format!("query={MOVE}");
+    let names = ["project", "item", "field", "option"];
+    let ids: Vec<_> = names
+        .iter()
+        .zip(ids)
+        .map(|(n, id)| format!("{n}={id}"))
+        .collect();
+    let mut args = vec!["api", "graphql", "-f", &query];
+    args.extend(ids.iter().flat_map(|id| ["-f", id.as_str()]));
+    gh(project, &args, "").map(drop)
 }
 
 /// Issues the user does not have yet. Each one comes with the user's login and who has it now.

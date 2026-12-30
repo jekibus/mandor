@@ -33,6 +33,7 @@
 - Folders you pick are trusted automatically, so Claude no longer asks about them each time.
 - Workers run in auto mode like leaders, so they stop less often to ask about safe commands.
 - Leaders move issues to WIP on the project board once a worker starts on them.
+- Leaders can propose a new GitHub issue. It is only created after you approve it in the Inbox.
 - Those issues are also assigned to you. If someone else has one, the leader asks you first.
 - If the board has no such status, the leader asks you which one to use.
 - One worker can do several issues in turns, with a separate branch and PR for each.

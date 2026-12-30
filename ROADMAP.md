@@ -48,6 +48,7 @@
 - [x] Picked projects and `~/.mandor/leaders` are marked trusted in the used account's `.claude.json`, under Claude Code's own lock. No "Adding a new directory" or "Trust this folder?" anymore
 - [x] Workers open in auto mode, also when reopened. Checked with real Claude Code: writing to the main folder and reaching GitHub are still refused
 - [x] `issue move`: the leader moves issues on the project board when a worker starts, and asks the user if the status does not exist. `--assign me` also assigns the user, never anyone else
+- [x] `issue new`: the leader proposes a GitHub issue with labels and board status, created after approval in the Inbox
 - [x] `worker branch`: one worker does several issues in turns, each with its own branch and PR. Stopped by unsaved or unpushed work. Deleting a worker checks all its branches
 - [x] Workers hang below their leader in the left column
 - [x] Working sessions stand out in the left column: moving sign, `WORKING 3m`, `NEEDS ANSWER`. Read from the sign in Claude Code's title

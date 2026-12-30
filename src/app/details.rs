@@ -108,7 +108,7 @@ impl App {
         page.title("WAITING FOR YOU");
         for (i, p) in all {
             let text = match leader && !p.about_leader() {
-                true => format!("{} {}", p.title(), p.owner()),
+                true => format!("{} {}", p.title(), p.label()),
                 false => p.title().into(),
             };
             page.button(&text, "[OPEN]", Click::Proposal(i));

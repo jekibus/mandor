@@ -22,6 +22,7 @@ mod limits;
 mod manage;
 mod merge;
 mod mouse;
+mod new_issue;
 mod popup;
 mod start;
 mod summary;

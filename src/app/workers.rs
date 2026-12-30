@@ -78,6 +78,9 @@ impl App {
             Command::Move(project, what) => {
                 return self.move_issues(leader, project, what.clone(), reply);
             }
+            Command::Issue(project, draft) => {
+                return self.propose_issue(leader, project, draft.clone(), reply);
+            }
             Command::Fetch(project) => {
                 return self.fetch(leader, project, reply);
             }
