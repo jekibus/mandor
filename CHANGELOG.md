@@ -20,6 +20,7 @@
 - The issue list starts with the 20 newest. Click [MORE] for the next 20.
 - Pick [STATUS] to only see issues such as Todo. Your choice is kept per project.
 - Leaders can get the latest code from GitHub before planning, without changing your files.
+- Leaders ask with a choice box: answer one by one, then send all answers together.
 - A README that explains how to install and use Mandor, and an MIT license.
 
 ### Changed
