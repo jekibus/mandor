@@ -1,6 +1,7 @@
 //! Application state and input handling.
 
 mod alerts;
+mod board;
 mod center;
 mod checks;
 mod close;

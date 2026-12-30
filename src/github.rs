@@ -1,5 +1,6 @@
-//! Reads issues and PRs through `gh`. The only thing that changes GitHub is `prs::merge`.
+//! Reads issues and PRs through `gh`. Only `prs::merge` and `board` change GitHub.
 
+mod board;
 mod head;
 mod issues;
 mod prs;
@@ -56,6 +57,8 @@ pub struct Source {
     pub check: fn(&Path, u64) -> Result<Check>,
     pub merge: fn(&Path, &Check) -> Result<()>,
     pub head: fn(&Path, u64) -> Result<Head>,
+    /// Move issues to this board status.
+    pub board: fn(&Path, &[u64], &str) -> Result<String>,
 }
 
 impl Default for Source {
@@ -65,6 +68,7 @@ impl Default for Source {
             check: prs::check,
             merge: prs::merge,
             head: head::head,
+            board: board::move_issues,
         }
     }
 }

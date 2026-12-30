@@ -6,6 +6,7 @@ use std::sync::mpsc::Sender;
 
 use anyhow::{Result, bail};
 
+use super::board::reminder;
 use super::inbox::{Proposal, Step};
 use super::jobs::respond;
 use super::{App, Popup};
@@ -223,6 +224,7 @@ Inbox to create it. If they agree, Mandor proposes worker {name} by itself, so d
         done: impl FnOnce(&mut App, Result<String>) + Send + 'static,
     ) {
         let w = worker.clone();
+        let reminder = reminder(&worker);
         let job = move || {
             let repo = worker::repo(&w.project)?;
             worker::create_worktree(&repo, &w)?;
@@ -238,7 +240,9 @@ Inbox to create it. If they agree, Mandor proposes worker {name} by itself, so d
                 };
                 let spec = app.store.new_worker(worker, &prompt)?;
                 app.open_behind(&spec)?;
-                Ok(format!("The worker has started. {note}").trim().to_string())
+                Ok(format!("The worker has started. {reminder} {note}")
+                    .trim()
+                    .to_string())
             });
             done(app, opened);
         });

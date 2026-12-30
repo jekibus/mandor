@@ -30,6 +30,8 @@
 - [SHOW PLAN] appears at the top when Claude has a plan. Click it to open the plan again.
 - Folders you pick are trusted automatically, so Claude no longer asks about them each time.
 - Workers run in auto mode like leaders, so they stop less often to ask about safe commands.
+- Leaders move issues to WIP on the project board once a worker starts on them.
+- If the board has no such status, the leader asks you which one to use.
 - If a project folder has no git, Mandor offers to create it so workers can use the folder.
 - A README that explains how to install and use Mandor, and an MIT license.
 

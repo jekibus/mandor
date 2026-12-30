@@ -1,5 +1,7 @@
 //! Tests the right column: pick an issue or PR, ask the leader to work on it, and merge.
 
+mod board;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
@@ -57,6 +59,15 @@ fn merge(project: &Path, check: &Check) -> Result<()> {
     Ok(fs::write(project.join("merge"), text)?)
 }
 
+/// Only "WIP" exists. Record the move in the project folder, not on GitHub.
+fn board(project: &Path, numbers: &[u64], status: &str) -> Result<String> {
+    if status != "WIP" {
+        bail!("Nothing was moved. Available: Todo | WIP");
+    }
+    fs::write(project.join("moved"), format!("{numbers:?}"))?;
+    Ok("moved".into())
+}
+
 /// Leader "alfa" with the projects "shop" and "depot", and the right column open.
 fn setup() -> (Ui, PathBuf) {
     let home = temp_dir();
@@ -81,6 +92,7 @@ fn setup() -> (Ui, PathBuf) {
         list,
         check,
         merge,
+        board,
         ..Source::default()
     };
     ui.app.close_popup();

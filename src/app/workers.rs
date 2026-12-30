@@ -66,6 +66,9 @@ impl App {
             Command::Look(project, look) => {
                 return self.look(leader, project, look.clone(), reply);
             }
+            Command::Move(project, what) => {
+                return self.move_issues(leader, project, what.clone(), reply);
+            }
             Command::Fetch(project) => {
                 return self.fetch(leader, project, reply);
             }
