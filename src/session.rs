@@ -53,8 +53,12 @@ pub struct Session {
     pub asked: Option<u64>,
     /// The last message from Claude Code, for example the cause of an error.
     pub message: String,
-    /// The last answer, and when it came. The time is not known if it is from before.
-    pub report: Option<(String, Option<u64>)>,
+    /// Since when it has been working or waiting. Not known until it changes once.
+    pub since: Option<u64>,
+    /// What `working` was at the last draw.
+    was: Option<bool>,
+    /// The last answer.
+    pub report: Option<String>,
     /// The last answer was looked up in the conversation.
     pub searched: bool,
     /// Mandor is checking the worker's result.
@@ -176,6 +180,8 @@ impl Session {
             attention: false,
             asked: None,
             message: String::new(),
+            since: None,
+            was: None,
             report: None,
             searched: false,
             checking: false,
@@ -207,6 +213,28 @@ impl Session {
 
     pub fn alive(&self) -> bool {
         self.info().exit.is_none()
+    }
+
+    /// Claude Code puts a sign in front of its title: `✳` when it waits for a message, or a turning
+    /// one while it works. `None` for other programs.
+    pub fn working(&self) -> Option<bool> {
+        let info = self.info();
+        match info.title.chars().next()? {
+            '✳' => Some(false),
+            '◐'..='◓' | '\u{2801}'..='\u{28ff}' => Some(info.exit.is_none()),
+            _ => None,
+        }
+    }
+
+    /// Remember when it started or stopped working.
+    fn track(&mut self) {
+        let is = self.working();
+        if is != self.was {
+            // Already waiting when it was opened, so it is not known since when.
+            let known = self.was.is_some() || is == Some(true);
+            self.since = known.then(crate::text::now);
+            self.was = is;
+        }
     }
 
     pub fn busy(&self) -> bool {

@@ -91,6 +91,14 @@ pub fn ago(seconds: u64) -> String {
     }
 }
 
+/// How long, as short as possible. Empty for less than a minute.
+pub fn short_time(seconds: u64) -> String {
+    match seconds {
+        0..60 => String::new(),
+        _ => ago(seconds).trim_end_matches(" ago").into(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

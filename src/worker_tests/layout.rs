@@ -10,6 +10,9 @@ use crate::tests::wait;
 #[test]
 fn inbox_list_opens_the_clicked_proposal() {
     let (mut ui, _) = setup();
+    // It is explained while it is empty, and clicking it does nothing.
+    ui.shows(" INBOX ──");
+    ui.click("Questions and approvals");
     ui.hides("INBOX (");
     propose(&mut ui, "one");
     propose(&mut ui, "two");
@@ -208,4 +211,16 @@ fn workers_hang_below_their_leader() {
     ui.shows(" ├─ ●  one job");
     let screen = ui.screen();
     assert!(screen.lines().nth(1).unwrap().contains("●  alfa job"));
+}
+
+#[test]
+fn working_sessions_stand_out() {
+    let (mut ui, _) = setup();
+    let title = |sign: &str| Event::Paste(format!("\u{1b}]0;{sign} Task\u{7}\n"));
+    ui.app.handle(title("◐"));
+    ui.shows("WORKING");
+    ui.hides("●  alfa job");
+    ui.app.handle(title("✳"));
+    ui.shows("●  alfa job");
+    ui.hides("WORKING");
 }

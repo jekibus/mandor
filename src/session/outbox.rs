@@ -84,12 +84,13 @@ impl Session {
             self.outbox.typed = None;
         }
         if event == "Stop" && !self.message.trim().is_empty() {
-            self.report = Some((self.message.clone(), Some(crate::text::now())));
+            self.report = Some(self.message.clone());
         }
     }
 
     /// Called on every draw.
     pub fn deliver(&mut self) {
+        self.track();
         if self.outbox.asking {
             // Claude asks more than once, so it stays marked after one answer.
             let done = self.screen().input() == Input::Empty;

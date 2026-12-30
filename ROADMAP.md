@@ -50,6 +50,8 @@
 - [x] `issue move`: the leader moves issues on the project board when a worker starts, and asks the user if the status does not exist. `--assign me` also assigns the user, never anyone else
 - [x] `worker branch`: one worker does several issues in turns, each with its own branch and PR. Stopped by unsaved or unpushed work. Deleting a worker checks all its branches
 - [x] Workers hang below their leader in the left column
+- [x] Working sessions stand out in the left column: moving sign, `WORKING 3m`, `NEEDS ANSWER`. Read from the sign in Claude Code's title
+- [x] The empty Inbox stays visible and says what it is for
 - [x] Four tabs on the right for leaders and workers: FILE, GIT, GITHUB, DETAILS. Shorter names when narrow
 - [x] Fuller DETAILS tab: waiting proposals, issues, branch, PR, last report with `[MORE]`, account, and folder. Leaders show their workers and projects
 - [x] The first center tab is `[MANDOR]` for a leader and `[WORKER]` for a worker

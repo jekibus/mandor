@@ -75,6 +75,9 @@ impl App {
 
     /// Clicking in the Inbox list opens the session that asks, or that proposal.
     pub(super) fn inbox_click(&mut self, pos: Position) {
+        if self.waiting().is_empty() {
+            return;
+        }
         let row = usize::from(pos.y - self.areas.inbox.y);
         let shown = list::rows(self.waiting().len(), self.areas.inbox.height);
         match row.checked_sub(1) {

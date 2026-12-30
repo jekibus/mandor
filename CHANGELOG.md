@@ -46,6 +46,9 @@
 
 ### Changed
 - The first tab in the center is now called [MANDOR] instead of [CLAUDE].
+- Sessions that work show a moving sign and WORKING in green, with how long.
+- NEEDS ANSWER stands out on the left when Claude waits for you.
+- INBOX is always visible on the left, also when it is empty.
 - In a worker that tab is called [WORKER], so you can see who you are talking to.
 - All documents and code notes are now in English.
 - Worker sizes in F7 no longer count node_modules.

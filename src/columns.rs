@@ -1,11 +1,14 @@
 //! Left column: sessions and old leaders.
 
+mod status;
+
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
+pub use self::status::Status;
 use crate::session::Session;
 use crate::store::Leader;
 use crate::text::{ago, clip, now};
@@ -27,6 +30,8 @@ const CLOSE: &str = "[CLOSE]";
 const DELETE: &str = "[DEL]";
 /// Distance from a button to the border.
 const GAP: u16 = 1;
+/// Width in front of the second line.
+const INDENT: u16 = 4;
 
 #[derive(Debug, PartialEq)]
 pub enum Click {
@@ -90,24 +95,6 @@ pub fn click(
     })
 }
 
-pub fn status(s: &Session) -> (Color, String) {
-    // Copy first: `busy` locks `info` again.
-    let exit = s.info().exit;
-    label(exit, s.attention, s.checking, s.busy())
-}
-
-/// "Needs an answer" comes first, because Claude's permission dialog keeps blinking,
-/// which makes the session look busy.
-fn label(exit: Option<u32>, attention: bool, checking: bool, busy: bool) -> (Color, String) {
-    match exit {
-        Some(code) => (Color::Red, format!("stopped ({code})")),
-        None if attention => (Color::Magenta, "needs answer".to_string()),
-        None if checking => (Color::Cyan, "checking".to_string()),
-        None if busy => (Color::Green, "active".to_string()),
-        None => (Color::Yellow, "waiting".to_string()),
-    }
-}
-
 pub fn left(
     f: &mut Frame,
     area: Rect,
@@ -137,44 +124,39 @@ pub fn left(
         f.render_widget(Paragraph::new(line), row.intersection(area));
     };
     // Second line. When narrow, the description is cut, not the button.
-    let detail = |f: &mut Frame, y: u16, start: &str, text: &str, button: Option<Span>| {
-        let size = button.as_ref().map_or(0, |b| b.width() as u16);
-        let used = 1 + start.chars().count() as u16 + if size > 0 { size + GAP + 1 } else { 0 };
-        let text = clip(text, usize::from(area.width.saturating_sub(used)));
-        row(f, y, Line::from(format!("{start}{text}")).dim());
-        if let Some(button) = button {
-            let x = area.right().saturating_sub(1 + GAP + size);
-            let place = Rect::new(x, y, size, 1).intersection(area);
-            f.render_widget(Paragraph::new(button), place);
-        }
+    let room = |button: &str| {
+        let used = 1 + INDENT + button.len() as u16 + GAP + 1;
+        usize::from(area.width.saturating_sub(used))
+    };
+    let detail = |f: &mut Frame, y: u16, start: &'static str, text: Span, button: Span| {
+        let size = button.width() as u16;
+        let text = Span::styled(clip(&text.content, room(&button.content)), text.style);
+        row(f, y, Line::from(vec![Span::raw(start).dim(), text]));
+        let x = area.right().saturating_sub(1 + GAP + size);
+        let place = Rect::new(x, y, size, 1).intersection(area);
+        f.render_widget(Paragraph::new(button), place);
     };
     for (i, s) in sessions.iter().enumerate() {
         let y = area.y + 1 + i as u16 * SESSION;
-        let (color, status) = status(s);
+        let status = Status::of(s);
         let mut name = Style::new();
         if i == active {
             name = name.bold().reversed();
         }
         let branch = branches.get(i).copied().unwrap_or_default();
         let (first, second, gap) = match (branch.child, branch.more) {
-            (true, true) => (" ├─", " │     ", " │"),
-            (true, false) => (" └─", "       ", ""),
+            (true, true) => (" ├─", " │  ", " │"),
+            (true, false) => (" └─", "    ", ""),
             (false, true) => ("", " │  ", " │"),
             (false, false) => ("", "    ", ""),
         };
         let width = width.saturating_sub(first.chars().count());
-        let dot = Span::styled(" ● ", color);
+        let dot = Span::styled(format!(" {} ", status.mark), status.color);
         let name = Span::styled(format!(" {} ", clip(&s.name, width)), name);
         row(f, y, Line::from(vec![Span::raw(first).dim(), dot, name]));
         row(f, y + 2, Line::from(gap).dim());
-        let title = s.info().title.clone();
-        detail(
-            f,
-            y + 1,
-            second,
-            &format!("{status} · {title}"),
-            Some(Span::raw(CLOSE)),
-        );
+        let text = Span::styled(status.text(room(CLOSE)), status.style());
+        detail(f, y + 1, second, text, Span::raw(CLOSE));
     }
     let top = old_top(area, sessions.len());
     if old.is_empty() {
@@ -201,8 +183,8 @@ pub fn left(
             f,
             y + 1,
             "    ",
-            &format!("{} · {time}", l.account),
-            Some(button),
+            Span::raw(format!("{} · {time}", l.account)).dim(),
+            button,
         );
     }
 }
@@ -210,14 +192,6 @@ pub fn left(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn question_wins_over_blinking_screen() {
-        assert_eq!(label(None, true, true, true).1, "needs answer");
-        assert_eq!(label(None, false, true, true).1, "checking");
-        assert_eq!(label(None, false, false, true).1, "active");
-        assert_eq!(label(Some(1), true, true, true).1, "stopped (1)");
-    }
 
     #[test]
     fn clicks_in_left_column() {

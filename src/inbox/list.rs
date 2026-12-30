@@ -11,12 +11,16 @@ use crate::text::clip;
 /// The most lines written. The rest is in the dialog.
 const ROWS: usize = 5;
 const OPEN: &str = "[OPEN]";
+/// Tells a new user what this part is for.
+const EMPTY: [&str; 2] = [" Questions and approvals", " appear here."];
 
 /// Height of the list with its title, and an empty line below it if there is room.
 /// `room` is what is left of the left column after the session list.
 pub fn height(count: usize, room: u16) -> u16 {
     match count.min(ROWS) as u16 {
-        0 => 0,
+        // Left out if old leaders need the space.
+        0 if room < EMPTY.len() as u16 * 5 => 0,
+        0 => EMPTY.len() as u16 + 2,
         rows if room >= rows + 2 => rows + 2,
         rows => rows.min(room.saturating_sub(1)).max(1) + 1,
     }
@@ -37,11 +41,17 @@ pub fn section(f: &mut Frame, area: Rect, inbox: &[(&str, String)]) {
     if area.is_empty() {
         return;
     }
+    let block = Block::new().borders(Borders::RIGHT | Borders::TOP);
+    if inbox.is_empty() {
+        f.render_widget(block.title(" INBOX "), area);
+        let place = Rect::new(area.x, area.y + 1, area.width - 1, EMPTY.len() as u16);
+        let text = EMPTY.map(Line::from).to_vec();
+        return f.render_widget(Paragraph::new(text).dim(), place.intersection(area));
+    }
     let title = Span::styled(
         format!(" INBOX ({}) ", inbox.len()),
         Style::new().fg(Color::LightYellow).bold(),
     );
-    let block = Block::new().borders(Borders::RIGHT | Borders::TOP);
     f.render_widget(block.title(title), area);
     let size = OPEN.len() as u16;
     let button = Rect::new(area.right().saturating_sub(size + 2), area.y, size, 1);
@@ -70,7 +80,8 @@ mod tests {
 
     #[test]
     fn leaves_a_blank_row_when_there_is_room() {
-        assert_eq!((height(0, 20), height(2, 20), height(9, 20)), (0, 4, 7));
+        assert_eq!((height(0, 20), height(2, 20), height(9, 20)), (4, 4, 7));
+        assert_eq!(height(0, 9), 0);
         assert_eq!((height(2, 3), height(2, 1)), (3, 2));
         assert_eq!((rows(2, 4), rows(5, 7), rows(9, 7)), (2, 5, 4));
         assert_eq!((rows(2, 3), rows(2, 2)), (2, 0));

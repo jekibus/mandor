@@ -4,11 +4,12 @@ mod report;
 
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Color, Style, Stylize};
+use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
 pub use self::report::{Report, tidy};
+use crate::columns::Status;
 use crate::text::{clip, wrap};
 
 /// The report always gets at least this many lines. If the column is too short, it scrolls.
@@ -90,14 +91,15 @@ impl Page {
     }
 
     /// A worker of this leader, with its status.
-    pub fn worker(&mut self, name: &str, (color, status): (Color, String), id: String) {
-        let room = self.width.saturating_sub(status.chars().count() + 3);
+    pub fn worker(&mut self, name: &str, status: &Status, id: String) {
+        let text = status.text(self.width / 2);
+        let room = self.width.saturating_sub(text.chars().count() + 3);
         let name = format!("{:<room$} ", clip(name, room));
         self.rows.push(Row {
             line: Line::from(vec![
-                Span::styled("● ", color),
+                Span::styled(format!("{} ", status.mark), status.color),
                 Span::raw(name),
-                Span::raw(status).dim(),
+                Span::styled(text, status.style()),
             ]),
             button: None,
             click: Some(Click::Worker(id)),

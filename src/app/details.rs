@@ -11,7 +11,7 @@ use ratatui::text::{Line, Span};
 use super::center::key;
 use super::{App, Popup};
 use crate::claude;
-use crate::columns;
+use crate::columns::Status;
 use crate::details::{self, Click, Page, Report};
 use crate::files::Tab;
 use crate::github::Kind;
@@ -19,7 +19,7 @@ use crate::limits;
 use crate::panel::{List, tone};
 use crate::session::Session;
 use crate::store::Worker;
-use crate::text::{ago, clip, now, short_path};
+use crate::text::{clip, short_path};
 
 #[derive(Default)]
 pub(super) struct Details {
@@ -59,7 +59,7 @@ impl App {
             self.workers_part(&mut page, leader);
         }
         let s = &self.sessions[self.active];
-        if let Some((text, _)) = &s.report {
+        if let Some(text) = &s.report {
             page.report(text);
         }
         let account = match &leader {
@@ -92,16 +92,9 @@ impl App {
     /// Name, status, and since when it has been waiting.
     fn about_session(&self, page: &mut Page) {
         let s = &self.sessions[self.active];
-        let (color, mut status) = columns::status(s);
-        let since = match s.attention {
-            true => s.asked,
-            false => s.report.as_ref().and_then(|r| r.1),
-        };
-        if let Some(at) = since.filter(|_| s.alive() && !s.busy()) {
-            status += &format!(" · {}", ago(now().saturating_sub(at)));
-        }
+        let status = Status::of(s);
         page.text(&s.name, Style::new().bold());
-        page.text(&status, color);
+        page.text(&status.text(page.width), status.style());
         page.text(&s.info().title, Style::new());
     }
 
@@ -215,9 +208,8 @@ impl App {
             page.line(Line::from("None yet.").dim());
         }
         for w in workers {
-            let stopped = (Color::DarkGray, "stopped".to_string());
-            let status = session(&w).map_or(stopped, columns::status);
-            page.worker(&w.name, status, w.session_id.clone());
+            let status = session(&w).map_or(Status::stopped(), Status::of);
+            page.worker(&w.name, &status, w.session_id.clone());
         }
         page.title("PROJECTS");
         for path in self.store.projects(leader) {
@@ -253,7 +245,7 @@ impl App {
             if let Some(s) = all.find(|s: &&mut Session| key(s) == wanted)
                 && s.report.is_none()
             {
-                s.report = text.map(|text| (text, None));
+                s.report = text;
             }
         });
     }
@@ -273,7 +265,7 @@ impl App {
                 Some(Click::Worker(id)) => self.open_owner(&id),
                 Some(Click::Report) => {
                     let s = self.sessions.get(self.active);
-                    let report = s.and_then(|s| Some(Report::new(&s.name, &s.report.as_ref()?.0)));
+                    let report = s.and_then(|s| Some(Report::new(&s.name, s.report.as_ref()?)));
                     self.popups.extend(report.map(Popup::Report));
                 }
                 None => return Some(false),
