@@ -31,8 +31,8 @@ You talk to one **leader**. It splits the work between **workers**, checks their
 
 ## Requirements
 
-- macOS. Linux is not tested yet, and notifications and project checks only work on macOS.
-- A recent stable [Rust](https://rustup.rs) toolchain
+- macOS, or Linux such as Ubuntu (also in WSL 2). Notifications, keeping the computer awake, and opening images only work on macOS.
+- On Linux: `sudo apt install bubblewrap socat`, for the sandbox
 - [Claude Code](https://code.claude.com), as `claude` in your `PATH`
 - `git`, and the [GitHub CLI](https://cli.github.com) (`gh`), logged in, for issues and PRs
 
@@ -47,11 +47,13 @@ CLAUDE_CONFIG_DIR=~/.claude-me claude
 Then install and start Mandor:
 
 ```sh
-git clone https://github.com/jekibus/mandor.git
-cd mandor
-cargo install --path .
+curl -fsSL https://raw.githubusercontent.com/jekibus/mandor/main/install.sh | sh
 mandor
 ```
+
+Run the same command again to update. It needs no administrator rights, and puts `mandor` in `~/.local/bin`. There are releases for Linux (Intel and AMD) and Macs with Apple silicon. Elsewhere, build it with [Rust](https://rustup.rs): `cargo install --git https://github.com/jekibus/mandor`.
+
+Ubuntu 24.04 and newer may refuse the sandbox with "setting up uid map: Permission denied" (not in WSL). Claude Code [describes the fix](https://code.claude.com/docs/en/sandbox-troubleshooting).
 
 Pick an account, add a project folder, check which accounts its workers may use, and click `[NEW]`. Then tell the leader what you need.
 
@@ -67,6 +69,7 @@ mandor job sh:zsh  # one Claude session and one shell
 - Leaders only read your projects. Workers write in their own worktree.
 - Commit, push, and GitHub access are blocked for both by the Claude Code sandbox, not just by the prompt. Mandor runs them itself after you approve.
 - The content of a commit is locked when it is proposed, so what you approve is what you saw.
+- Files with logins (GitHub, Claude, SSH) cannot be read by leaders and workers.
 - Pushes are never forced.
 - Mandor keeps working when you close the terminal or SSH drops. Type `mandor` to come back.
 - All sessions and their background programs stop when you quit with `[Y QUIT]`.
@@ -82,6 +85,8 @@ cargo fmt
 cargo clippy --all-targets
 cargo test
 ```
+
+Every push is tested on Ubuntu and macOS. To release, set the version in `Cargo.toml` and `CHANGELOG.md`, then push a tag such as `v0.1.3`.
 
 See [REQUIREMENTS.md](REQUIREMENTS.md) for the design and its reasons, [ROADMAP.md](ROADMAP.md) for what is next, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 

@@ -112,8 +112,11 @@
 - [x] Clicking a notification opens the Inbox, worker, or leader right away
 - [ ] Reply to a leader from a notification (needs a Swift app), to be decided after trying it
 - [x] Mandor runs in the background: `[D DETACH]`, and a closed window or lost SSH stops nothing. `mandor` comes back to it
-- [ ] Linux: worker sandbox, check before a commit without `sandbox-exec`, and hide the login files of `gh` and Claude from workers
-- [ ] Linux: another way for leaders to reach Mandor, because `allowUnixSockets` is ignored there. Must not open `run/screen.sock`
+- [x] Linux: worker sandbox, check before a commit with `bwrap`, and login files of `gh`, Claude, and SSH hidden from leaders and workers
+- [x] Linux: leaders reach Mandor through a mailbox in their own folder, because `allowUnixSockets` is ignored there
+- [x] GitHub Actions: tests on every push, and a release for Linux and macOS on a version tag. `install.sh` installs it
+- [ ] Linux: try a real leader and worker with a login, in "auto" permission mode
+- [ ] Linux: save disk space for `node_modules`, because `ext4` cannot share file contents
 - [ ] Encrypted vault for logins and code on a shared computer, `mandor lock` from afar, and automatic lock when idle
 - [ ] Notifications when Mandor runs over SSH
 - [x] Create and edit files in tabs, like Zed. Unsaved ones are marked `●` and survive closing the session
