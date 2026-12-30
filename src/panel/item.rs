@@ -41,12 +41,7 @@ pub fn draw_item(f: &mut Frame, area: Rect, item: &Item, on: bool, note: Option<
     // The mark is the most important, so the status is cut first.
     let label = note.map_or(String::new(), |n| clip(&n.text(), room));
     if let Some((text, tone)) = &item.status {
-        let color = match tone {
-            Tone::Good => Style::new().fg(Color::LightGreen),
-            Tone::Wait => Style::new().fg(Color::LightYellow),
-            Tone::Bad => Style::new().fg(Color::LightRed),
-            Tone::Plain => Style::new().dim(),
-        };
+        let color = self::tone(*tone);
         let gap = if label.is_empty() {
             0
         } else {
@@ -66,6 +61,15 @@ pub fn draw_item(f: &mut Frame, area: Rect, item: &Item, on: bool, note: Option<
     last.push(Span::styled(label, color));
     lines.push(Line::from(last));
     f.render_widget(Paragraph::new(lines), area);
+}
+
+pub fn tone(tone: Tone) -> Style {
+    match tone {
+        Tone::Good => Style::new().fg(Color::LightGreen),
+        Tone::Wait => Style::new().fg(Color::LightYellow),
+        Tone::Bad => Style::new().fg(Color::LightRed),
+        Tone::Plain => Style::new().dim(),
+    }
 }
 
 /// Split a title into two lines, between two words if possible.

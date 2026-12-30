@@ -49,6 +49,8 @@ pub struct Item {
     pub title: String,
     /// PRs: CI, conflicts, and review. Issues: the status on the project board, if any.
     pub status: Option<(String, Tone)>,
+    /// The branch of a PR, unless it is from another repository.
+    pub branch: Option<String>,
 }
 
 /// How to reach GitHub. Replaced in tests.

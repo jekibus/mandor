@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::text::now;
-pub use view::{Hits, height, popup, section};
+pub use view::{Hits, height, numbers, popup, section};
 
 /// From here it is yellow, and from here there is a warning.
 pub const HIGH: u8 = 70;

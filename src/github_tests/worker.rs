@@ -27,7 +27,7 @@ fn github_stays_available_in_a_worker() {
     ui.shows("[GITHUB]─[DETAILS]");
     ui.shows("[ISSUES 2] [PRS]");
     ui.click("[DETAILS]");
-    ui.shows("Folder");
+    ui.shows("BRANCH");
     ui.hides("[ISSUES 2]");
     ui.click("[GITHUB]");
     // The request goes to the leader, which is then shown.

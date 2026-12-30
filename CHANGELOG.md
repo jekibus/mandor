@@ -37,6 +37,8 @@
 - A worker can also go back to an earlier branch, for example to fix review comments.
 - Workers are shown below their leader on the left.
 - The [GITHUB] tab stays when you open a worker, next to [DETAILS].
+- [DETAILS] shows issues, branch, PR, last report, limits, and what waits for you.
+- [DETAILS] of a leader lists its workers. Click one to open it.
 - If a project folder has no git, Mandor offers to create it so workers can use the folder.
 - A README that explains how to install and use Mandor, and an MIT license.
 

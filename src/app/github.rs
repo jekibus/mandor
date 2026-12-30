@@ -87,7 +87,7 @@ impl App {
         true
     }
 
-    fn items_of(&mut self, page: &Page) -> &mut List {
+    pub(super) fn items_of(&mut self, page: &Page) -> &mut List {
         self.github.lists.entry(page.clone()).or_default()
     }
 

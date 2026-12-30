@@ -1,16 +1,14 @@
-//! Left column (sessions and old leaders) and right column (session details).
-
-use std::path::Path;
+//! Left column: sessions and old leaders.
 
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
+use ratatui::widgets::{Block, Borders, Paragraph};
 
 use crate::session::Session;
 use crate::store::Leader;
-use crate::text::{ago, clip, now, short_path};
+use crate::text::{ago, clip, now};
 
 /// The lines that connect a worker to its leader.
 #[derive(Clone, Copy, Debug, Default)]
@@ -207,28 +205,6 @@ pub fn left(
             Some(button),
         );
     }
-}
-
-/// Details of the open session.
-pub fn right(f: &mut Frame, area: Rect, s: &Session, home: &Path) {
-    if area.is_empty() {
-        return;
-    }
-    let (color, status) = status(s);
-    let title = s.info().title.clone();
-    let lines = vec![
-        Line::from(s.name.clone()).bold(),
-        Line::from(Span::styled(status, color)),
-        Line::from(title),
-        Line::default(),
-        Line::from("Folder").dim(),
-        Line::from(short_path(&s.cwd, home, usize::MAX)),
-    ];
-    let block = Block::new()
-        .borders(Borders::LEFT | Borders::TOP)
-        .title(" DETAILS ");
-    let text = Paragraph::new(lines).block(block).wrap(Wrap { trim: true });
-    f.render_widget(text, area);
 }
 
 #[cfg(test)]

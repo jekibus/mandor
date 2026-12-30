@@ -37,8 +37,9 @@ impl App {
             return false;
         }
         if self.areas.right.contains(pos) && !self.holding(m.kind) {
-            let files = self.files_mouse(m.kind, pos);
-            return files.unwrap_or_else(|| self.right_mouse(m.kind, pos));
+            let hit = self.files_mouse(m.kind, pos);
+            let hit = hit.or_else(|| self.details_mouse(m.kind, pos));
+            return hit.unwrap_or_else(|| self.right_mouse(m.kind, pos));
         }
         self.center_mouse(m)
     }

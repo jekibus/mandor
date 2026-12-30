@@ -118,6 +118,11 @@ impl List {
         !self.loading && self.fetched.is_none_or(|t| t.elapsed() >= limit)
     }
 
+    /// Something changed on GitHub, so fetch it again the next time it is shown.
+    pub fn hurry(&mut self) {
+        self.fetched = None;
+    }
+
     /// `false` if the previous fetch is not done yet.
     pub fn start(&mut self) -> bool {
         !std::mem::replace(&mut self.loading, true)
@@ -165,6 +170,7 @@ mod tests {
             number,
             title: "text".into(),
             status: None,
+            branch: None,
         };
         list.finish(Ok(vec![issue(1), issue(2)]));
         list.toggle(1);
@@ -192,6 +198,7 @@ mod tests {
                 30..33 => Some(("Todo · WIP".into(), Tone::Wait)),
                 _ => None,
             },
+            branch: None,
         };
         let mut list = List {
             items: Some((0..35).map(issue).collect()),

@@ -29,6 +29,25 @@ pub fn clip(text: &str, max: usize) -> String {
     format!("{head}…")
 }
 
+/// Break text into lines, between two words if possible. Keeps the indent of the first line.
+pub fn wrap(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let mut lines = Vec::new();
+    for mut rest in text.lines() {
+        while let Some((end, _)) = rest.char_indices().nth(width) {
+            // A space right behind the last column is a good place too.
+            let next = rest[end..].chars().next().map_or(0, char::len_utf8);
+            let indent = rest.len() - rest.trim_start().len();
+            let space = rest[..end + next].rfind(' ').filter(|i| *i > indent);
+            let cut = space.unwrap_or(end);
+            lines.push(rest[..cut].trim_end().to_string());
+            rest = rest[cut..].trim_start();
+        }
+        lines.push(rest.to_string());
+    }
+    lines
+}
+
 /// Turn free text into a safe folder name. Can be empty.
 pub fn folder_name(text: &str) -> String {
     let safe = |c: char| {
@@ -75,6 +94,14 @@ pub fn ago(seconds: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wraps_between_words() {
+        assert_eq!(wrap("one two three", 7), ["one two", "three"]);
+        assert_eq!(wrap("  - ab cd\n\nx", 6), ["  - ab", "cd", "", "x"]);
+        assert_eq!(wrap("ééééé é", 3), ["ééé", "éé", "é"]);
+        assert_eq!(wrap("", 5), [""; 0]);
+    }
 
     #[test]
     fn shortens_paths() {

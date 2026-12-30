@@ -1,5 +1,6 @@
 //! Claude Code accounts and conversations stored on this laptop.
 
+mod answer;
 mod traces;
 
 use std::fs::{self, File};
@@ -9,6 +10,7 @@ use std::time::SystemTime;
 
 use anyhow::{Context, Result, bail};
 
+pub use self::answer::last_answer;
 pub use self::traces::{erase, traces};
 use crate::session::Spec;
 

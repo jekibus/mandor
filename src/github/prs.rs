@@ -59,12 +59,15 @@ struct Pr {
     number: u64,
     title: String,
     is_draft: bool,
+    is_cross_repository: bool,
+    head_ref_name: String,
     mergeable: String,
     status_check_rollup: Vec<Run>,
     latest_reviews: Vec<Review>,
 }
 
-const FIELDS: &str = "number,title,isDraft,mergeable,statusCheckRollup,latestReviews";
+const FIELDS: &str =
+    "number,title,isDraft,isCrossRepository,headRefName,mergeable,statusCheckRollup,latestReviews";
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -74,7 +77,6 @@ struct Full {
     state: String,
     merge_state_status: String,
     base_ref_name: String,
-    head_ref_name: String,
     head_ref_oid: String,
     author: Login,
     commits: Vec<serde_json::Value>,
@@ -155,6 +157,7 @@ fn parse(text: &str) -> Result<Vec<Item>> {
             number: pr.number,
             title: pr.title,
             status: Some((parts.join(" · "), tone)),
+            branch: (!pr.is_cross_repository).then_some(pr.head_ref_name),
         }
     };
     Ok(prs.into_iter().map(item).collect())
@@ -162,9 +165,7 @@ fn parse(text: &str) -> Result<Vec<Item>> {
 
 /// Read the latest state, and refuse if it is not ready to merge.
 pub fn check(project: &Path, number: u64) -> Result<Check> {
-    let fields = format!(
-        "{FIELDS},state,mergeStateStatus,baseRefName,headRefName,headRefOid,author,commits"
-    );
+    let fields = format!("{FIELDS},state,mergeStateStatus,baseRefName,headRefOid,author,commits");
     let number = number.to_string();
     for _ in 0..4 {
         let text = gh(project, &["pr", "view", &number, "--json", &fields], "")?;
@@ -204,7 +205,7 @@ fn judge(full: Full) -> Result<Check> {
         pr.title.clone(),
         format!(
             "{} · {count} commits · by {}",
-            full.head_ref_name, full.author.login
+            pr.head_ref_name, full.author.login
         ),
         format!(
             "{} · no conflicts · {}",

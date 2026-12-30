@@ -6,7 +6,7 @@ use super::*;
 
 fn pr(change: serde_json::Value) -> serde_json::Value {
     let mut pr = json!({
-        "number": 5, "title": "Import", "isDraft": false, "mergeable": "MERGEABLE",
+        "number": 5, "title": "Import", "isDraft": false, "isCrossRepository": false, "mergeable": "MERGEABLE",
         "statusCheckRollup": [
             { "name": "test", "status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-01-01" },
             { "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-01-02" },
@@ -29,6 +29,12 @@ fn summarizes_open_prs() {
     };
     let good = ("CI passed · no review yet".to_string(), Tone::Good);
     assert_eq!(show(json!({})), good);
+    let branch = |change| {
+        let items = parse(&json!([pr(change)]).to_string()).unwrap();
+        items[0].branch.clone()
+    };
+    assert_eq!(branch(json!({})).as_deref(), Some("feat/5"));
+    assert_eq!(branch(json!({ "isCrossRepository": true })), None);
     let bad = json!({ "mergeable": "CONFLICTING", "statusCheckRollup": [] });
     assert_eq!(show(bad).0, "conflict · no CI · no review yet");
     let wait =

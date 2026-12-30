@@ -131,7 +131,7 @@ impl App {
         self.files.hits.0.extend(hits.0);
     }
 
-    fn load_folder(&mut self, place: &Place, tab: Tab) {
+    pub(super) fn load_folder(&mut self, place: &Place, tab: Tab) {
         let folder = self.files.folders.entry(place.clone()).or_default();
         if !folder.timers.entry(tab).or_default().start() {
             return;

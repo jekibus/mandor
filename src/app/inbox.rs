@@ -5,6 +5,7 @@ use anyhow::Result;
 use super::{App, Popup};
 use crate::bases::Bases;
 use crate::delivery::{self, Bundle, Commit};
+use crate::github::Kind;
 use crate::inbox::InboxPopup;
 use crate::store::{Task, Worker};
 
@@ -153,8 +154,12 @@ impl App {
     fn carry_out(&mut self, p: Proposal) {
         let title = p.title();
         let quiet = p.about_leader();
+        let sends = matches!(p.step, Step::Deliver(_) | Step::Push(_) | Step::Pr(_));
         let w = p.worker.clone();
         let done = move |app: &mut App, result: Result<String>| {
+            if sends {
+                app.items_of(&(w.project.clone(), Kind::Prs)).hurry();
+            }
             let text = match result {
                 Ok(text) => format!("Proposal ({title}) approved. {text}"),
                 Err(e) => {

@@ -83,6 +83,9 @@ impl Session {
         if event == "UserPromptSubmit" {
             self.outbox.typed = None;
         }
+        if event == "Stop" && !self.message.trim().is_empty() {
+            self.report = Some((self.message.clone(), Some(crate::text::now())));
+        }
     }
 
     /// Called on every draw.

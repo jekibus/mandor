@@ -7,6 +7,7 @@ mod center;
 mod checks;
 mod close;
 mod deliver;
+mod details;
 mod drafts;
 mod editing;
 mod files;
@@ -37,6 +38,7 @@ use ratatui::layout::Rect;
 
 use self::center::Center;
 use self::checks::Checks;
+use self::details::Details;
 use self::drafts::Kept;
 use self::files::Files;
 use self::github::GitHub;
@@ -79,6 +81,7 @@ pub struct App {
     limits: Limits,
     pub github: GitHub,
     files: Files,
+    details: Details,
     /// First old leader visible in the left column.
     old_first: usize,
     /// Buttons below a session that stopped because of a problem.
@@ -109,6 +112,7 @@ impl App {
             limits,
             github: GitHub::default(),
             files: Files::default(),
+            details: Details::default(),
             old_first: 0,
             ended: Buttons::default(),
             center: Center::default(),
@@ -166,11 +170,9 @@ impl App {
             self.old_first,
         );
         self.draw_sections(f);
-        let drawn = self.draw_files(f) || self.draw_github(f);
-        if let Some(session) = self.sessions.get(self.active)
-            && !drawn
-        {
-            columns::right(f, self.areas.right, session, self.store.home());
+        self.clear_details();
+        if !self.draw_files(f) && !self.draw_github(f) {
+            self.draw_details(f);
         }
         self.draw_center(f);
         self.draw_tabs(f);

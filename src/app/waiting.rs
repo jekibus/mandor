@@ -101,12 +101,14 @@ impl App {
     fn pick(&mut self, i: usize) {
         match self.waiting().get(i) {
             Some(Waiting::Session(i, _)) => self.show_session(*i),
-            Some(Waiting::Proposal(i)) => {
-                self.raise(*i);
-                self.open_inbox();
-            }
+            Some(Waiting::Proposal(i)) => self.show_proposal(*i),
             None => {}
         }
+    }
+
+    pub(super) fn show_proposal(&mut self, i: usize) {
+        self.raise(i);
+        self.open_inbox();
     }
 
     pub(super) fn listed(&mut self, outcome: all::Outcome) {

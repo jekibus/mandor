@@ -52,6 +52,8 @@ pub struct Status {
     pub branch: String,
     /// Commits not pushed and not pulled yet. Empty if it is not on the remote yet.
     pub apart: Option<(usize, usize)>,
+    /// Commits since the base branch, if there is one.
+    pub commits: Option<usize>,
     /// A merge or similar that is not finished.
     pub doing: Option<Doing>,
     pub changes: Vec<Change>,
@@ -120,10 +122,16 @@ pub fn status(place: &Place) -> Result<Status> {
         let (ahead, behind) = text.trim().split_once('\t')?;
         Some((ahead.parse().ok()?, behind.parse().ok()?))
     });
+    let commits = place.base.as_ref().and_then(|_| {
+        let range = format!("{start}..HEAD");
+        let count = git(dir, &["rev-list", "--count", &range]).ok()?;
+        count.trim().parse().ok()
+    });
     let folder = git(dir, &["rev-parse", "--absolute-git-dir"])?;
     Ok(Status {
         branch: branch.trim().into(),
         apart,
+        commits,
         doing: gitops::doing(folder.trim().as_ref()),
         changes,
     })
@@ -244,6 +252,7 @@ mod tests {
         let seen = |place: &Place| -> Vec<_> {
             let found = status(place).unwrap();
             assert_eq!(found.branch, "feature");
+            assert_eq!(found.commits, place.base.as_ref().map(|_| 1));
             let all = found.changes.into_iter();
             all.map(|c| (c.kind, c.path, c.lines)).collect()
         };

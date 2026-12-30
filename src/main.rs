@@ -12,6 +12,7 @@ mod delivery;
 #[cfg(test)]
 mod delivery_tests;
 mod desk;
+mod details;
 mod drafts;
 mod editor;
 mod files;

@@ -11,6 +11,7 @@ use super::manage::warning;
 use super::merge::MergePopup;
 use crate::bar::Action;
 use crate::cleanup::State;
+use crate::details::Report;
 use crate::editor::ask::Ask;
 use crate::form::Form;
 use crate::gitops::popup::GitPopup;
@@ -44,6 +45,8 @@ pub enum Popup {
     Git(Box<GitPopup>),
     /// Details of account limits.
     Limits(limits::Hits),
+    /// The last report of a session.
+    Report(Report),
     /// An error message.
     Notice(String, Buttons),
 }
@@ -110,6 +113,7 @@ impl App {
                     *buttons = view::confirm(f, &closing.0, &closing.1, "[Y CLOSE]");
                 }
                 Popup::All(list) => list.draw(f, &waiting),
+                Popup::Report(report) => report.draw(f),
                 Popup::Search(search) => search.draw(f, &entries),
                 Popup::Form(form) => form.draw(f, middle, &self.limits),
                 Popup::Inbox(popup) => {
@@ -187,6 +191,11 @@ impl App {
                 let answer = popup.on_key(k);
                 self.git_answered(answer);
             }
+            (Some(Popup::Report(report)), _) => {
+                if report.on_key(k) {
+                    self.close_popup();
+                }
+            }
             (Some(Popup::All(list)), _) => {
                 let outcome = list.on_key(k);
                 self.listed(outcome);
@@ -230,6 +239,11 @@ impl App {
             Some(Popup::Inbox(popup)) => {
                 let choice = popup.on_mouse(m);
                 self.chosen(choice);
+            }
+            Some(Popup::Report(report)) => {
+                if report.on_mouse(m) {
+                    self.close_popup();
+                }
             }
             Some(Popup::All(list)) => {
                 let outcome = list.on_mouse(m);

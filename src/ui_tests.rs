@@ -63,6 +63,21 @@ impl Ui {
         }
     }
 
+    /// Another height, for columns with much content.
+    pub fn tall(&mut self, rows: u16) {
+        self.term = Terminal::new(TestBackend::new(100, rows)).unwrap();
+    }
+
+    pub fn scroll_down(&mut self, column: u16, row: u16) {
+        let kind = MouseEventKind::ScrollDown;
+        let event = MouseEvent {
+            kind,
+            ..click_at(column, row)
+        };
+        self.app.handle(Event::Mouse(event));
+        self.screen();
+    }
+
     pub fn screen(&mut self) -> String {
         self.term.draw(|f| self.app.draw(f)).unwrap();
         self.term.backend().to_string()

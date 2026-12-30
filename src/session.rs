@@ -53,6 +53,10 @@ pub struct Session {
     pub asked: Option<u64>,
     /// The last message from Claude Code, for example the cause of an error.
     pub message: String,
+    /// The last answer, and when it came. The time is not known if it is from before.
+    pub report: Option<(String, Option<u64>)>,
+    /// The last answer was looked up in the conversation.
+    pub searched: bool,
     /// Mandor is checking the worker's result.
     pub checking: bool,
     outbox: Outbox,
@@ -172,6 +176,8 @@ impl Session {
             attention: false,
             asked: None,
             message: String::new(),
+            report: None,
+            searched: false,
             checking: false,
             outbox: Outbox::default(),
             pid,

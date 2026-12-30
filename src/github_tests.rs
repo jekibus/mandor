@@ -1,6 +1,7 @@
 //! Tests the right column: pick an issue or PR, ask the leader to work on it, and merge.
 
 mod board;
+mod details;
 mod worker;
 
 use std::fs;
@@ -23,9 +24,11 @@ fn list(project: &Path, kind: Kind) -> Result<Vec<Item>> {
         number,
         title: title.into(),
         status: None,
+        branch: None,
     };
     let pr = |number, title| Item {
         status: Some(("CI passed · approved".into(), Tone::Good)),
+        branch: Some(format!("feat/{number}")),
         ..item(number, title)
     };
     Ok(match (project.ends_with("shop"), kind) {
@@ -147,6 +150,7 @@ fn limits_issues_and_filters_by_status() {
                 2 => Some(("WIP".into(), Tone::Wait)),
                 _ => Some(("Backlog".into(), Tone::Plain)),
             },
+            branch: None,
         };
         Ok((1..=25).rev().map(issue).collect())
     };

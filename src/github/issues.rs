@@ -74,6 +74,7 @@ fn parse(text: &str) -> Result<Vec<Item>> {
             number: issue.number,
             title: issue.title,
             status: (!text.is_empty()).then(|| (text.clone(), tone(&text))),
+            branch: None,
         }
     };
     Ok(issues.into_iter().map(item).collect())

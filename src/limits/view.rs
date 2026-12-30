@@ -7,7 +7,7 @@ use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
-use super::{FULL, HIGH, Limits, Open, Window, remaining};
+use super::{FULL, HIGH, Limits, Open, Usage, Window, remaining};
 use crate::text::{ago, clip, now};
 
 const INFO: &str = "[INFO]";
@@ -36,6 +36,19 @@ fn percent(w: Option<Window>) -> Span<'static> {
     Span::styled(format!("{used:>3}%"), color)
 }
 
+/// How much of both limits is used.
+pub fn numbers(usage: &Usage) -> Vec<Span<'static>> {
+    if usage.at == 0 {
+        return vec![Span::raw("no data yet").dim()];
+    }
+    vec![
+        Span::raw("5h ").dim(),
+        percent(usage.five_hour),
+        Span::raw(" 7d ").dim(),
+        percent(usage.seven_day),
+    ]
+}
+
 pub fn section(f: &mut Frame, area: Rect, limits: &Limits) {
     if area.is_empty() {
         return;
@@ -50,12 +63,7 @@ pub fn section(f: &mut Frame, area: Rect, limits: &Limits) {
     for (i, name) in limits.names.iter().enumerate() {
         let usage = limits.get(name);
         let mut line = vec![Span::raw(format!(" {:<7}", clip(name, 7)))];
-        if usage.at == 0 {
-            line.push(Span::raw("no data yet").dim());
-        } else {
-            line.extend([Span::raw("5h ").dim(), percent(usage.five_hour)]);
-            line.extend([Span::raw(" 7d ").dim(), percent(usage.seven_day)]);
-        }
+        line.extend(numbers(&usage));
         let row = Rect::new(
             area.x,
             area.y + 1 + i as u16,
