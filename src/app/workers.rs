@@ -240,10 +240,13 @@ starting, or its screen has a question or unsent text from the user."
         match event {
             "Stop" => {
                 *report = ("done, waiting for a message".into(), text.clone());
+                self.finished(&worker.name, Place::Worker(id.into()));
                 self.tell(&worker, format!("Finished answering:\n{text}"));
             }
             "StopFailure" => {
                 report.0 = "stopped by an error".into();
+                let news = format!("{} stopped by an error", worker.name);
+                self.add_news(news, true, Place::Worker(id.into()));
                 let offered = self.failed(worker.clone(), &worker.account, &text);
                 let next = match offered {
                     true => " The user is asked whether to move it to another account.",

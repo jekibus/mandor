@@ -44,6 +44,7 @@ The core of the app (sessions, worktrees, GitHub, permissions) is separate from 
 - The left and right columns can be hidden on narrow screens.
 - **Every feature must have a clickable button.** Keys are only shortcuts.
 - Mandor only uses F1-F8 and ^Q. Other keys are passed on to Claude Code.
+- **Summary in the bottom row,** in the free space before `[^Q QUIT]`: how many sessions work (green) and need an answer (magenta), `awake` while the Mac is really kept from sleeping, and the latest news, such as `w1 finished 2m ago` or `push failed for w1 1m ago` (red). Clicking one opens its session. An answer in the session being viewed is not news. What is zero is left out, and on narrow screens the news is cut first, never the buttons.
 - Only one Mandor runs at a time. A second one says that Mandor is already open and ends, because both would write the same list of leaders and workers. Other projects get their own leader in the same Mandor (`[F5 NEW]`). The lock is `~/.mandor/mandor.lock` and is released by itself, also after a crash.
 - Claude sessions use fullscreen mode: only the messages scroll; the input and statusline stay in place.
 

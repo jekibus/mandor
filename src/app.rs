@@ -24,6 +24,7 @@ mod merge;
 mod mouse;
 mod popup;
 mod start;
+mod summary;
 mod switch;
 mod terms;
 mod texts;
@@ -49,6 +50,7 @@ pub use self::inbox::Proposal;
 use self::jobs::Jobs;
 pub use self::limits::Accounts;
 use self::popup::Popup;
+use self::summary::Summary;
 #[cfg(test)]
 pub use self::switch::leader_as_worker;
 use self::texts::Texts;
@@ -96,6 +98,7 @@ pub struct App {
     texts: Texts,
     kept: Kept,
     git: GitOps,
+    summary: Summary,
 }
 
 impl App {
@@ -127,6 +130,7 @@ impl App {
             texts: Texts::default(),
             kept: Kept::default(),
             git: GitOps::default(),
+            summary: Summary::default(),
         }
     }
 
@@ -186,6 +190,7 @@ impl App {
         self.draw_center(f);
         self.draw_tabs(f);
         bar::draw(f, self.areas.bar, &self.lit());
+        self.draw_summary(f);
         self.draw_popups(f);
     }
 

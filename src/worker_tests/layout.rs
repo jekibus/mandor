@@ -224,3 +224,33 @@ fn working_sessions_stand_out() {
     ui.shows("●  alfa job");
     ui.hides("WORKING");
 }
+
+#[test]
+fn bottom_row_sums_up_all_sessions() {
+    let (mut ui, home) = setup();
+    ui.size(170, 24);
+    propose(&mut ui, "one");
+    approve(&mut ui);
+    ui.shows("●  one job");
+    let store = crate::store::Store::load(&home, &home.join(".mandor")).unwrap();
+    let id = store.workers("alfa")[0].session_id.clone();
+    // The leader is being viewed, so its own answer is not news.
+    ask(&mut ui, &["hook", "", "Stop", "text"]);
+    ui.hides("alfa finished");
+    ui.app.handle(Event::Paste("\u{1b}]0;◐ Task\u{7}\n".into()));
+    ui.shows("1 working");
+    ask(&mut ui, &["hook", &id, "Stop", "text"]);
+    ui.shows("1 working · one finished just now");
+    ui.click("one finished");
+    ui.shows("[WORKER]");
+    ui.click("1 working");
+    ui.shows("[MANDOR]");
+    ask(&mut ui, &["hook", &id, "StopFailure", "text"]);
+    ui.shows("1 needs answer · one stopped by an error just now");
+    ui.click("1 needs answer");
+    ui.shows("[WORKER]");
+    // The buttons matter more on a narrow screen.
+    ui.size(112, 24);
+    ui.hides("stopped by an error");
+    ui.shows("[AWAKE]");
+}

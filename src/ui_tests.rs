@@ -65,7 +65,11 @@ impl Ui {
 
     /// Another height, for columns with much content.
     pub fn tall(&mut self, rows: u16) {
-        self.term = Terminal::new(TestBackend::new(104, rows)).unwrap();
+        self.size(104, rows);
+    }
+
+    pub fn size(&mut self, columns: u16, rows: u16) {
+        self.term = Terminal::new(TestBackend::new(columns, rows)).unwrap();
     }
 
     pub fn scroll_down(&mut self, column: u16, row: u16) {

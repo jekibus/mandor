@@ -84,6 +84,17 @@ fn buttons(area: Rect) -> Vec<(Action, Rect, String)> {
     out
 }
 
+/// The free space in front of the last button.
+pub fn gap(area: Rect) -> Rect {
+    let all = buttons(area);
+    let [.., (_, before, _), (_, last, _)] = &all[..] else {
+        return Rect::ZERO;
+    };
+    let x = before.right() + 3;
+    let end = last.x.saturating_sub(2);
+    Rect::new(x, area.y, end.saturating_sub(x), 1).intersection(area)
+}
+
 pub fn at(area: Rect, pos: Position) -> Option<Action> {
     let hit = buttons(area).into_iter().find(|(_, r, _)| r.contains(pos));
     hit.map(|(action, ..)| action)

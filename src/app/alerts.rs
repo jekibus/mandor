@@ -2,10 +2,10 @@
 
 use super::App;
 use super::inbox::Proposal;
+use super::summary::works;
 use super::switch::leader_as_worker;
 use crate::notifier;
 use crate::notify::{self, Kind, Note, Place};
-use crate::session::Session;
 
 impl App {
     /// Put a proposal in the Inbox and tell the user.
@@ -26,20 +26,24 @@ impl App {
         if self.alerts.place.is_none() || !notifier::clicked(self.store.base()) {
             return;
         }
-        let session = match self.alerts.place.take() {
-            None => return,
-            Some(Place::Inbox) => return self.open_inbox(),
-            Some(Place::Leader(name)) => {
-                let mut all = self.sessions.iter();
-                all.position(|s| s.leader.as_ref() == Some(&name))
-            }
-            Some(Place::Worker(id)) => {
-                let mut all = self.sessions.iter();
-                all.position(|s| s.worker.as_ref() == Some(&id))
-            }
-        };
-        if let Some(i) = session {
-            self.show_session(i);
+        if let Some(place) = self.alerts.place.take() {
+            self.go_to(place);
+        }
+    }
+
+    pub(super) fn session_at(&self, place: &Place) -> Option<usize> {
+        self.sessions.iter().position(|s| match place {
+            Place::Inbox => false,
+            Place::Leader(name) => s.leader.as_ref() == Some(name),
+            Place::Worker(id) => s.worker.as_ref() == Some(id),
+        })
+    }
+
+    pub(super) fn go_to(&mut self, place: Place) {
+        match self.session_at(&place) {
+            Some(i) => self.show_session(i),
+            None if place == Place::Inbox => self.open_inbox(),
+            None => {}
         }
     }
 
@@ -95,7 +99,6 @@ impl App {
 
     /// Waiting for the user is no reason to stay awake.
     pub(super) fn keep_awake(&mut self) {
-        let works = |s: &Session| s.working() == Some(true) && !s.attention;
         let working = self.sessions.iter().any(|s| works(s) || s.checking);
         let working = working || !self.git.running.is_empty();
         self.awake.update(self.store.awake(), working);
@@ -120,8 +123,12 @@ impl App {
         }
         let place = Place::Leader(leader.into());
         match event {
-            "Stop" => self.alerts.add(Kind::Done, leader, leader, place),
+            "Stop" => {
+                self.finished(leader, place.clone());
+                self.alerts.add(Kind::Done, leader, leader, place);
+            }
             "StopFailure" => {
+                self.add_news(format!("{leader} stopped by an error"), true, place.clone());
                 let account = self.store.leader_account(leader).unwrap_or_default();
                 if !self.failed(leader_as_worker(leader), &account, text) {
                     self.alerts.add(Kind::Question, leader, leader, place);

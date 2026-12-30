@@ -30,6 +30,21 @@ pub fn caffeinate() -> io::Result<Child> {
         .spawn()
 }
 
+#[cfg(target_os = "macos")]
+fn charging() -> bool {
+    #[link(name = "IOKit", kind = "framework")]
+    unsafe extern "C" {
+        /// Seconds left on battery: -1 if not known yet, -2 while on power.
+        safe fn IOPSGetTimeRemainingEstimate() -> f64;
+    }
+    IOPSGetTimeRemainingEstimate() == -2.0
+}
+
+#[cfg(not(target_os = "macos"))]
+fn charging() -> bool {
+    false
+}
+
 impl Awake {
     /// Called on every draw. `on`: the user has not turned it off.
     pub fn update(&mut self, on: bool, working: bool) {
@@ -47,6 +62,11 @@ impl Awake {
             // Without it, the Mac sleeps as it always did.
             self.child = self.start.and_then(|start| start().ok());
         }
+    }
+
+    /// The Mac is really kept awake now. On battery, `caffeinate` runs without effect.
+    pub fn holding(&self) -> bool {
+        self.child.is_some() && charging()
     }
 
     fn stop(&mut self) {

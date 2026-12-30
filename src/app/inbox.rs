@@ -7,6 +7,7 @@ use crate::bases::Bases;
 use crate::delivery::{self, Bundle, Commit};
 use crate::github::Kind;
 use crate::inbox::InboxPopup;
+use crate::notify::Place;
 use crate::store::{Task, Worker};
 
 pub enum Step {
@@ -160,6 +161,15 @@ impl App {
         self.awake.tasks += usize::from(long);
         let done = move |app: &mut App, result: Result<String>| {
             app.awake.tasks -= usize::from(long);
+            if long {
+                let what = if title == "new PR" { "PR" } else { title };
+                let (end, bad) = match &result {
+                    Ok(_) => ("done", false),
+                    Err(_) => ("failed", true),
+                };
+                let place = Place::Worker(w.session_id.clone());
+                app.add_news(format!("{what} {end} for {}", w.name), bad, place);
+            }
             if sends {
                 app.items_of(&(w.project.clone(), Kind::Prs)).hurry();
             }

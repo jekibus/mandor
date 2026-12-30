@@ -18,6 +18,9 @@ impl App {
             self.run(action);
             return true;
         }
+        if down && self.popups.is_empty() && self.summary_click(pos) {
+            return true;
+        }
         if self.popup_mouse(&m) {
             return !moved;
         }
