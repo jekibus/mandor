@@ -106,6 +106,7 @@
 - [x] `[AWAKE]`: no sleep while Claude works, on battery only from 20% up, through `caffeinate`. The display still turns off
 - [x] Summary in the bottom row: `1 working · 1 needs answer · awake ·` latest news. Clickable, and cut first on narrow screens
 - [x] Only one Mandor at a time per `~/.mandor`, because two would overwrite each other's saved leaders and workers
+- [x] Workers that were open when Mandor closed stay in the left column as `stopped`, with `[OPEN]`
 - [x] Clicking a notification opens the terminal, through `~/.mandor/Mandor.app` (from `src/notifier.applescript`)
 - [x] Clicking a notification opens the Inbox, worker, or leader right away
 - [ ] Reply to a leader from a notification (needs a Swift app), to be decided after trying it

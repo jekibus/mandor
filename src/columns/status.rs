@@ -36,7 +36,10 @@ impl Status {
     }
 
     pub fn stopped() -> Self {
-        Self::new("stopped", Color::DarkGray)
+        Self {
+            mark: "○",
+            ..Self::new("stopped", Color::DarkGray)
+        }
     }
 
     pub fn of(s: &Session) -> Self {

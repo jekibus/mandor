@@ -226,6 +226,8 @@ starting, or its screen has a question or unsent text from the user."
             }
             self.close_session(i);
         }
+        // First, so that it stays visible if it cannot be opened.
+        self.store.set_closed(&worker.session_id, false)?;
         let spec = self.store.worker_spec(worker, false)?;
         self.open_behind(&spec)
     }

@@ -26,7 +26,7 @@ fn terminal_runs_in_the_session_folder() {
     // Typing goes straight to the terminal, without the leader's command path.
     run(
         &mut ui,
-        "echo \"present${MANDOR_SOCKET}-$((40+2))\"; touch from-term",
+        "touch from-term; echo \"present${MANDOR_SOCKET}-$((40+2))\"",
     );
     ui.shows("present-42");
     assert!(home.join("shop/from-term").exists());

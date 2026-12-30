@@ -22,7 +22,7 @@ impl App {
         let left = areas.left;
         let height = limits::height(self.limits.names.len(), left.height);
         (areas.left, areas.limits) = cut(left, height);
-        let room = columns::room(areas.left, sessions);
+        let room = columns::room(areas.left, self.rows().len());
         let height = match left.is_empty() {
             true => 0,
             false => list::height(self.waiting().len(), room),

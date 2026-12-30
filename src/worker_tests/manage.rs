@@ -168,3 +168,35 @@ fn workers_open_in_auto_mode() {
         assert_eq!(args[at + 1], "auto");
     }
 }
+
+#[test]
+fn workers_open_at_the_end_stay_visible() {
+    let (mut ui, home) = setup();
+    for name in ["one", "two"] {
+        propose(&mut ui, name);
+        approve(&mut ui);
+        ui.shows(&format!("●  {name} job"));
+    }
+    assert!(ask(&mut ui, &["worker", "stop", "two"]).ok);
+    ui.hides("two job");
+    drop(ui);
+
+    // Mandor is opened again. Nothing starts by itself.
+    let mut ui = Ui::empty(&home);
+    ui.app.close_popup();
+    ui.hides("one job");
+    ui.click("○  alfa");
+    ui.shows("└─ ○  one job");
+    ui.shows("stopped         [OPEN]");
+    ui.hides("two job");
+    ui.click_below("one job", "[OPEN]");
+    ui.shows("[WORKER]");
+    ui.hides("stopped");
+
+    // Closed on purpose, so it is only in the worker list.
+    ui.click_below("one job", "[CLOSE]");
+    ui.click("[Y CLOSE]");
+    ui.hides("one job");
+    ui.click("F7 WORKER]");
+    ui.shows("one");
+}

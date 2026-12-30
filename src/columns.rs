@@ -9,7 +9,6 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
 pub use self::status::Status;
-use crate::session::Session;
 use crate::store::Leader;
 use crate::text::{ago, clip, now};
 
@@ -22,11 +21,31 @@ pub struct Branch {
     pub more: bool,
 }
 
+/// What a click on a row is for.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Target {
+    /// Session number.
+    Session(usize),
+    /// A worker without a session, by its ID.
+    Stopped(String),
+}
+
+pub struct Row {
+    pub target: Target,
+    pub name: String,
+    pub status: Status,
+    /// The session being viewed.
+    pub active: bool,
+    pub branch: Branch,
+}
+
 /// Height of one session and one old leader.
 const SESSION: u16 = 3;
 const OLD: u16 = 2;
 /// Button at the right end of the second line.
 const CLOSE: &str = "[CLOSE]";
+/// As wide as `CLOSE`, so that a click on either is found the same way.
+const OPEN: &str = " [OPEN]";
 const DELETE: &str = "[DEL]";
 /// Distance from a button to the border.
 const GAP: u16 = 1;
@@ -35,9 +54,8 @@ const INDENT: u16 = 4;
 
 #[derive(Debug, PartialEq)]
 pub enum Click {
-    Session(usize),
-    /// Close button of a session.
-    Close(usize),
+    /// Row number, and whether its button was clicked.
+    Row(usize, bool),
     Resume(usize),
     Delete(usize),
 }
@@ -75,11 +93,7 @@ pub fn click(
     let index = usize::from(row / SESSION);
     if index < sessions {
         let hit = on(CLOSE) && row % SESSION == 1;
-        return Some(if hit {
-            Click::Close(index)
-        } else {
-            Click::Session(index)
-        });
+        return Some(Click::Row(index, hit));
     }
     let row = pos.y.checked_sub(old_top(left, sessions))?;
     let line = usize::from(row / OLD);
@@ -95,15 +109,7 @@ pub fn click(
     })
 }
 
-pub fn left(
-    f: &mut Frame,
-    area: Rect,
-    sessions: &[Session],
-    branches: &[Branch],
-    active: usize,
-    old: &[Leader],
-    first: usize,
-) {
+pub fn left(f: &mut Frame, area: Rect, sessions: &[Row], old: &[Leader], first: usize) {
     if area.is_empty() {
         return;
     }
@@ -138,13 +144,12 @@ pub fn left(
     };
     for (i, s) in sessions.iter().enumerate() {
         let y = area.y + 1 + i as u16 * SESSION;
-        let status = Status::of(s);
+        let status = &s.status;
         let mut name = Style::new();
-        if i == active {
+        if s.active {
             name = name.bold().reversed();
         }
-        let branch = branches.get(i).copied().unwrap_or_default();
-        let (first, second, gap) = match (branch.child, branch.more) {
+        let (first, second, gap) = match (s.branch.child, s.branch.more) {
             (true, true) => (" ├─", " │  ", " │"),
             (true, false) => (" └─", "    ", ""),
             (false, true) => ("", " │  ", " │"),
@@ -155,8 +160,12 @@ pub fn left(
         let name = Span::styled(format!(" {} ", clip(&s.name, width)), name);
         row(f, y, Line::from(vec![Span::raw(first).dim(), dot, name]));
         row(f, y + 2, Line::from(gap).dim());
-        let text = Span::styled(status.text(room(CLOSE)), status.style());
-        detail(f, y + 1, second, text, Span::raw(CLOSE));
+        let button = match s.target {
+            Target::Session(_) => CLOSE,
+            Target::Stopped(_) => OPEN,
+        };
+        let text = Span::styled(status.text(room(button)), status.style());
+        detail(f, y + 1, second, text, Span::raw(button));
     }
     let top = old_top(area, sessions.len());
     if old.is_empty() {
@@ -198,10 +207,10 @@ mod tests {
         let left = Rect::new(0, 0, 28, 13);
         let at = |x, y, sessions, first| click(left, Position::new(x, y), sessions, 9, first);
         assert_eq!(at(3, 0, 2, 0), None);
-        assert_eq!(at(3, 2, 2, 0), Some(Click::Session(0)));
-        assert_eq!(at(3, 4, 2, 0), Some(Click::Session(1)));
-        assert_eq!(at(25, 5, 2, 0), Some(Click::Close(1)));
-        assert_eq!(at(25, 4, 2, 0), Some(Click::Session(1)));
+        assert_eq!(at(3, 2, 2, 0), Some(Click::Row(0, false)));
+        assert_eq!(at(3, 4, 2, 0), Some(Click::Row(1, false)));
+        assert_eq!(at(25, 5, 2, 0), Some(Click::Row(1, true)));
+        assert_eq!(at(25, 4, 2, 0), Some(Click::Row(1, false)));
         // The "OLD LEADERS" title, then two lines per leader.
         assert_eq!(at(3, 7, 2, 0), None);
         assert_eq!(at(3, 9, 2, 0), Some(Click::Resume(0)));

@@ -170,6 +170,8 @@ Its first choice is Exit, so do not just press Enter. It may ask to trust the fo
         if let Some(i) = session {
             self.sessions[i].stop();
             self.sessions.remove(i);
+            // Not to be opened by hand until it is on the other account.
+            self.mark_closed(&w.session_id, true);
             if self.active > i {
                 self.active -= 1;
             }

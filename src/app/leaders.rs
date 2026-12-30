@@ -3,7 +3,6 @@
 use anyhow::Result;
 
 use super::{App, Popup};
-use crate::columns::Branch;
 use crate::files::Mode;
 use crate::search::{self, Entry, Kind, Target};
 use crate::session::Session;
@@ -164,24 +163,6 @@ impl App {
         self.sessions = all.into_iter().map(|(_, s)| s).collect();
     }
 
-    /// How each session hangs below its leader in the left column.
-    pub(super) fn branches(&self) -> Vec<Branch> {
-        let mut top = None;
-        let below = self.sessions.iter().map(|s| {
-            if s.leader.is_some() {
-                top = s.leader.as_deref();
-                return false;
-            }
-            top.is_some() && self.leader_of(s) == top
-        });
-        let below: Vec<bool> = below.collect();
-        let branch = |(i, child): (usize, &bool)| Branch {
-            child: *child,
-            more: below.get(i + 1) == Some(&true),
-        };
-        below.iter().enumerate().map(branch).collect()
-    }
-
     /// A session that exits normally, for example with `/exit`, is closed right away.
     pub(super) fn close_finished(&mut self) {
         let done = |s: &Session| s.info().exit == Some(0);
@@ -209,6 +190,9 @@ impl App {
     /// Close a stopped session. Its leader returns to the list of old leaders.
     pub(super) fn close_session(&mut self, i: usize) {
         let session = self.sessions.remove(i);
+        if let Some(id) = &session.worker {
+            self.mark_closed(id, true);
+        }
         if let Some(leader) = &session.leader {
             self.stop_waiting(leader);
         }

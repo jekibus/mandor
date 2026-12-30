@@ -6,7 +6,7 @@ use ratatui::layout::Position;
 use super::App;
 use super::popup::{bar_works, covers};
 use crate::bar;
-use crate::columns::{self, Click};
+use crate::columns::{self, Click, Target};
 
 impl App {
     pub(super) fn on_mouse(&mut self, m: MouseEvent) -> bool {
@@ -54,12 +54,16 @@ impl App {
             MouseEventKind::ScrollDown => self.old_first += 1,
             MouseEventKind::Down(_) => {
                 let mut old = self.old_leaders();
-                let count = self.sessions.len();
+                let mut rows = self.rows();
+                let count = rows.len();
                 match columns::click(self.areas.left, pos, count, old.len(), self.old_first) {
-                    Some(Click::Close(i)) => self.ask_close_session(i),
-                    Some(Click::Session(i)) => {
-                        self.select(i);
-                    }
+                    Some(Click::Row(row, button)) => match rows.swap_remove(row).target {
+                        Target::Session(i) if button => self.ask_close_session(i),
+                        Target::Session(i) => {
+                            self.select(i);
+                        }
+                        Target::Stopped(id) => self.open_stopped(&id),
+                    },
                     Some(Click::Resume(i)) => self.resume(&old[i].name),
                     Some(Click::Delete(i)) => self.ask_delete(old.swap_remove(i).name),
                     None => return false,

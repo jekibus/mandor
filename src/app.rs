@@ -24,6 +24,7 @@ mod merge;
 mod mouse;
 mod new_issue;
 mod popup;
+mod rows;
 mod start;
 mod summary;
 mod switch;
@@ -171,18 +172,10 @@ impl App {
         self.keep_drafts();
         let old = self.old_leaders();
         let left = self.areas.left;
-        let room = columns::old_rows(left, self.sessions.len());
+        let rows = self.rows();
+        let room = columns::old_rows(left, rows.len());
         self.old_first = self.old_first.min(old.len().saturating_sub(room));
-        let branches = self.branches();
-        columns::left(
-            f,
-            left,
-            &self.sessions,
-            &branches,
-            self.active,
-            &old,
-            self.old_first,
-        );
+        columns::left(f, left, &rows, &old, self.old_first);
         self.draw_sections(f);
         self.clear_details();
         if !self.draw_files(f) && !self.draw_github(f) {
