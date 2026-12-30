@@ -31,6 +31,7 @@
 - Folders you pick are trusted automatically, so Claude no longer asks about them each time.
 - Workers run in auto mode like leaders, so they stop less often to ask about safe commands.
 - Leaders move issues to WIP on the project board once a worker starts on them.
+- Those issues are also assigned to you. If someone else has one, the leader asks you first.
 - If the board has no such status, the leader asks you which one to use.
 - Workers are shown below their leader on the left.
 - The [GITHUB] tab stays when you open a worker, next to [DETAILS].

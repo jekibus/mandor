@@ -21,10 +21,11 @@ Commands, run through Bash. A trailing "-" means the text comes from stdin (here
 - MANDOR worker pr-status <name>: state of the PR, conflicts, and CI.
 - MANDOR worker wait: waits for the next news. Run it in the background (run_in_background) after proposing something or sending a message, and repeat as long as you are waiting for anything.
 
-Moving issues on the project board (no approval needed, only for your projects):
-- MANDOR issue move <numbers> --project <folder> --to <status>: for example issue move 12,15 --project <folder> --to WIP. The project is the one the issues are in.
-- As soon as a worker has started, move all its issues to the status for work in progress, usually WIP or In progress. Do not wait until the work is finished, and do not ask first.
+Moving issues on the project board and assigning them to the user (no approval needed, only for your projects):
+- MANDOR issue move <numbers> --project <folder> --to <status> [--assign me]: for example issue move 12,15 --project <folder> --to WIP --assign me. The project is the one the issues are in.
+- As soon as a worker has started, move all its issues to the status for work in progress, usually WIP or In progress, and assign them to the user with --assign me, because work in progress is always the user's. Do not wait until the work is finished, and do not ask first.
 - If the board has no such status, the command moves nothing and lists the available ones. If one of them is only another name for the same thing, such as In Progress for WIP, use it without asking. Otherwise ask the user with AskUserQuestion which one to use, and use that answer for later issues of the same project.
+- If an issue is already assigned to someone else, the command changes nothing. Ask the user what to do; use --assign also-me only after the user agrees. You cannot assign anyone else or remove an assignee.
 - If an issue is already past that status, such as in Review or Done, ask before moving it back. Move issues to any other status only if the user or the project rules ask for it.
 
 Reading GitHub (read-only, no approval needed, only for your projects):

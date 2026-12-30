@@ -1,4 +1,4 @@
-//! Moves issues to another status on their project board, for the leader.
+//! Moves issues to another status on their project board and assigns them, for the leader.
 
 use std::path::Path;
 
@@ -47,6 +47,33 @@ struct Card {
     status: Option<Value>,
 }
 
+#[derive(Debug, Deserialize)]
+struct Nodes<T> {
+    nodes: Vec<T>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Person {
+    login: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Issue {
+    assignees: Nodes<Person>,
+    cards: Nodes<Card>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Repository {
+    issue: Issue,
+}
+
+#[derive(Debug, Deserialize)]
+struct Answer {
+    viewer: Person,
+    repository: Repository,
+}
+
 #[derive(Debug, PartialEq)]
 struct Move {
     number: u64,
@@ -55,13 +82,38 @@ struct Move {
     text: String,
 }
 
-/// Everything is checked first, so a wrong status moves nothing.
-pub fn move_issues(project: &Path, numbers: &[u64], status: &str) -> Result<String> {
-    let cards: Result<Vec<_>> = numbers
-        .iter()
-        .map(|n| Ok((*n, cards(project, *n)?)))
-        .collect();
-    let (moves, mut lines) = plan(&cards?, status)?;
+/// What the leader asks for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Request {
+    pub numbers: Vec<u64>,
+    pub status: String,
+    pub assign: Assign,
+}
+
+/// Only the user can be assigned, nobody else.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Assign {
+    No,
+    /// Refused if someone else already has the issue.
+    Me,
+    /// Also next to someone else, after the user agreed.
+    AlsoMe,
+}
+
+/// Everything is checked first, so a wrong status or an issue of someone else changes nothing.
+pub fn move_issues(project: &Path, request: &Request) -> Result<String> {
+    let read = |n: &u64| Ok((*n, read(project, *n)?));
+    let answers: Result<Vec<_>> = request.numbers.iter().map(read).collect();
+    let (mut issues, mut people) = (Vec::new(), Vec::new());
+    for (number, answer) in answers? {
+        let me = answer.viewer.login;
+        let Repository { issue } = answer.repository;
+        let logins = issue.assignees.nodes.into_iter().map(|p| p.login);
+        people.push((number, me, logins.collect()));
+        issues.push((number, issue.cards.nodes));
+    }
+    let (moves, mut lines) = plan(&issues, &request.status)?;
+    let assign = to_assign(&people, request.assign)?;
     for Move { number, ids, text } in moves {
         let [project_id, item, field, option] = &ids;
         let query = format!("query={MOVE}");
@@ -78,13 +130,43 @@ pub fn move_issues(project: &Path, numbers: &[u64], status: &str) -> Result<Stri
             Err(e) => format!("#{number}: NOT moved, {text}: {e:#}"),
         });
     }
+    for number in assign {
+        let id = number.to_string();
+        let args = ["issue", "edit", &id, "--add-assignee", "@me"];
+        lines.push(match gh(project, &args, "") {
+            Ok(_) => format!("#{number}: assigned to the user"),
+            Err(e) => format!("#{number}: NOT assigned: {e:#}"),
+        });
+    }
     Ok(lines.join("\n"))
 }
 
-fn cards(project: &Path, number: u64) -> Result<Vec<Card>> {
+/// Issues the user does not have yet. Each one comes with the user's login and who has it now.
+fn to_assign(people: &[(u64, String, Vec<String>)], assign: Assign) -> Result<Vec<u64>> {
+    if assign == Assign::No {
+        return Ok(Vec::new());
+    }
+    let new: Vec<_> = people
+        .iter()
+        .filter(|(_, me, has)| !has.contains(me))
+        .collect();
+    if let Some((number, _, has)) = new.iter().find(|(_, _, has)| !has.is_empty())
+        && assign == Assign::Me
+    {
+        bail!(
+            "Nothing was changed: #{number} is already assigned to {}. Ask the user with \
+AskUserQuestion what to do. If the user wants to work on it too, use --assign also-me.",
+            has.join(", ")
+        );
+    }
+    Ok(new.iter().map(|(number, ..)| *number).collect())
+}
+
+fn read(project: &Path, number: u64) -> Result<Answer> {
     let query = format!(
-        "query=query($owner:String!,$repo:String!,$number:Int!){{\
-repository(owner:$owner,name:$repo){{issue(number:$number){{projectItems(first:20){{nodes{{id \
+        "query=query($owner:String!,$repo:String!,$number:Int!){{viewer{{login}} \
+repository(owner:$owner,name:$repo){{issue(number:$number){{assignees(first:20){{nodes{{login}}}} \
+cards:projectItems(first:20){{nodes{{id \
 project{{id title closed field(name:\"{FIELD}\"){{... on ProjectV2SingleSelectField{{id options{{id name}}}}}}}} \
 status:fieldValueByName(name:\"{FIELD}\"){{... on ProjectV2ItemFieldSingleSelectValue{{name}}}}}}}}}}}}}}"
     );
@@ -102,7 +184,7 @@ status:fieldValueByName(name:\"{FIELD}\"){{... on ProjectV2ItemFieldSingleSelect
         "-F",
         &number,
         "--jq",
-        ".data.repository.issue.projectItems.nodes",
+        ".data",
     ];
     let text = gh(project, &args, "")?;
     serde_json::from_str(&text).context("cannot read the board from gh")
@@ -189,5 +271,20 @@ mod tests {
         );
         let error = plan(&issues, "Doing").unwrap_err().to_string();
         assert!(error.contains("Nothing was moved") && error.ends_with("Available: Todo | WIP"));
+    }
+
+    #[test]
+    fn assigns_only_the_user() {
+        let has = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
+        let people = [
+            (1, "me".to_string(), has(&[])),
+            (2, "me".to_string(), has(&["me", "ana"])),
+        ];
+        assert_eq!(to_assign(&people, Assign::Me).unwrap(), [1]);
+        assert!(to_assign(&people, Assign::No).unwrap().is_empty());
+        let taken = [(3, "me".to_string(), has(&["ana"]))];
+        let error = to_assign(&taken, Assign::Me).unwrap_err().to_string();
+        assert!(error.contains("#3 is already assigned to ana"));
+        assert_eq!(to_assign(&taken, Assign::AlsoMe).unwrap(), [3]);
     }
 }

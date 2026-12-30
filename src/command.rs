@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 
 use crate::delivery::{self, Plan};
-use crate::github::{self, Look};
+use crate::github::{self, Assign, Look};
 use crate::ipc::{self, LEADER, Request, SOCKET};
 use crate::store::Task;
 
@@ -45,8 +45,8 @@ pub enum Command {
     Fetch(String),
     /// Read GitHub. The project name, and what to read.
     Look(String, Look),
-    /// Project name, issues, and the board status they move to.
-    Move(String, (Vec<u64>, String)),
+    /// Move issues of this project on their board.
+    Move(String, github::Request),
     /// Worker ID (empty for a leader), and the limit numbers from the statusline.
     Limits(String, String),
     /// Worker ID, event name, and its message.
@@ -114,14 +114,28 @@ pub fn parse(args: &[String]) -> Result<Command> {
         [
             "issue",
             "move",
-            ref numbers @ ..,
+            numbers,
             "--project",
             project,
             "--to",
             status,
-        ] if !numbers.is_empty() && !status.trim().is_empty() => {
-            let numbers = github::numbers(numbers.join(",").trim_matches(','))?;
-            Command::Move(own(project), (numbers, own(status)))
+            ref assign @ ..,
+        ] if !status.trim().is_empty() => {
+            let numbers = github::numbers(numbers)?;
+            let assign = match assign {
+                [] => Assign::No,
+                ["--assign", "me"] => Assign::Me,
+                ["--assign", "also-me"] => Assign::AlsoMe,
+                _ => bail!(
+                    "use: issue move <numbers> --project <folder> --to <status> [--assign me]"
+                ),
+            };
+            let request = github::Request {
+                numbers,
+                status: own(status),
+                assign,
+            };
+            Command::Move(own(project), request)
         }
         [kind @ ("issue" | "pr"), verb, number, "--project", project] => {
             let look: fn(u64) -> Look = match (kind, verb) {
@@ -305,8 +319,15 @@ mod tests {
         let look = |look| Command::Look("shop".into(), look);
         let line = "issue read #12 --project shop";
         assert_eq!(parse(line).unwrap(), look(Look::Issue(12)));
-        let line = "issue move #12,15 --project shop --to WIP";
-        let moved = Command::Move("shop".into(), (vec![12, 15], "WIP".into()));
+        let line = "issue move #12,15 --project shop --to WIP --assign me";
+        let moved = Command::Move(
+            "shop".into(),
+            github::Request {
+                numbers: vec![12, 15],
+                status: "WIP".into(),
+                assign: Assign::Me,
+            },
+        );
         assert_eq!(parse(line).unwrap(), moved);
         let line = "pr list --project shop --search --web";
         assert_eq!(parse(line).unwrap(), look(Look::Prs("--web".into())));
@@ -315,6 +336,7 @@ mod tests {
             "issue diff 12 --project shop",
             "issue move --project shop --to WIP",
             "issue move 12 --project shop",
+            "issue move 12 --project shop --to WIP --assign ana",
             "pr merge 12 --project shop",
             "pr read --web --project shop",
             "issue read 12",

@@ -12,6 +12,7 @@ use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, bail};
 
+pub use self::board::{Assign, Request};
 pub use self::head::Head;
 pub use self::prs::Check;
 pub use self::read::check as check_read;
@@ -57,8 +58,8 @@ pub struct Source {
     pub check: fn(&Path, u64) -> Result<Check>,
     pub merge: fn(&Path, &Check) -> Result<()>,
     pub head: fn(&Path, u64) -> Result<Head>,
-    /// Move issues to this board status.
-    pub board: fn(&Path, &[u64], &str) -> Result<String>,
+    /// Move issues on their board, and assign them to the user.
+    pub board: fn(&Path, &Request) -> Result<String>,
 }
 
 impl Default for Source {

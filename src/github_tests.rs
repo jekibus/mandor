@@ -10,7 +10,7 @@ use std::sync::mpsc::channel;
 use anyhow::{Result, bail};
 use crossterm::event::{Event, KeyCode};
 
-use crate::github::{Check, Item, Kind, Source, Tone};
+use crate::github::{self, Check, Item, Kind, Source, Tone};
 use crate::ipc::{Reply, Request};
 use crate::session::{Input, Session, Size};
 use crate::store::{Choices, Project, Store};
@@ -61,11 +61,14 @@ fn merge(project: &Path, check: &Check) -> Result<()> {
 }
 
 /// Only "WIP" exists. Record the move in the project folder, not on GitHub.
-fn board(project: &Path, numbers: &[u64], status: &str) -> Result<String> {
-    if status != "WIP" {
+fn board(project: &Path, request: &github::Request) -> Result<String> {
+    if request.status != "WIP" {
         bail!("Nothing was moved. Available: Todo | WIP");
     }
-    fs::write(project.join("moved"), format!("{numbers:?}"))?;
+    fs::write(
+        project.join("moved"),
+        format!("{:?} {:?}", request.numbers, request.assign),
+    )?;
     Ok("moved".into())
 }
 
