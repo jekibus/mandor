@@ -156,7 +156,10 @@ impl App {
         let quiet = p.about_leader();
         let sends = matches!(p.step, Step::Deliver(_) | Step::Push(_) | Step::Pr(_));
         let w = p.worker.clone();
+        let long = sends || matches!(p.step, Step::Sync);
+        self.awake.tasks += usize::from(long);
         let done = move |app: &mut App, result: Result<String>| {
+            app.awake.tasks -= usize::from(long);
             if sends {
                 app.items_of(&(w.project.clone(), Kind::Prs)).hurry();
             }

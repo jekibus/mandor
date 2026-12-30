@@ -5,6 +5,7 @@ use super::inbox::Proposal;
 use super::switch::leader_as_worker;
 use crate::notifier;
 use crate::notify::{self, Kind, Note, Place};
+use crate::session::Session;
 
 impl App {
     /// Put a proposal in the Inbox and tell the user.
@@ -82,6 +83,22 @@ impl App {
             };
             self.send_note(note, false);
         }
+    }
+
+    /// The [AWAKE] button.
+    pub(super) fn toggle_awake(&mut self) {
+        let awake = !self.store.awake();
+        if let Err(e) = self.store.set_awake(awake) {
+            self.notice(&e);
+        }
+    }
+
+    /// Waiting for the user is no reason to stay awake.
+    pub(super) fn keep_awake(&mut self) {
+        let works = |s: &Session| s.working() == Some(true) && !s.attention;
+        let working = self.sessions.iter().any(|s| works(s) || s.checking);
+        let working = working || !self.git.running.is_empty();
+        self.awake.update(self.store.awake(), working);
     }
 
     /// The terminal reports that the user came or left.

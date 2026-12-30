@@ -252,6 +252,10 @@ fn alerts_can_be_muted_and_marks_waiting_leader() {
     assert!(!muted());
     ui.click("NOTIF]");
     assert!(muted());
+    let awake = || Store::load(&home, &home.join(".mandor")).unwrap().awake();
+    assert!(awake());
+    ui.click("[AWAKE]");
+    assert!(!awake());
     ask(&mut ui, &["hook", "", "Notification", ""]);
     wait("mark", || ui.screen().contains("NEEDS ANSWER"));
     ask(&mut ui, &["hook", "", "Stop", ""]);

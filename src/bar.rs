@@ -17,10 +17,12 @@ pub enum Action {
     Inbox,
     Workers,
     Alerts,
+    /// Keep the Mac awake while Claude works.
+    Awake,
     Quit,
 }
 
-const BUTTONS: [(Action, &str, &str); 9] = [
+const BUTTONS: [(Action, &str, &str); 10] = [
     (Action::Leader, "F1", "LEADER"),
     (Action::Left, "F2", "LEFT"),
     (Action::Right, "F3", "RIGHT"),
@@ -29,6 +31,8 @@ const BUTTONS: [(Action, &str, &str); 9] = [
     (Action::Inbox, "F6", "INBOX"),
     (Action::Workers, "F7", "WORKER"),
     (Action::Alerts, "F8", "NOTIF"),
+    // Without a key, because the other keys belong to Claude Code.
+    (Action::Awake, "", "AWAKE"),
     (Action::Quit, "^Q", "QUIT"),
 ];
 
@@ -47,17 +51,21 @@ pub fn from_key(k: &KeyEvent) -> Option<Action> {
     }
 }
 
+fn short<'a>(key: &'a str, label: &'a str) -> &'a str {
+    if key.is_empty() { &label[..2] } else { key }
+}
+
 /// Position of each button. The narrower the screen, the shorter the labels.
 fn buttons(area: Rect) -> Vec<(Action, Rect, String)> {
     let styles: [fn(&str, &str) -> String; 4] = [
-        |key, label| format!("[{key} {label}]"),
+        |key, label| format!("[{}]", format!("{key} {label}").trim_start()),
         |_, label| format!("[{label}]"),
-        |key, _| format!("[{key}]"),
-        |key, _| key.to_string(),
+        |key, label| format!("[{}]", short(key, label)),
+        |key, label| short(key, label).to_string(),
     ];
     let texts = styles.map(|style| BUTTONS.map(|(_, key, label)| style(key, label)));
     let width = |texts: &[String]| texts.iter().map(|t| t.len() + 1).sum::<usize>();
-    let fits = |texts: &&[String; 9]| width(&texts[..]) <= usize::from(area.width) + 1;
+    let fits = |texts: &&[String; 10]| width(&texts[..]) <= usize::from(area.width) + 1;
     let texts = texts.iter().find(fits).unwrap_or(&texts[3]).clone();
     let mut x = area.x;
     let mut out = Vec::new();

@@ -130,7 +130,7 @@ fn picks_issues_and_asks_leader_for_plan() {
     ui.shows("[x] #7");
     ui.click("[PLAN 2]");
     // The text is cut by the terminal width.
-    ui.shows(": #7, #12. Read");
+    ui.shows(", #12. Read each one");
     ui.shows("[~] #12");
 
     ui.click("( ) depot");

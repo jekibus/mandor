@@ -101,6 +101,7 @@
 - [x] A leader that switched accounts can still read the project memory of its old account. Not copied, because each account has its own memory that could clash
 - [x] Leaders read the project memory of all accounts checked for the project, because accounts are picked by limits. Read only, not copied
 - [x] Laptop notifications, can be turned off (F8)
+- [x] `[AWAKE]`: no sleep while Claude works and the Mac is charging, through `caffeinate`. The display still turns off
 - [x] Clicking a notification opens the terminal, through `~/.mandor/Mandor.app` (from `src/notifier.applescript`)
 - [x] Clicking a notification opens the Inbox, worker, or leader right away
 - [ ] Reply to a leader from a notification (needs a Swift app), to be decided after trying it

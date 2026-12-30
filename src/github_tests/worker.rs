@@ -33,6 +33,6 @@ fn github_stays_available_in_a_worker() {
     // The request goes to the leader, which is then shown.
     ui.click("[ ] #12");
     ui.click("[PLAN 1]");
-    ui.shows(": #12. Read");
+    ui.shows("2. Read each one with");
     ui.shows("[~] #12");
 }

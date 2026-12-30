@@ -79,6 +79,8 @@ struct Config {
     planned: HashMap<PathBuf, BTreeMap<u64, String>>,
     /// Laptop notifications are turned off.
     muted: bool,
+    /// The Mac may sleep while Claude works.
+    sleepy: bool,
 }
 
 pub struct Store {
@@ -116,6 +118,16 @@ impl Store {
 
     pub fn choices(&self) -> &Choices {
         &self.config.choices
+    }
+
+    /// Keep the Mac awake while Claude works.
+    pub fn awake(&self) -> bool {
+        !self.config.sleepy
+    }
+
+    pub fn set_awake(&mut self, awake: bool) -> Result<()> {
+        self.config.sleepy = !awake;
+        self.save()
     }
 
     pub fn muted(&self) -> bool {

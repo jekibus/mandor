@@ -51,6 +51,7 @@ use self::popup::Popup;
 pub use self::switch::leader_as_worker;
 use self::texts::Texts;
 use self::workers::Workers;
+use crate::awake::Awake;
 use crate::bar::{self, Action};
 use crate::columns;
 use crate::limits::Limits;
@@ -77,6 +78,7 @@ pub struct App {
     inbox: Vec<Proposal>,
     jobs: Jobs,
     pub checks: Checks,
+    pub awake: Awake,
     alerts: Alerts,
     limits: Limits,
     pub github: GitHub,
@@ -108,6 +110,7 @@ impl App {
             inbox: Vec::new(),
             jobs: Jobs::default(),
             checks: Checks::default(),
+            awake: Awake::default(),
             alerts: Alerts::default(),
             limits,
             github: GitHub::default(),
@@ -149,6 +152,7 @@ impl App {
         self.finish_jobs();
         self.sessions.iter_mut().for_each(Session::deliver);
         self.send_alerts();
+        self.keep_awake();
         self.close_finished();
         self.close_empty_list();
         self.group();
@@ -193,6 +197,7 @@ impl App {
             (shown(|p| matches!(p, Popup::Search(_))), Action::Search),
             (!self.waiting().is_empty(), Action::Inbox),
             (!self.store.muted(), Action::Alerts),
+            (self.store.awake(), Action::Awake),
             (shown(|p| matches!(p, Popup::Workers(_))), Action::Workers),
         ];
         states.into_iter().filter(|s| s.0).map(|s| s.1).collect()
@@ -215,6 +220,7 @@ impl App {
             Action::Inbox => self.open_waiting(),
             Action::Workers => self.open_manager(),
             Action::Alerts => self.toggle_alerts(),
+            Action::Awake => self.toggle_awake(),
             Action::Quit
                 if self.count_terminals() > 0
                     || !self.git.running.is_empty()

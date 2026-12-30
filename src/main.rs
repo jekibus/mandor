@@ -1,6 +1,7 @@
 //! Mandor: manages many Claude Code sessions from one screen.
 
 mod app;
+mod awake;
 mod bar;
 mod bases;
 mod check;
@@ -212,6 +213,7 @@ fn run(
     let mut app = App::new(store, Box::new(spawner), full);
     app.on_ready(ready);
     app.checks.tracker = Some(tracker.clone());
+    app.awake.start = Some(awake::caffeinate);
     for spec in specs {
         app.open(spec)?;
     }
