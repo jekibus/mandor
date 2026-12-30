@@ -25,10 +25,7 @@ pub fn run() {
         return;
     }
     report(&text);
-    // Workers have never loaded personal settings, so they have no statusline.
-    if std::env::var_os(WORKER).is_none() {
-        show(&text);
-    }
+    show(&text);
 }
 
 fn report(text: &str) -> Option<()> {

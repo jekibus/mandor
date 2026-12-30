@@ -138,7 +138,7 @@ For the selected project: the number and list of PRs, open issues, closed issues
 
 ## Findings
 
-- **Account limits:** from the `rate_limits` Claude Code sends to the statusline. Mandor sits in between through `--settings`. New numbers only exist after the first response, so an account that has not run yet uses its last numbers. Information only, not a restriction. Stored in `~/.mandor/limits.json`. The user's own statusline is still shown in leaders.
+- **Account limits:** from the `rate_limits` Claude Code sends to the statusline. Mandor sits in between through `--settings`. New numbers only exist after the first response, so an account that has not run yet uses its last numbers. Information only, not a restriction. Stored in `~/.mandor/limits.json`. The user's own statusline is still shown, in leaders and workers. It is the only personal setting a worker gets.
 - **Worker accounts** are only changed by the user, because not every account has that project. The Inbox shows the accounts checked for the project with their limits, and warns from 90%. The initial choice does not depend on limits.
 - **Switching accounts** for a worker or leader that reached its limit always needs approval in the Inbox. Its conversation is copied, and the old one stays. A worker can only move to accounts checked for its project. A leader can move to any account, with a warning if the account is not checked. The leader can still read the project memory of its old account, but it is not copied and not changed. Claude Code also asks for its own confirmation, which the user answers.
 - **Blocking commits:** the Claude Code sandbox with `denyWrite` on the main `.git` and `allowUnsandboxedCommands: false`. Git hooks and a `git push` permission rule alone can be bypassed.

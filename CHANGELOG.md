@@ -37,6 +37,7 @@
 - One worker can do several issues in turns, with a separate branch and PR for each.
 - A worker can also go back to an earlier branch, for example to fix review comments.
 - Workers are shown below their leader on the left.
+- Workers show your own statusline too, for example how full their conversation is.
 - The [GITHUB] tab stays when you open a worker, next to [DETAILS].
 - [DETAILS] shows issues, branch, PR, last report, limits, and what waits for you.
 - [DETAILS] of a leader lists its workers. Click one to open it.

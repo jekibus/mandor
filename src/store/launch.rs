@@ -113,7 +113,9 @@ impl Store {
         spec.worker = Some(w.session_id.clone());
         if let Some(link) = &self.link {
             settings["hooks"] = link.hooks();
-            settings["statusLine"] = link.status_line(None);
+            // The only personal setting a worker gets. It changes nothing about its limits.
+            let personal = statusline::personal(&claude::config_dir(&self.home, &w.account));
+            settings["statusLine"] = link.status_line(personal);
         }
         let settings = settings.to_string();
         let args = [
@@ -133,5 +135,42 @@ impl Store {
         ];
         spec.args = args.map(String::from).to_vec();
         Ok(spec)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn worker_gets_only_the_statusline_of_personal_settings() {
+        let home = crate::tests::temp_dir().canonicalize().unwrap();
+        let project = home.join("shop");
+        fs::create_dir_all(&project).unwrap();
+        worker::git(&project, &["init", "-q"]).unwrap();
+        fs::create_dir_all(home.join(".claude-job")).unwrap();
+        let personal =
+            r#"{"statusLine":{"type":"command","command":"mine","padding":2},"env":{"A":"1"}}"#;
+        fs::write(home.join(".claude-job/settings.json"), personal).unwrap();
+        let mut store = Store::load(&home, &home.join(".mandor")).unwrap();
+        store.link = Some(Link::new(&home.join("socket")).unwrap());
+        let w = Worker {
+            account: "job".into(),
+            worktree: project.clone(),
+            project,
+            ..Worker::default()
+        };
+        let args = store.worker_spec(&w, true).unwrap().args;
+        let at = args.iter().position(|a| a == "--settings").unwrap();
+        let settings: serde_json::Value = serde_json::from_str(&args[at + 1]).unwrap();
+        // Through Mandor, which then runs the user's own command.
+        let line = &settings["statusLine"];
+        assert!(line["command"].as_str().unwrap().ends_with(" statusline"));
+        assert_eq!(line["padding"], 2);
+        assert!(settings.get("env").is_none());
+        let sources = args.iter().position(|a| a == "--setting-sources").unwrap();
+        assert_eq!(args[sources + 1], "project");
     }
 }
