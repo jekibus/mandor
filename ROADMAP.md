@@ -102,7 +102,7 @@
 - [x] A leader that switched accounts can still read the project memory of its old account. Not copied, because each account has its own memory that could clash
 - [x] Leaders read the project memory of all accounts checked for the project, because accounts are picked by limits. Read only, not copied
 - [x] Laptop notifications, can be turned off (F8)
-- [x] `[AWAKE]`: no sleep while Claude works and the Mac is charging, through `caffeinate`. The display still turns off
+- [x] `[AWAKE]`: no sleep while Claude works, on battery only from 20% up, through `caffeinate`. The display still turns off
 - [x] Summary in the bottom row: `1 working · 1 needs answer · awake ·` latest news. Clickable, and cut first on narrow screens
 - [x] Only one Mandor at a time per `~/.mandor`, because two would overwrite each other's saved leaders and workers
 - [x] Clicking a notification opens the terminal, through `~/.mandor/Mandor.app` (from `src/notifier.applescript`)
