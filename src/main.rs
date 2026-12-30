@@ -37,6 +37,7 @@ mod panel;
 mod process;
 mod search;
 mod session;
+mod single;
 mod statusline;
 mod store;
 mod tabs;
@@ -112,6 +113,13 @@ fn main() -> Result<()> {
     }
     let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
     let base = std::env::var_os("MANDOR_HOME").map_or(home.join(".mandor"), PathBuf::from);
+    let _lock = match single::only(&base) {
+        Ok(lock) => lock,
+        Err(e) => {
+            eprintln!("{e:#}");
+            std::process::exit(1);
+        }
+    };
     let store = Store::load(&home, &base)?;
     let base = base.canonicalize().unwrap_or(base);
     let specs = specs(&store, &args)?;

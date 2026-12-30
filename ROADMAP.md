@@ -103,6 +103,7 @@
 - [x] Leaders read the project memory of all accounts checked for the project, because accounts are picked by limits. Read only, not copied
 - [x] Laptop notifications, can be turned off (F8)
 - [x] `[AWAKE]`: no sleep while Claude works and the Mac is charging, through `caffeinate`. The display still turns off
+- [x] Only one Mandor at a time per `~/.mandor`, because two would overwrite each other's saved leaders and workers
 - [x] Clicking a notification opens the terminal, through `~/.mandor/Mandor.app` (from `src/notifier.applescript`)
 - [x] Clicking a notification opens the Inbox, worker, or leader right away
 - [ ] Reply to a leader from a notification (needs a Swift app), to be decided after trying it

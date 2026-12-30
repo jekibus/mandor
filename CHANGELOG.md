@@ -39,6 +39,7 @@
 - A worker can also go back to an earlier branch, for example to fix review comments.
 - Workers are shown below their leader on the left.
 - Workers show your own statusline too, for example how full their conversation is.
+- A second Mandor no longer opens by accident, so your list of workers stays safe.
 - [AWAKE] keeps your Mac from sleeping while Claude works and it is charging.
 - The [GITHUB] tab stays when you open a worker, next to [DETAILS].
 - [DETAILS] shows issues, branch, PR, last report, limits, and what waits for you.
