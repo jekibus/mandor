@@ -61,4 +61,12 @@ impl App {
             _ => self.popups.clear(),
         }
     }
+
+    /// The [D DETACH] button.
+    pub(super) fn leave_terminal(&mut self) {
+        if let Some(detach) = self.detach {
+            self.close_popup();
+            detach();
+        }
+    }
 }

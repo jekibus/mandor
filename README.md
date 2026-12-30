@@ -68,7 +68,8 @@ mandor job sh:zsh  # one Claude session and one shell
 - Commit, push, and GitHub access are blocked for both by the Claude Code sandbox, not just by the prompt. Mandor runs them itself after you approve.
 - The content of a commit is locked when it is proposed, so what you approve is what you saw.
 - Pushes are never forced.
-- All sessions and their background programs stop when you quit.
+- Mandor keeps working when you close the terminal or SSH drops. Type `mandor` to come back.
+- All sessions and their background programs stop when you quit with `[Y QUIT]`.
 
 The sandbox covers shell commands. MCP servers and hooks run outside it, so workers do not load your personal settings or MCP servers.
 

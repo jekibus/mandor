@@ -92,6 +92,7 @@ impl App {
         self.search_texts();
         let entries = self.found(self.seeks());
         let middle = self.areas.center;
+        let detach = self.detach.is_some();
         let busy = !self.git.running.is_empty();
         let (accounts, costs) = (self.accounts(), self.costs());
         let waiting = self.waiting_entries();
@@ -130,7 +131,7 @@ impl App {
                     *buttons = view::confirm(f, &title, &text, "[Y DEL]");
                 }
                 Popup::Quit(buttons) => {
-                    let mut text = format!("Will be stopped. Running sessions: {alive}.");
+                    let mut text = format!("Running sessions: {alive}.");
                     if terminals > 0 {
                         text += &format!("\nOpen terminals: {terminals}.");
                     }
@@ -140,7 +141,13 @@ impl App {
                     if unsaved > 0 {
                         text += &format!("\nUnsaved files: {unsaved}, kept for next time.");
                     }
-                    *buttons = view::confirm(f, " Quit Mandor? ", &text, "[Y QUIT]");
+                    text += "\nQUIT stops everything.";
+                    let mut other = "";
+                    if detach {
+                        text += "\nDETACH keeps it working. Type mandor to come back.";
+                        other = "[D DETACH]";
+                    }
+                    *buttons = view::choose(f, " Quit Mandor? ", &text, "[Y QUIT]", other);
                 }
                 Popup::Delete(name, buttons) => {
                     let mut text = "The conversation in Claude is not deleted.".to_string();
@@ -210,6 +217,9 @@ impl App {
                 }
             }
             (Some(Popup::Quit(_)), _) if k.code == KeyCode::Enter => self.quit = true,
+            (Some(Popup::Quit(_)), _) if matches!(k.code, KeyCode::Char('d' | 'D')) => {
+                self.leave_terminal();
+            }
             _ => match k.code {
                 KeyCode::Char('y' | 'Y') => self.confirmed(),
                 KeyCode::Char('n' | 'N') | KeyCode::Esc => self.close_popup(),
@@ -280,6 +290,8 @@ impl App {
             ) => {
                 if down && b.yes.contains(pos) {
                     self.confirmed();
+                } else if down && b.other.contains(pos) {
+                    self.leave_terminal();
                 } else if down && b.no.contains(pos) {
                     self.close_popup();
                 }

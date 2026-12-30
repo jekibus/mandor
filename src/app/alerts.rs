@@ -112,6 +112,15 @@ impl App {
         }
     }
 
+    /// A terminal shows Mandor now, or none does. Whether the user looks at a new terminal is not
+    /// known until it says so.
+    pub fn watched(&mut self, here: bool) {
+        self.alerts.focused = (!here).then_some(false);
+        if here {
+            self.alerts.clear();
+        }
+    }
+
     /// News from a leader's Claude.
     pub(super) fn leader_heard(&mut self, leader: &str, event: &str, text: &str) {
         let name = Some(leader);

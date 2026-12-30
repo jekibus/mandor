@@ -151,10 +151,17 @@ fn color(c: TermColor) -> Color {
 pub struct Buttons {
     pub no: Rect,
     pub yes: Rect,
+    /// Between the two, only in some popups.
+    pub other: Rect,
 }
 
 /// A question popup. Without `yes` text there is only a close button.
 pub fn confirm(f: &mut Frame, title: &str, text: &str, yes: &str) -> Buttons {
+    choose(f, title, text, yes, "")
+}
+
+/// Like `confirm`, with a third choice in `other`.
+pub fn choose(f: &mut Frame, title: &str, text: &str, yes: &str, other: &str) -> Buttons {
     // At least three lines, for sentences that wrap.
     let rows = text.lines().count().max(3) as u16;
     let area = f
@@ -175,11 +182,18 @@ pub fn confirm(f: &mut Frame, title: &str, text: &str, yes: &str) -> Buttons {
     };
     let y = inner.y + rows + 1;
     let button = |x: u16, text: &str| Rect::new(x, y, text.len() as u16, 1).intersection(inner);
+    let gap = if other.is_empty() {
+        0
+    } else {
+        other.len() as u16 + 2
+    };
     let buttons = Buttons {
         no: button(inner.x + 1, no),
-        yes: button(inner.x + 15, yes),
+        other: button(inner.x + 15, other),
+        yes: button(inner.x + 15 + gap, yes),
     };
     f.render_widget(Paragraph::new(no), buttons.no);
+    f.render_widget(Paragraph::new(other).bold(), buttons.other);
     f.render_widget(Paragraph::new(yes).red().bold(), buttons.yes);
     buttons
 }
@@ -210,6 +224,7 @@ pub fn ended(f: &mut Frame, area: Rect, name: &str, reopen: bool) -> Buttons {
     let buttons = Buttons {
         yes: button(yes),
         no: button(no),
+        ..Buttons::default()
     };
     f.render_widget(Paragraph::new(yes).green().bold(), buttons.yes);
     f.render_widget(Paragraph::new(no), buttons.no);

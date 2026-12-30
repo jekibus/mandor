@@ -72,6 +72,8 @@ pub type Spawner = Box<dyn FnMut(&Spec, Size) -> Result<Session>>;
 
 pub struct App {
     pub quit: bool,
+    /// Let go of the terminal while everything keeps running. Absent in tests.
+    pub detach: Option<fn()>,
     sessions: Vec<Session>,
     active: usize,
     store: Store,
@@ -108,6 +110,7 @@ impl App {
         let limits = Limits::load(store.base(), store.accounts());
         Self {
             quit: false,
+            detach: None,
             sessions: Vec::new(),
             active: 0,
             store,

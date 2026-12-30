@@ -174,7 +174,15 @@ fn everything_works_with_mouse_only() {
     ui.click("[ESC CANCEL");
     ui.hides("Quit Mandor");
     ui.click("QUIT]");
+    ui.hides("DETACH");
+    ui.click("[ESC CANCEL");
+    ui.app.detach = Some(|| {});
+    ui.click("QUIT]");
     ui.shows("Running sessions: 2");
+    ui.click("[D DETACH");
+    ui.hides("Quit Mandor");
+    assert!(!ui.app.quit);
+    ui.click("QUIT]");
     ui.click("[Y QUIT");
     assert!(ui.app.quit);
 }

@@ -111,6 +111,10 @@
 - [x] Clicking a notification opens the terminal, through `~/.mandor/Mandor.app` (from `src/notifier.applescript`)
 - [x] Clicking a notification opens the Inbox, worker, or leader right away
 - [ ] Reply to a leader from a notification (needs a Swift app), to be decided after trying it
+- [x] Mandor runs in the background: `[D DETACH]`, and a closed window or lost SSH stops nothing. `mandor` comes back to it
+- [ ] Linux: worker sandbox, check before a commit without `sandbox-exec`, and hide the login files of `gh` and Claude from workers
+- [ ] Linux: another way for leaders to reach Mandor, because `allowUnixSockets` is ignored there. Must not open `run/screen.sock`
+- [ ] Encrypted vault for logins and code on a shared computer, `mandor lock` from afar, and automatic lock when idle
 - [ ] Notifications when Mandor runs over SSH
 - [x] Create and edit files in tabs, like Zed. Unsaved ones are marked `●` and survive closing the session
 - [x] `[OVERWRITE]` and `[RELOAD]` when the edited file was also changed by Claude

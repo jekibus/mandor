@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2 - 2026-12-31
+
+### Added
+- Mandor keeps working when its terminal closes or SSH drops. Type mandor to come back.
+- [D DETACH] in the quit question: leave the terminal while all leaders and workers go on.
+
+### Changed
+- Opening Mandor in a second terminal moves it there. It no longer says it is already open.
+- Only [Y QUIT] stops everything. Closing the terminal window does not anymore.
+
 ## 0.1.1 - 2026-12-30
 
 ### Added

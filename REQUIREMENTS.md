@@ -9,7 +9,7 @@ A terminal app (TUI) for managing many Claude Code agents across many projects f
 | Form | TUI, a single Rust app, usable on a laptop and on a server over SSH |
 | Display | Ratatui + crossterm; clicking, scrolling, and dragging with the mouse are supported |
 | Terminal inside the app | Built in: `portable-pty` + `alacritty_terminal`, without tmux and without a daemon |
-| Session lifetime | All sessions stop when the app closes (this is intended) |
+| Session lifetime | Sessions go on without a terminal. All of them stop with `[Y QUIT]` (this is intended) |
 | Leader | There can be more than one, each working on the projects the user picked |
 | Accounts | The user decides the leader account and the worker accounts per project |
 | Editor | A simple text editor in tabs, following Zed's habits |
@@ -45,7 +45,9 @@ The core of the app (sessions, worktrees, GitHub, permissions) is separate from 
 - **Every feature must have a clickable button.** Keys are only shortcuts.
 - Mandor only uses F1-F8 and ^Q. Other keys are passed on to Claude Code.
 - **Summary in the bottom row,** in the free space before `[^Q QUIT]`: how many sessions work (green) and need an answer (magenta), `awake` while the Mac is really kept from sleeping, and the latest news, such as `w1 finished 2m ago` or `push failed for w1 1m ago` (red). Clicking one opens its session. If none works or asks, it says how many are `waiting` for the user. The news is saved, so it is still there after reopening Mandor. An answer in the session being viewed is not news. What is zero is left out, and on narrow screens the news is cut first, never the buttons.
-- Only one Mandor runs at a time. A second one says that Mandor is already open and ends, because both would write the same list of leaders and workers. Other projects get their own leader in the same Mandor (`[F5 NEW]`). The lock is `~/.mandor/mandor.lock` and is released by itself, also after a crash.
+- Only one Mandor runs at a time, because two would write the same list of leaders and workers. Other projects get their own leader in the same Mandor (`[F5 NEW]`). The lock is `~/.mandor/mandor.lock`.
+- **Without a terminal:** `mandor` starts a background process that owns the screen, or comes back to the one that runs. It is shown in one terminal at a time: opening it elsewhere moves it there. A closed window or lost SSH connection stops nothing. `[^Q QUIT]` asks: `[D DETACH]` leaves the terminal, `[Y QUIT]` stops everything.
+- **How:** the client (`src/background/client.rs`) passes raw keys and output over `run/screen.sock` to the host (`src/background/host.rs`), which owns the PTY of the screen. If the host dies, the screen stops all sessions. A slow connection skips output and gets a fresh screen, so it never holds up the sessions. Sessions may not reach this socket, because it can press keys in the Inbox.
 - Claude sessions use fullscreen mode: only the messages scroll; the input and statusline stay in place.
 
 ## Start screen and new leader popup
@@ -103,7 +105,7 @@ A leader is a normal Claude Code session that uses the `mandor` command, for exa
 
 - Permissions are enforced by the app, not just by the prompt. A worker must not be able to get around them from its terminal.
 - On exit, whole process groups are stopped, including dev servers and other processes Claude started.
-- A confirmation appears if workers are still busy when the app closes.
+- `[^Q QUIT]` is confirmed while a session is open, with `[D DETACH]` as the other choice.
 - Leaders are resumed with `--resume` to the last conversation in their folder, so it stays right after `/clear`.
 
 ## GitHub features
@@ -192,5 +194,4 @@ For the selected project: the number and list of PRs, open issues, closed issues
 
 ## Undecided
 
-- [ ] Losing the SSH connection stops the app and all workers. On a server, is running it inside tmux enough?
 - [ ] A safe number of workers for a laptop with 8 GB of RAM. An idle Claude session uses about 100-170 MB, Mandor about 5 MB.
