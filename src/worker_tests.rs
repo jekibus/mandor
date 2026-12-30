@@ -4,6 +4,7 @@ mod check;
 mod continue_pr;
 mod deliver;
 mod edit;
+mod fetch;
 mod files;
 mod gitops;
 mod layout;

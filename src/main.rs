@@ -96,7 +96,7 @@ fn main() -> Result<()> {
         return Ok(());
     }
     match args.first().map(String::as_str) {
-        Some("worker" | "issue" | "pr" | "check" | "gh") => return command::worker(args),
+        Some("worker" | "issue" | "pr" | "check" | "gh" | "fetch") => return command::worker(args),
         Some("statusline") => {
             statusline::run();
             return Ok(());

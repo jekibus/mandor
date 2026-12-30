@@ -1,5 +1,6 @@
 //! Workers: their own worktree, and a sandbox that refuses commit, push, and PRs.
 
+pub mod fetch;
 pub mod packages;
 mod sandbox;
 

@@ -61,6 +61,9 @@ impl App {
             Command::Look(project, look) => {
                 return self.look(leader, project, look.clone(), reply);
             }
+            Command::Fetch(project) => {
+                return self.fetch(leader, project, reply);
+            }
             Command::New(task) => {
                 let task = task.clone();
                 return self.propose_worker(leader, task, reply);

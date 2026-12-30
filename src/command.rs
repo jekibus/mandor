@@ -1,4 +1,4 @@
-//! The commands `mandor worker …`, `check …`, `issue …`, `pr …`, and `gh …` for the leader, and `mandor hook` for reports from workers.
+//! The commands `mandor worker …`, `check …`, `issue …`, `pr …`, `gh …`, and `fetch` for the leader, and `mandor hook` for reports from workers.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -41,6 +41,8 @@ pub enum Command {
     /// Commits, the push, and the PR in one proposal.
     Deliver(String, Plan),
     Status(String),
+    /// Get the latest remote branches of this project.
+    Fetch(String),
     /// Read GitHub. The project name, and what to read.
     Look(String, Look),
     /// Worker ID (empty for a leader), and the limit numbers from the statusline.
@@ -122,6 +124,7 @@ pub fn parse(args: &[String]) -> Result<Command> {
             let number = number.parse().context("invalid number")?;
             Command::Look(own(project), Look::Diff(number, Some(own(file))))
         }
+        ["fetch", "--project", project] => Command::Fetch(own(project)),
         ["gh", "--project", project, ..] => {
             let args = args[3..].to_vec();
             github::check_read(&args)?;

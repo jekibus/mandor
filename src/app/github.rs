@@ -17,6 +17,7 @@ use crate::ipc::Reply;
 use crate::panel::{self, Click, Hits, List};
 use crate::search::{Entry, Search, Target};
 use crate::session::Input;
+use crate::worker::fetch::fetch;
 
 /// The project and list being shown.
 type Page = (PathBuf, Kind);
@@ -213,6 +214,17 @@ impl App {
             Err(e) => respond(&reply, Err(e)),
             Ok(path) => {
                 let job = move || github::look(&path, &look);
+                self.work(job, move |_, result| respond(&reply, result));
+            }
+        }
+    }
+
+    /// Get the latest remote branches for the leader, whose own sandbox cannot reach GitHub.
+    pub(super) fn fetch(&self, leader: &str, project: &str, reply: Sender<Reply>) {
+        match self.store.project_path(leader, project) {
+            Err(e) => respond(&reply, Err(e)),
+            Ok(path) => {
+                let job = move || fetch(&path);
                 self.work(job, move |_, result| respond(&reply, result));
             }
         }
