@@ -19,6 +19,8 @@ const CHOICES: [(Click, &str); 3] = [
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Button {
+    /// Open the panel with Claude's plan.
+    Plan,
     Split,
     Unsplit,
     Up,
@@ -28,6 +30,7 @@ pub enum Button {
 impl Button {
     fn label(self) -> &'static str {
         match self {
+            Self::Plan => "[SHOW PLAN]",
             Self::Split => "[SPLIT]",
             Self::Unsplit => "[UNSPLIT]",
             Self::Up => "[UP]",
@@ -162,7 +165,11 @@ pub fn draw(f: &mut Frame, area: Rect, row: &Row) -> Hits {
         let label = button.label();
         let place = Rect::new(x, area.y, label.len() as u16, 1).intersection(area);
         x += label.len() as u16 + 1;
-        f.render_widget(Paragraph::new(label), place);
+        let style = match button {
+            Button::Plan => Style::new().fg(Color::LightGreen).bold(),
+            _ => Style::new(),
+        };
+        f.render_widget(Paragraph::new(label).style(style), place);
         hits.0.push((Click::Button(*button), place));
     }
     hits

@@ -44,6 +44,7 @@
 - [x] `mandor fetch`: leaders get the latest `origin/` branches through Mandor before planning, because plain `git fetch` is blocked together with push
 - [x] The leader guide asks for decisions through Claude Code's question box (up to 4 at once), so the user answers one by one and sends once
 - [x] The question box also appears when Claude Code shows the plan in its side panel, but only for real choices. Otherwise `[ Start ]` is enough
+- [x] `[SHOW PLAN]` above Claude while the panel with its plan is closed. Recognised by the text `→ for plan` on the screen
 - [x] Issues in progress are marked and cannot be checked. Leaders name them with `worker new --issue`, also for code in another project (`--issue-project`)
 - [ ] Closed issues and PRs in the right column
 - [x] `[GIT]` and `[FILE]` tabs in the right column: changes, file tree, coloured file contents, and diffs below the terminal

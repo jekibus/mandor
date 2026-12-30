@@ -103,6 +103,13 @@ impl Screen {
         rows.filter(|text| !text.trim().is_empty()).collect()
     }
 
+    /// Claude Code has a plan whose panel is closed. The right arrow opens it, but only from an
+    /// empty input box: in a dialog or a text it means something else.
+    pub fn has_plan(&self) -> bool {
+        let footer = self.dialog().pop();
+        footer.is_some_and(|text| text.contains("→ for plan")) && self.input() == Input::Empty
+    }
+
     /// Recognised by the last "❯" line. In the input box that mark is followed by a special space
     /// (U+00A0), while in dialogs it is followed by a normal space. Placeholder text is dimmed.
     pub fn input(&self) -> Input {

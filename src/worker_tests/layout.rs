@@ -150,3 +150,24 @@ fn closes_open_sessions_after_asking() {
     ui.click("○  alfa");
     ui.shows("●  alfa job");
 }
+
+#[test]
+fn shows_a_button_while_claude_has_a_plan() {
+    let (mut ui, _) = setup();
+    ui.hides("[SHOW PLAN]");
+    let line = "─".repeat(30);
+    let screen = |ui: &mut crate::ui_tests::Ui, input: &str| {
+        let text = format!("❯\u{a0}{input}\n{line}\nauto mode on · → for plan");
+        ui.app.handle(Event::Paste(text));
+    };
+    screen(&mut ui, "");
+    ui.shows("[SHOW PLAN] [SPLIT]");
+    ui.click("[SHOW PLAN]");
+    // The right arrow, as echoed by the terminal.
+    ui.shows("for plan^[");
+    // Not while a text is being written, where the arrow only moves the cursor.
+    ui.app.handle(Event::Paste("\n".into()));
+    screen(&mut ui, "draft");
+    ui.shows("draft");
+    ui.hides("[SHOW PLAN]");
+}

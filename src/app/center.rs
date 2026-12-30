@@ -170,6 +170,7 @@ impl App {
         let Some(s) = self.sessions.get(self.active) else {
             return;
         };
+        let plan = s.alive() && s.screen().has_plan();
         let (key, parts) = (key(s), self.parts());
         // Taken out for a moment, because drawing its content needs other parts.
         let Some(mut desk) = self.center.desks.remove(&key) else {
@@ -184,13 +185,16 @@ impl App {
             let pane = &mut desk.panes[p];
             let tabs: Vec<_> = pane.tabs.iter().map(|t| (t.title(), !t.fixed())).collect();
             let movable = pane.current().is_some_and(|t| !t.fixed());
-            let buttons = match (p, desk.split) {
+            let mut buttons = match (p, desk.split) {
                 (TOP, false) => vec![Button::Split],
                 (TOP, true) if movable => vec![Button::Down],
                 (TOP, true) => Vec::new(),
                 _ if movable => vec![Button::Up, Button::Unsplit],
                 _ => vec![Button::Unsplit],
             };
+            if p == TOP && plan {
+                buttons.insert(0, Button::Plan);
+            }
             let row = tabs::Row {
                 tabs: &tabs,
                 active: pane.active,

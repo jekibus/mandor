@@ -6,6 +6,7 @@ use ratatui::layout::Position;
 use crate::app::App;
 use crate::desk::{BOTTOM, TOP, Tab};
 use crate::forward;
+use crate::input;
 use crate::tabs::{Button, Click};
 
 impl App {
@@ -120,6 +121,19 @@ impl App {
         }
     }
 
+    /// Press the right arrow in Claude, which opens the panel with its plan.
+    fn show_plan(&mut self) {
+        self.show_session(self.active);
+        let Some(s) = self.sessions.get_mut(self.active) else {
+            return;
+        };
+        // Checked again, because the screen may have changed since it was drawn.
+        if s.alive() && s.screen().has_plan() {
+            s.touch();
+            s.send(input::key(&KeyCode::Right.into(), s.mode()));
+        }
+    }
+
     fn tab_click(&mut self, p: usize, click: Click) {
         let adding = self.center.adding.take();
         let Some(desk) = self.desk() else {
@@ -136,6 +150,7 @@ impl App {
             Click::NewFile => self.open_new(p),
             Click::Terminal => self.open_terminal(p),
             Click::History => self.open_history(p),
+            Click::Button(Button::Plan) => self.show_plan(),
             Click::Button(Button::Split) => desk.split(),
             Click::Button(Button::Unsplit) => desk.unsplit(),
             Click::Button(Button::Up | Button::Down) => desk.shift(p),
