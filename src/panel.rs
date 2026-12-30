@@ -1,5 +1,6 @@
 //! Right column for a leader: issue and PR lists with checkboxes, and their buttons.
 
+mod busy;
 mod item;
 mod list;
 
@@ -32,6 +33,8 @@ pub enum Click {
     Status,
     /// Show more issues.
     More,
+    /// Show all issues in progress, or only a few.
+    Busy,
 }
 
 /// The buttons and lines that are visible now.
@@ -148,6 +151,13 @@ pub fn draw(
     f.render_widget(Paragraph::new(list.state()).dim(), row(y + 1));
     y += 3;
     let issues = *kind == Kind::Issues;
+    if issues {
+        let below = inner.bottom().saturating_sub(y);
+        let place = Rect::new(inner.x + 1, y, width as u16, below).intersection(inner);
+        let used = busy::draw(f, place, list, &mut hits);
+        // [STATUS] is written on the empty line above the list, so it needs another one.
+        y += used + u16::from(used > 0 && list.has_board());
+    }
     if issues && list.has_board() {
         let name = status_name(list.status.as_deref());
         let text = format!("[STATUS: {}]", clip(name, width.saturating_sub(10)));
@@ -176,6 +186,7 @@ pub fn draw(
     let height = bottom.saturating_sub(y + 1);
     let room = Rect::new(inner.x + 1, y, width as u16, height).intersection(inner);
     let empty = match kind {
+        Kind::Issues if !list.busy().is_empty() => "No other issues.",
         Kind::Issues if list.status.is_some() => "No open issues with this status.",
         Kind::Issues => "No open issues.",
         Kind::Prs => "No open PRs.",

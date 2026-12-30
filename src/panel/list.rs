@@ -54,6 +54,8 @@ pub struct List {
     pub status: Option<String>,
     /// How many times [MORE] was clicked.
     pub more: usize,
+    /// Show all issues in progress, not only a few.
+    pub all_busy: bool,
 }
 
 /// Issues shown at first, and added by each [MORE].
@@ -73,7 +75,16 @@ impl List {
         self.items.as_deref().unwrap_or_default()
     }
 
-    /// Issues to show, and how many more match. Checked ones are always shown, so that
+    fn locked(&self, item: &Item) -> bool {
+        self.marks.get(&item.number).is_some_and(Mark::locked)
+    }
+
+    /// Issues a worker is busy with. They are shown apart, whatever their status is.
+    pub fn busy(&self) -> Vec<&Item> {
+        self.items().iter().filter(|i| self.locked(i)).collect()
+    }
+
+    /// The other issues to show, and how many more match. Checked ones are always shown, so that
     /// nothing hidden is sent to the leader.
     pub fn page(&self) -> (Vec<&Item>, usize) {
         let room = PAGE * (self.more + 1);
@@ -87,7 +98,8 @@ impl List {
             hidden += usize::from(fits && !show);
             show
         };
-        let shown = self.items().iter().filter(shown).collect();
+        let free = self.items().iter().filter(|i| !self.locked(i));
+        let shown = free.filter(shown).collect();
         (shown, hidden)
     }
 

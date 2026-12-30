@@ -25,6 +25,7 @@
 - Leaders use as few workers as possible: easy or related issues share one worker.
 - Leaders read the project memory of every checked account, not only their own.
 - Issues a worker is busy with are marked ● and cannot be picked. Click one to open its worker.
+- Those issues stay at the top under IN PROGRESS, whatever status you filter on.
 - Issues you sent with [PLAN] are marked as planned.
 - Close any session with [CLOSE] in the left column. Mandor asks first if it is still open.
 - [SHOW PLAN] appears at the top when Claude has a plan. Click it to open the plan again.

@@ -140,6 +140,10 @@ impl App {
             Click::Find => self.popups.push(Popup::Search(Search::items())),
             Click::Status => self.popups.push(Popup::Search(Search::statuses())),
             Click::More => self.current().more += 1,
+            Click::Busy => {
+                let list = self.current();
+                list.all_busy = !list.all_busy;
+            }
             Click::Refresh => self.load(&self.github.page.clone()),
             Click::Plan => {
                 let issues: Vec<u64> = self.current().checked.iter().copied().collect();

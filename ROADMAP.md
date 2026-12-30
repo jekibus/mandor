@@ -54,6 +54,7 @@
 - [x] Fuller DETAILS tab: waiting proposals, issues, branch, PR, last report with `[MORE]`, account, and folder. Leaders show their workers and projects
 - [x] The first center tab is `[MANDOR]` for a leader and `[WORKER]` for a worker
 - [x] Issues in progress are marked and cannot be checked. Leaders name them with `worker new --issue`, also for code in another project (`--issue-project`)
+- [x] Issues in progress are listed above `[STATUS]` as `IN PROGRESS`, not filtered and not listed twice. 3 at first, the rest with `[MORE]`
 - [ ] Closed issues and PRs in the right column
 - [x] `[GIT]` and `[FILE]` tabs in the right column: changes, file tree, coloured file contents, and diffs below the terminal
 - [x] Drag to change the height of the file panel
