@@ -30,6 +30,7 @@ mod tests {
         let error = only(&base).unwrap_err().to_string();
         assert!(error.contains("already open"), "{error}");
         drop(first);
-        only(&base).unwrap();
+        // A program that another test starts right now holds a copy for a moment.
+        crate::tests::wait("the lock is free", || only(&base).is_ok());
     }
 }

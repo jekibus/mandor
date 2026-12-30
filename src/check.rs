@@ -1,10 +1,14 @@
 //! Runs the project's check command in the worker's folder, before a commit enters the Inbox.
 
+#[cfg_attr(target_os = "macos", path = "check/mac.rs")]
+#[cfg_attr(not(target_os = "macos"), path = "check/linux.rs")]
+mod cage;
+
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
@@ -12,13 +16,14 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 
-const RULES: &str = include_str!("check.sb");
 const LIMIT: Duration = Duration::from_secs(600);
 /// The end of the output, sent to the leader on failure.
 const TAIL_BYTES: i64 = 6000;
 
 pub struct Check {
     child: Child,
+    /// Cleans up when the check is done.
+    _cage: cage::Cage,
     since: Instant,
     /// Temporary folder: `TMPDIR` for the command.
     temp: PathBuf,
@@ -44,30 +49,40 @@ pub fn validate(command: &str) -> Result<String> {
 }
 
 impl Check {
-    /// `env` is Mandor's process marker.
-    pub fn start(worktree: &Path, command: &str, env: Option<(&str, &str)>) -> Result<Self> {
+    /// `env` is Mandor's process marker, and `hidden` holds logins.
+    pub fn start(
+        worktree: &Path,
+        command: &str,
+        hidden: &[PathBuf],
+        env: Option<(&str, &str)>,
+    ) -> Result<Self> {
         let worktree = worktree.canonicalize()?;
         let name = format!("mandor-check-{}", uuid::Uuid::new_v4());
         let temp = std::env::temp_dir().canonicalize()?.join(name);
         let log = temp.with_extension("log");
         fs::create_dir(&temp)?;
         let output = File::create(&log)?;
-        let param = |name: &str, path: &Path| format!("{name}={}", path.display());
-        let child = Command::new("/usr/bin/sandbox-exec")
-            .args(["-D", &param("WORKTREE", &worktree)])
-            .args(["-D", &param("TEMP", &temp)])
-            .args(["-p", RULES, "/bin/sh", "-c", command])
-            .current_dir(&worktree)
-            .env("TMPDIR", &temp)
-            .envs(env)
-            .stdin(Stdio::null())
-            .stdout(output.try_clone()?)
-            .stderr(output)
-            .process_group(0)
-            .spawn();
-        let child = child.inspect_err(|_| clean(&temp, &log));
+        let started =
+            cage::command(&worktree, &temp, command, hidden).and_then(|(mut cmd, cage)| {
+                cmd.current_dir(&worktree)
+                    .env("TMPDIR", &temp)
+                    .envs(env)
+                    .stdin(Stdio::null())
+                    .stdout(output.try_clone()?)
+                    .stderr(output);
+                // Its own session: with Mandor's terminal it could type into Mandor.
+                unsafe {
+                    cmd.pre_exec(|| match libc::setsid() {
+                        -1 => Err(std::io::Error::last_os_error()),
+                        _ => Ok(()),
+                    });
+                }
+                Ok((cmd.spawn().context(cage::NEEDS)?, cage))
+            });
+        let (child, cage) = started.inspect_err(|_| clean(&temp, &log))?;
         Ok(Self {
-            child: child.context("cannot run the check (it needs macOS)")?,
+            child,
+            _cage: cage,
             since: Instant::now(),
             temp,
             log,
@@ -140,11 +155,13 @@ fn tail(log: &Path) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::process::Command;
+
     use super::*;
     use crate::tests::temp_dir;
 
     fn run(dir: &Path, command: &str) -> Outcome {
-        let check = Check::start(dir, command, None).unwrap();
+        let check = Check::start(dir, command, &[], None).unwrap();
         check.finish(&Arc::default())
     }
 
@@ -177,6 +194,7 @@ mod tests {
             assert!(run(&dir, command).failure.is_some(), "{command}");
         }
         assert!(!base.join("leaked").exists() && dir.join(".git").exists());
+        assert!(!dir.join(".claude").exists() && !dir.join(".mcp.json").exists());
         // Sockets outside the worktree, such as Mandor's, cannot be reached.
         let socket = base.join("s");
         let _server = std::os::unix::net::UnixListener::bind(&socket).unwrap();
@@ -189,7 +207,7 @@ mod tests {
     #[test]
     fn cancelling_stops_everything() {
         let dir = temp_dir();
-        let check = Check::start(&dir, "sleep 60 & sleep 60", None).unwrap();
+        let check = Check::start(&dir, "sleep 60 & sleep 60", &[], None).unwrap();
         let group = check.pid() as i32;
         let begin = Instant::now();
         check.finish(&Arc::new(AtomicBool::new(true)));

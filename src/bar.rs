@@ -45,10 +45,16 @@ pub fn from_key(k: &KeyEvent) -> Option<Action> {
         (KeyCode::F(5), KeyModifiers::NONE) => Some(Action::New),
         (KeyCode::F(6), KeyModifiers::NONE) => Some(Action::Inbox),
         (KeyCode::F(7), KeyModifiers::NONE) => Some(Action::Workers),
-        (KeyCode::F(8), KeyModifiers::NONE) => Some(Action::Alerts),
+        (KeyCode::F(8), KeyModifiers::NONE) => Some(Action::Alerts).filter(|a| works_here(*a)),
         (KeyCode::Char('q'), KeyModifiers::CONTROL) => Some(Action::Quit),
         _ => None,
     }
+}
+
+/// Both use programs of macOS.
+fn works_here(action: Action) -> bool {
+    let mac_only = matches!(action, Action::Alerts | Action::Awake);
+    !mac_only || cfg!(any(target_os = "macos", test))
 }
 
 fn short<'a>(key: &'a str, label: &'a str) -> &'a str {
@@ -63,13 +69,17 @@ fn buttons(area: Rect) -> Vec<(Action, Rect, String)> {
         |key, label| format!("[{}]", short(key, label)),
         |key, label| short(key, label).to_string(),
     ];
-    let texts = styles.map(|style| BUTTONS.map(|(_, key, label)| style(key, label)));
+    let all: Vec<_> = BUTTONS.into_iter().filter(|b| works_here(b.0)).collect();
+    let texts = styles.map(|style| {
+        let texts = all.iter().map(|(_, key, label)| style(key, label));
+        texts.collect::<Vec<_>>()
+    });
     let width = |texts: &[String]| texts.iter().map(|t| t.len() + 1).sum::<usize>();
-    let fits = |texts: &&[String; 10]| width(&texts[..]) <= usize::from(area.width) + 1;
+    let fits = |texts: &&Vec<String>| width(&texts[..]) <= usize::from(area.width) + 1;
     let texts = texts.iter().find(fits).unwrap_or(&texts[3]).clone();
     let mut x = area.x;
     let mut out = Vec::new();
-    for ((action, ..), text) in BUTTONS.into_iter().zip(texts) {
+    for ((action, ..), text) in all.into_iter().zip(texts) {
         let width = text.len() as u16;
         if action == Action::Quit {
             x = x.max(area.right().saturating_sub(width));

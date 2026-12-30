@@ -231,10 +231,13 @@ pub fn worker(mut args: Vec<String>) -> Result<()> {
         args.push(text);
     }
     parse(&args)?;
-    println!(
-        "{}",
-        ipc::ask(Path::new(&socket), &Request { leader, args })?
-    );
+    let request = Request { leader, args };
+    #[cfg(target_os = "linux")]
+    if let Some(folder) = std::env::var_os(ipc::mailbox::MAILBOX) {
+        println!("{}", ipc::mailbox::ask(Path::new(&folder), &request)?);
+        return Ok(());
+    }
+    println!("{}", ipc::ask(Path::new(&socket), &request)?);
     Ok(())
 }
 

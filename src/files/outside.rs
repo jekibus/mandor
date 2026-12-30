@@ -28,6 +28,9 @@ pub fn open_outside(file: &Path) -> Result<()> {
     if !KINDS.contains(&kind.as_str()) {
         bail!("this is a link to another kind of file");
     }
+    if !cfg!(target_os = "macos") {
+        bail!("images and PDFs can only be opened on a Mac");
+    }
     let mut open = Command::new("/usr/bin/open");
     if kind == "svg" {
         // Often opened by a browser otherwise, which runs the scripts in it.

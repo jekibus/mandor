@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.3 - 2026-12-31
+
+### Added
+- Mandor works on Ubuntu, also inside Windows (WSL 2). Notifications are still only on a Mac.
+- Install or update Mandor with one command, without building it yourself. See the README.
+- `mandor --version` shows which version you have.
+
+### Changed
+- Leaders and workers can no longer read the files with your GitHub, Claude, and SSH logins.
+
+### Fixed
+- A project check can no longer type into Mandor's own screen.
+
 ## 0.1.2 - 2026-12-31
 
 ### Added

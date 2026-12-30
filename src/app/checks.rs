@@ -1,6 +1,7 @@
 //! The project check that runs before a commit enters the Inbox.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
@@ -46,14 +47,14 @@ impl Checks {
         self.running.iter().any(|r| r.id == id)
     }
 
-    fn start(&self, w: &Worker, command: &str) -> Result<Check> {
+    fn start(&self, w: &Worker, command: &str, hidden: &[PathBuf]) -> Result<Check> {
         let Some(tracker) = &self.tracker else {
-            return Check::start(&w.worktree, command, None);
+            return Check::start(&w.worktree, command, hidden, None);
         };
         // Locked while starting, so that it cannot slip through when Mandor closes.
         let mut tracker = lock(tracker);
         let marker = tracker.marker().to_string();
-        let check = Check::start(&w.worktree, command, Some((MARKER, &marker)))?;
+        let check = Check::start(&w.worktree, command, hidden, Some((MARKER, &marker)))?;
         tracker.add_root(check.pid(), "");
         Ok(check)
     }
@@ -122,7 +123,9 @@ and tests, propose it once with the same mandor program: check set --project <fo
             self.add_proposal(p);
             return Ok(waiting);
         }
-        let check = self.checks.start(&p.worker, &command)?;
+        let check = self
+            .checks
+            .start(&p.worker, &command, &self.store.secrets())?;
         let cancel = Arc::new(AtomicBool::new(false));
         let (stop, worker) = (cancel.clone(), p.worker.clone());
         let text = format!(

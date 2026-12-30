@@ -38,6 +38,7 @@ mod panel;
 mod process;
 mod screen;
 mod search;
+mod secrets;
 mod session;
 mod single;
 mod statusline;
@@ -74,6 +75,10 @@ fn main() -> Result<()> {
             Some(_) => println!("{}", command::latest_guide()?),
             None => println!("{USAGE}"),
         }
+        return Ok(());
+    }
+    if args.first().is_some_and(|a| a == "--version") {
+        println!("mandor {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     match args.first().map(String::as_str) {

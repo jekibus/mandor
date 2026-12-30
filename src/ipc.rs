@@ -1,5 +1,8 @@
 //! The path of `mandor worker …` commands from the leader to the running Mandor.
 
+#[cfg(target_os = "linux")]
+pub mod mailbox;
+
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -67,8 +70,14 @@ fn answer(mut stream: &UnixStream, handle: impl Fn(Request, Sender<Reply>)) -> O
     stream.set_read_timeout(Some(TIMEOUT)).ok()?;
     let mut line = String::new();
     BufReader::new(stream.take(MAX)).read_line(&mut line).ok()?;
-    let reply = match serde_json::from_str(&line) {
-        Ok::<Request, _>(request) => {
+    let bytes = serde_json::to_vec(&respond(serde_json::from_str(&line), handle)).ok()?;
+    stream.write_all(&bytes).ok()
+}
+
+/// Let Mandor handle a request, and wait for its answer.
+fn respond(request: serde_json::Result<Request>, handle: impl Fn(Request, Sender<Reply>)) -> Reply {
+    match request {
+        Ok(request) => {
             let waits = waits(&request);
             let (tx, rx) = channel();
             handle(request, tx);
@@ -85,9 +94,7 @@ fn answer(mut stream: &UnixStream, handle: impl Fn(Request, Sender<Reply>)) -> O
             ok: false,
             text: format!("cannot read the command: {e}"),
         },
-    };
-    let bytes = serde_json::to_vec(&reply).ok()?;
-    stream.write_all(&bytes).ok()
+    }
 }
 
 /// `worker wait` may wait for as long as it takes.
@@ -109,7 +116,11 @@ pub fn ask(socket: &Path, request: &Request) -> Result<String> {
     stream.write_all(&line)?;
     let mut text = String::new();
     stream.read_to_string(&mut text)?;
-    let reply: Reply = serde_json::from_str(&text).context("cannot read the answer from Mandor")?;
+    unpack(&text)
+}
+
+fn unpack(text: &str) -> Result<String> {
+    let reply: Reply = serde_json::from_str(text).context("cannot read the answer from Mandor")?;
     if !reply.ok {
         bail!("{}", reply.text);
     }

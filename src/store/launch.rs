@@ -7,7 +7,7 @@ use anyhow::Result;
 use super::{Leader, Store, Worker};
 use crate::session::Spec;
 use crate::worker::Link;
-use crate::{claude, command, statusline, trust, worker};
+use crate::{claude, command, secrets, statusline, trust, worker};
 
 impl Store {
     /// Resume the last conversation in that folder. `fresh` is for a newly created one, because
@@ -49,6 +49,10 @@ impl Store {
         Ok(spec)
     }
 
+    pub fn secrets(&self) -> Vec<PathBuf> {
+        secrets::paths(&self.home, &self.base)
+    }
+
     /// The user picked these folders for this account. If it cannot be saved, Claude Code asks.
     fn trust(&self, account: &str, folders: &[PathBuf]) {
         let _ = trust::add(&claude::config_dir(&self.home, account), folders);
@@ -80,7 +84,8 @@ impl Store {
         // Worktrees only need to be readable. Through `--add-dir`, Claude asks whether the folder is
         // trusted every time the leader is opened.
         let readable = [&memories[..], &[worktrees]].concat();
-        let mut settings = worker::leader_settings(&locked, &readable, &link.socket);
+        let mut settings =
+            worker::leader_settings(&locked, &readable, &self.secrets(), &link.socket);
         settings["hooks"] = link.hooks();
         let personal = statusline::personal(&claude::config_dir(&self.home, &leader.account));
         settings["statusLine"] = link.status_line(personal);
@@ -109,7 +114,7 @@ impl Store {
         spec.name = format!("{} {}", w.name, w.account);
         spec.cwd = w.worktree.clone();
         let [flag, id] = self.conversation(&w.account, &w.worktree, &w.session_id, fresh);
-        let mut settings = worker::settings(&repo, &w.worktree);
+        let mut settings = worker::settings(&repo, &w.worktree, &self.secrets());
         spec.worker = Some(w.session_id.clone());
         if let Some(link) = &self.link {
             settings["hooks"] = link.hooks();

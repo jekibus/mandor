@@ -118,12 +118,15 @@ fn start(
     };
     let ready = wake.clone();
     let request_tx = tx.clone();
-    let server = ipc::serve(base, move |request, reply| {
+    let handle = move |request, reply| {
         let _ = request_tx.send(Msg::Request(request, reply));
-    })?;
+    };
+    let server = ipc::serve(base, handle.clone())?;
     store.link = Some(worker::Link::new(&server.path)?);
     let socket = server.path.to_string_lossy().to_string();
     let roots = tracker.clone();
+    #[cfg(target_os = "linux")]
+    let mut mailboxes = std::collections::HashMap::new();
     let spawner = move |spec: &Spec, size: Size| {
         // Locked while opening a session, so that a new one cannot slip through on exit.
         let mut tracker = lock(&roots);
@@ -135,6 +138,16 @@ fn start(
             spec.env.push((name.into(), value));
             spec.env.push((ipc::SOCKET.into(), socket.clone()));
         }
+        #[cfg(target_os = "linux")]
+        if let Some(leader) = &spec.leader {
+            let folder = ipc::mailbox::folder(&spec.cwd);
+            // The old one is closed first, because it uses the same folder.
+            mailboxes.remove(leader);
+            let mailbox = ipc::mailbox::serve(leader, &folder, handle.clone())?;
+            mailboxes.insert(leader.clone(), mailbox);
+            let folder = folder.to_string_lossy().into();
+            spec.env.push((ipc::mailbox::MAILBOX.into(), folder));
+        }
         let session = Session::spawn(&spec, size, wake.clone())?;
         if let Some(pid) = session.pid {
             let owner = spec.worker.as_ref().or(spec.tab_of.as_ref());
@@ -145,8 +158,10 @@ fn start(
     let mut app = App::new(store, Box::new(spawner), full);
     app.on_ready(ready);
     app.checks.tracker = Some(tracker.clone());
-    app.awake.start = Some(awake::caffeinate);
-    app.awake.battery = Some(awake::battery_low);
+    if cfg!(target_os = "macos") {
+        app.awake.start = Some(awake::caffeinate);
+        app.awake.battery = Some(awake::battery_low);
+    }
     app.outside = Some(files::open_outside);
     app.detach = Some(background::detach);
     for spec in specs {

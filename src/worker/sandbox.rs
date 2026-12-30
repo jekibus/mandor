@@ -42,7 +42,8 @@ impl Link {
 }
 
 /// Claude Code settings for a worker, passed with `--settings`.
-pub fn settings(repo: &Repo, worktree: &Path) -> Value {
+/// `secrets` cannot be read.
+pub fn settings(repo: &Repo, worktree: &Path, secrets: &[PathBuf]) -> Value {
     let own = [
         ".git",
         ".claude/settings.json",
@@ -51,12 +52,18 @@ pub fn settings(repo: &Repo, worktree: &Path) -> Value {
     ];
     let mut locked = vec![repo.root.clone(), repo.git.clone()];
     locked.extend(own.iter().map(|name| worktree.join(name)));
-    sandbox(&locked)
+    sandbox(&locked, secrets)
 }
 
 /// A leader only reads projects and worktrees, but may contact Mandor.
-pub fn leader_settings(locked: &[PathBuf], readable: &[PathBuf], socket: &Path) -> Value {
-    let mut value = sandbox(locked);
+pub fn leader_settings(
+    locked: &[PathBuf],
+    readable: &[PathBuf],
+    secrets: &[PathBuf],
+    socket: &Path,
+) -> Value {
+    let mut value = sandbox(locked, secrets);
+    // Ignored on Linux, where `ipc::mailbox` is used.
     value["sandbox"]["network"]["allowUnixSockets"] = json!([socket]);
     let read = readable
         .iter()
@@ -65,10 +72,17 @@ pub fn leader_settings(locked: &[PathBuf], readable: &[PathBuf], socket: &Path) 
     value
 }
 
-/// Paths in `locked` cannot be written, and GitHub cannot be reached.
-fn sandbox(locked: &[PathBuf]) -> Value {
+/// Paths in `locked` cannot be written, `secrets` cannot be read, and GitHub cannot be reached.
+fn sandbox(locked: &[PathBuf], secrets: &[PathBuf]) -> Value {
     // The prefix "//" means a path from the root of the disk.
-    let locked: Vec<String> = locked.iter().map(|p| format!("/{}", p.display())).collect();
+    let full = |paths: &[PathBuf]| -> Vec<String> {
+        paths.iter().map(|p| format!("/{}", p.display())).collect()
+    };
+    let (locked, secrets) = (full(locked), full(secrets));
+    // Claude's own Read tool runs outside the sandbox.
+    let reads = secrets
+        .iter()
+        .flat_map(|p| [format!("Read({p})"), format!("Read({p}/**)")]);
     let edits = locked
         .iter()
         .flat_map(|p| [format!("Edit({p})"), format!("Edit({p}/**)")]);
@@ -78,13 +92,13 @@ fn sandbox(locked: &[PathBuf]) -> Value {
             "failIfUnavailable": true,
             "allowUnsandboxedCommands": false,
             "autoAllowBashIfSandboxed": true,
-            "filesystem": { "denyWrite": locked },
+            "filesystem": { "denyWrite": locked, "denyRead": secrets },
             "network": {
                 "allowLocalBinding": true,
                 "deniedDomains": ["github.com", "*.github.com", "*.githubusercontent.com"],
             },
         },
-        "permissions": { "deny": edits.collect::<Vec<_>>() },
+        "permissions": { "deny": edits.chain(reads).collect::<Vec<_>>() },
     })
 }
 
@@ -98,7 +112,7 @@ mod tests {
             root: "/p".into(),
             git: "/p/.git".into(),
         };
-        let value = settings(&repo, Path::new("/w"));
+        let value = settings(&repo, Path::new("/w"), &["/s/gh".into()]);
         let locked = value["sandbox"]["filesystem"]["denyWrite"].to_string();
         for path in [
             "//p",
@@ -109,7 +123,16 @@ mod tests {
             assert!(locked.contains(&format!("\"{path}\"")), "{path}");
         }
         assert_eq!(value["sandbox"]["allowUnsandboxedCommands"], false);
-        let leader = leader_settings(&["/w".into()], &["/w".into()], Path::new("/s"));
+        assert_eq!(
+            value["sandbox"]["filesystem"]["denyRead"],
+            json!(["//s/gh"])
+        );
+        assert!(
+            value["permissions"]["deny"]
+                .to_string()
+                .contains("Read(//s/gh/**)")
+        );
+        let leader = leader_settings(&["/w".into()], &["/w".into()], &[], Path::new("/s"));
         assert_eq!(leader["permissions"]["allow"], json!(["Read(//w/**)"]));
         let deny = leader["permissions"]["deny"].to_string();
         assert!(deny.contains("Edit(//w/**)"), "read only");
