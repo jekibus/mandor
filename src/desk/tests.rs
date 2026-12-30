@@ -11,8 +11,8 @@ fn file(path: &str) -> Tab {
 fn seen(desk: &Desk) -> String {
     let pane = |p: &Pane| {
         let tab = |(i, t): (usize, &Tab)| match i == p.active {
-            true => format!("*{}", t.title()),
-            false => t.title(),
+            true => format!("*{}", t.title(false)),
+            false => t.title(false),
         };
         let tabs: Vec<_> = p.tabs.iter().enumerate().map(tab).collect();
         tabs.join(" ")

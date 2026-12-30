@@ -109,7 +109,7 @@ fn deleting_worker_cancels_its_check() {
     let commit = ["worker", "commit", "one", "--message", "a"];
     assert!(ask(&mut ui, &commit).ok);
     ui.shows("checking");
-    ui.click("WORKER]");
+    ui.click("F7 WORKER]");
     ui.click("[DEL]");
     ui.shows("[Y DEL]");
     ui.click("[Y DEL]");

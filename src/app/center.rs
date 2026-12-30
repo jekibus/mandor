@@ -170,6 +170,7 @@ impl App {
         let Some(s) = self.sessions.get(self.active) else {
             return;
         };
+        let worker = s.worker.is_some();
         let plan = s.alive() && s.screen().has_plan();
         let (key, parts) = (key(s), self.parts());
         // Taken out for a moment, because drawing its content needs other parts.
@@ -183,7 +184,11 @@ impl App {
             }
             let focused = desk.focus == p;
             let pane = &mut desk.panes[p];
-            let tabs: Vec<_> = pane.tabs.iter().map(|t| (t.title(), !t.fixed())).collect();
+            let tabs: Vec<_> = pane
+                .tabs
+                .iter()
+                .map(|t| (t.title(worker), !t.fixed()))
+                .collect();
             let movable = pane.current().is_some_and(|t| !t.fixed());
             let mut buttons = match (p, desk.split) {
                 (TOP, false) => vec![Button::Split],

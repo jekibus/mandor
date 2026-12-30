@@ -84,8 +84,10 @@ pub enum Tab {
 }
 
 impl Tab {
-    pub fn title(&self) -> String {
+    /// `worker`: the tab is in a worker's session.
+    pub fn title(&self, worker: bool) -> String {
         match self {
+            Self::Claude if worker => "WORKER".into(),
             Self::Claude => "MANDOR".into(),
             Self::Term(term) => term.name.clone(),
             Self::History(_) => "GIT TREE".into(),

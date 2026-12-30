@@ -99,7 +99,11 @@ fn each_session_keeps_its_own_tabs() {
     propose(&mut ui, "one");
     approve(&mut ui);
     ui.shows("●  one job");
+    ui.click("●  one");
+    ui.shows("[WORKER]");
+    ui.hides("[MANDOR]");
     ui.click("●  alfa");
+    ui.hides("[WORKER]");
     // At first only Claude, and the session list is not repeated in the tabs.
     ui.shows("[MANDOR]");
     ui.hides("[UNSPLIT]");

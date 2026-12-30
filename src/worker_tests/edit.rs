@@ -162,7 +162,7 @@ fn deleting_a_session_deletes_its_unsaved_files() {
     ui.app.flush();
     assert_eq!(drafts(&home), 2);
 
-    ui.click("WORKER]");
+    ui.click("F7 WORKER]");
     ui.click_when("[DEL]");
     ui.shows("Unsaved files that will be LOST: 1.");
     ui.click("[Y DEL]");

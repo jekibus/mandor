@@ -44,6 +44,7 @@
 
 ### Changed
 - The first tab in the center is now called [MANDOR] instead of [CLAUDE].
+- In a worker that tab is called [WORKER], so you can see who you are talking to.
 - All documents and code notes are now in English.
 - Worker sizes in F7 no longer count node_modules.
 - Deleting a worker now makes sure its folder is really gone.
