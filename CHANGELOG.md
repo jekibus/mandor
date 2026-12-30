@@ -43,6 +43,7 @@
 - A second Mandor no longer opens by accident, so your list of workers stays safe.
 - [AWAKE] keeps your Mac from sleeping while Claude works, on battery only from 20% up.
 - The bottom row shows how many sessions work or need an answer, and the latest news. Click to open.
+- The bottom row also shows how many sessions wait for you, and keeps the latest news.
 - The [GITHUB] tab stays when you open a worker, next to [DETAILS].
 - [DETAILS] shows issues, branch, PR, last report, limits, and what waits for you.
 - [DETAILS] of a leader lists its workers. Click one to open it.

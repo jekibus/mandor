@@ -8,7 +8,7 @@ use ratatui::widgets::Paragraph;
 
 use super::App;
 use crate::bar;
-use crate::notify::Place;
+use crate::notify::{News, Place};
 use crate::session::Session;
 use crate::text::{ago, clip, now};
 
@@ -19,23 +19,14 @@ const LEAST: usize = 12;
 
 #[derive(Default)]
 pub(super) struct Summary {
-    /// The latest thing that happened.
-    news: Option<News>,
     hits: Vec<(Go, Rect)>,
-}
-
-struct News {
-    text: String,
-    /// Something went wrong.
-    bad: bool,
-    place: Place,
-    at: u64,
 }
 
 #[derive(Clone)]
 enum Go {
     Working,
     Asking,
+    Waiting,
     News,
 }
 
@@ -48,15 +39,25 @@ fn asks(s: &Session) -> bool {
     s.attention && s.alive()
 }
 
+/// Nothing to do until the user writes something.
+fn waits(s: &Session) -> bool {
+    let claude = s.leader.is_some() || s.worker.is_some();
+    claude && s.alive() && !works(s) && !asks(s) && !s.checking
+}
+
 impl App {
+    /// Saved, so that it is still there after Mandor is opened again.
     pub(super) fn add_news(&mut self, text: String, bad: bool, place: Place) {
         let at = now();
-        self.summary.news = Some(News {
+        let news = News {
             text,
             bad,
             place,
             at,
-        });
+        };
+        if let Err(e) = self.store.set_news(news) {
+            self.notice(&e);
+        }
     }
 
     /// An answer in the session being viewed is not news.
@@ -68,6 +69,9 @@ impl App {
 
     pub(super) fn draw_summary(&mut self, f: &mut Frame) {
         self.summary.hits.clear();
+        if self.sessions.is_empty() {
+            return;
+        }
         let area = bar::gap(self.areas.bar);
         let count = |is: fn(&Session) -> bool| self.sessions.iter().filter(|s| is(s)).count();
         let mut parts = Vec::new();
@@ -87,6 +91,12 @@ impl App {
                 Span::styled(format!("{n} need answer"), color),
             )),
         }
+        match count(waits) {
+            n if n > 0 && parts.is_empty() => {
+                parts.push((Some(Go::Waiting), Span::raw(format!("{n} waiting")).dim()));
+            }
+            _ => {}
+        }
         if self.awake.holding() {
             parts.push((None, Span::raw("awake").dim()));
         }
@@ -94,7 +104,7 @@ impl App {
         let used: usize = parts.iter().map(|(_, p)| p.width() + join).sum();
         // Its end is cut first when the screen is narrow.
         let room = usize::from(area.width).saturating_sub(used);
-        if let Some(news) = self.summary.news.as_ref().filter(|_| room >= LEAST) {
+        if let Some(news) = self.store.news().filter(|_| room >= LEAST) {
             let time = ago(now().saturating_sub(news.at));
             let text = clip(&format!("{} {time}", news.text), room);
             let style = match news.bad {
@@ -131,13 +141,23 @@ impl App {
         match go.clone() {
             Go::Working => self.next_that(works),
             Go::Asking => self.next_that(asks),
+            Go::Waiting => self.next_that(waits),
             Go::News => {
-                if let Some(news) = &self.summary.news {
-                    self.go_to(news.place.clone());
+                if let Some(place) = self.store.news().map(|n| n.place.clone()) {
+                    self.open_place(place);
                 }
             }
         }
         true
+    }
+
+    /// Also when its session is not open anymore.
+    fn open_place(&mut self, place: Place) {
+        match (self.session_at(&place), place) {
+            (None, Place::Worker(id)) => self.open_stopped(&id),
+            (None, Place::Leader(name)) => self.resume(&name),
+            (_, place) => self.go_to(place),
+        }
     }
 
     /// Clicking again goes on to the next one.

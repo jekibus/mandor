@@ -105,6 +105,7 @@
 - [x] Laptop notifications, can be turned off (F8)
 - [x] `[AWAKE]`: no sleep while Claude works, on battery only from 20% up, through `caffeinate`. The display still turns off
 - [x] Summary in the bottom row: `1 working · 1 needs answer · awake ·` latest news. Clickable, and cut first on narrow screens
+- [x] The bottom row is never empty while a session is open: `2 waiting`, and the latest news is saved
 - [x] Only one Mandor at a time per `~/.mandor`, because two would overwrite each other's saved leaders and workers
 - [x] Workers that were open when Mandor closed stay in the left column as `stopped`, with `[OPEN]`
 - [x] Clicking a notification opens the terminal, through `~/.mandor/Mandor.app` (from `src/notifier.applescript`)

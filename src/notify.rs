@@ -4,6 +4,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use serde::{Deserialize, Serialize};
+
 use crate::notifier;
 
 /// News close together is combined into one notification.
@@ -20,12 +22,23 @@ pub enum Kind {
 }
 
 /// What opens when the notification is clicked.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Place {
     Inbox,
     Leader(String),
     /// Worker ID.
     Worker(String),
+}
+
+/// The latest thing that happened, for the bottom row.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct News {
+    pub text: String,
+    /// Something went wrong.
+    pub bad: bool,
+    pub place: Place,
+    /// In seconds since 1970.
+    pub at: u64,
 }
 
 #[derive(Debug, PartialEq)]

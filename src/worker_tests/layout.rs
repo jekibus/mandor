@@ -253,4 +253,17 @@ fn bottom_row_sums_up_all_sessions() {
     ui.size(112, 24);
     ui.hides("stopped by an error");
     ui.shows("[AWAKE]");
+    drop(ui);
+
+    // Mandor is opened again: the news is still there, and opens the worker.
+    let mut ui = crate::ui_tests::Ui::empty(&home);
+    ui.app.close_popup();
+    ui.size(170, 24);
+    ui.click("○  alfa");
+    ui.shows("1 waiting · one stopped by an error");
+    ui.click("one stopped by an error");
+    ui.shows("[WORKER]");
+    ui.shows("2 waiting · one");
+    ui.click("2 waiting");
+    ui.shows("[MANDOR]");
 }

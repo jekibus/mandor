@@ -13,6 +13,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::claude;
+use crate::notify::News;
 use crate::worker::Link;
 
 pub use self::workers::{Issues, Pr, Task, Worker};
@@ -79,6 +80,7 @@ struct Config {
     planned: HashMap<PathBuf, BTreeMap<u64, String>>,
     /// Laptop notifications are turned off.
     muted: bool,
+    news: Option<News>,
     /// The Mac may sleep while Claude works.
     sleepy: bool,
 }
@@ -127,6 +129,15 @@ impl Store {
 
     pub fn set_awake(&mut self, awake: bool) -> Result<()> {
         self.config.sleepy = !awake;
+        self.save()
+    }
+
+    pub fn news(&self) -> Option<&News> {
+        self.config.news.as_ref()
+    }
+
+    pub fn set_news(&mut self, news: News) -> Result<()> {
+        self.config.news = Some(news);
         self.save()
     }
 
