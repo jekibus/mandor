@@ -178,3 +178,37 @@ fn leader_reads_the_memory_of_every_checked_account() {
     assert_eq!([listed("me"), locked("me")], [1, 1], "only read");
     assert_eq!([listed("sc"), locked("sc")], [0, 0], "not checked");
 }
+
+#[test]
+fn picked_folders_are_trusted_only_in_the_account_that_is_used() {
+    let (mut ui, home) = setup_with(&["job", "me", "sc"], &["job", "me"]);
+    let file = |account: &str| home.join(format!(".claude-{account}/.claude.json"));
+    for account in ["job", "me", "sc"] {
+        fs::write(file(account), "{}").unwrap();
+    }
+    let trusted = |account: &str| -> Vec<String> {
+        let config = serde_json::from_slice(&fs::read(file(account)).unwrap()).unwrap();
+        let serde_json::Value::Object(config) = config else {
+            panic!("not an object");
+        };
+        let projects = config.get("projects").and_then(|p| p.as_object());
+        projects.map_or(Vec::new(), |p| p.keys().cloned().collect())
+    };
+    let shop = home.join("shop").to_string_lossy().to_string();
+    let leaders = home.join(".mandor/leaders").to_string_lossy().to_string();
+
+    // A worker: the main folder of its project, not its worktree.
+    let (id, _) = worker(&mut ui, &home);
+    assert_eq!(trusted("job"), [shop.as_str()]);
+    ask(&mut ui, &["limits", &id, &used(100)]);
+    ask(&mut ui, &["hook", &id, "StopFailure", "rate_limit: x"]);
+    assert!(trusted("me").is_empty());
+    approve(&mut ui);
+    ui.shows("●  one me");
+    assert_eq!(trusted("me"), [shop.as_str()]);
+
+    let mut store = Store::load(&home, &home.join(".mandor")).unwrap();
+    store.resume_leader("alfa").unwrap();
+    assert_eq!(trusted("job"), [shop, leaders]);
+    assert!(trusted("sc").is_empty());
+}

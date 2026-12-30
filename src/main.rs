@@ -42,6 +42,7 @@ mod terminal;
 #[cfg(test)]
 mod tests;
 mod text;
+mod trust;
 #[cfg(test)]
 mod ui_tests;
 mod view;

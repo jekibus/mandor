@@ -14,6 +14,7 @@ const WIDTH: u16 = 74;
 const MIN_WIDTH: u16 = 50;
 /// Popup height apart from the project list.
 const CHROME: u16 = 16;
+const TRUST: &str = "Claude will trust these projects: their settings may run commands.";
 
 impl Form {
     pub fn draw(&mut self, f: &mut Frame, area: Rect, limits: &Limits) {
@@ -137,6 +138,9 @@ impl Form {
         self.item(f, inner, end + 3, y, Item::More, "[+]");
         y += 2;
         let error = Rect::new(x, y, inner.width.saturating_sub(1), 1).intersection(inner);
+        if self.error.is_empty() {
+            label(f, x, y, TRUST);
+        }
         f.render_widget(Paragraph::new(self.error.as_str()).fg(Color::Red), error);
         y += 1;
         let mut at = x;

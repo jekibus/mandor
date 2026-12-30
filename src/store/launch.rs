@@ -1,13 +1,13 @@
 //! Arguments for running Claude Code as a leader or worker.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 
 use super::{Leader, Store, Worker};
 use crate::session::Spec;
 use crate::worker::Link;
-use crate::{claude, command, statusline, worker};
+use crate::{claude, command, statusline, trust, worker};
 
 impl Store {
     /// Resume the last conversation in that folder. `fresh` is for a newly created one, because
@@ -37,11 +37,21 @@ impl Store {
             self.lead(&mut spec, leader, link)?;
         }
         // Projects whose folder was moved or deleted are skipped.
-        for p in leader.projects.iter().filter(|p| p.path.is_dir()) {
+        let projects = leader.projects.iter().filter(|p| p.path.is_dir());
+        let mut trusted: Vec<_> = projects.clone().map(|p| trust::root(&p.path)).collect();
+        // Covers every leader folder, because they are not repos.
+        trusted.extend(self.leader_dir("").canonicalize());
+        self.trust(&leader.account, &trusted);
+        for p in projects {
             spec.args.push("--add-dir".into());
             spec.args.push(p.path.to_string_lossy().into());
         }
         Ok(spec)
+    }
+
+    /// The user picked these folders for this account. If it cannot be saved, Claude Code asks.
+    fn trust(&self, account: &str, folders: &[PathBuf]) {
+        let _ = trust::add(&claude::config_dir(&self.home, account), folders);
     }
 
     /// Limit the leader to reading, and tell it how to use workers.
@@ -95,6 +105,7 @@ impl Store {
     pub fn worker_spec(&self, w: &Worker, fresh: bool) -> Result<Spec> {
         let repo = worker::repo(&w.project)?;
         let mut spec = claude::spec(&self.home, &w.account)?;
+        self.trust(&w.account, &[trust::root(&w.project)]);
         spec.name = format!("{} {}", w.name, w.account);
         spec.cwd = w.worktree.clone();
         let [flag, id] = self.conversation(&w.account, &w.worktree, &w.session_id, fresh);
