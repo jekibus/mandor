@@ -1,11 +1,12 @@
-//! The commands `mandor worker …`, `check …`, `issue …`, and `pr …` for the leader, and `mandor hook` for reports from workers.
+//! The commands `mandor worker …`, `check …`, `issue …`, `pr …`, and `gh …` for the leader, and `mandor hook` for reports from workers.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
-use crate::github::Look;
+use crate::delivery::{self, Plan};
+use crate::github::{self, Look};
 use crate::ipc::{self, LEADER, Request, SOCKET};
 use crate::store::Task;
 
@@ -37,6 +38,8 @@ pub enum Command {
         title: String,
         body: String,
     },
+    /// Commits, the push, and the PR in one proposal.
+    Deliver(String, Plan),
     Status(String),
     /// Read GitHub. The project name, and what to read.
     Look(String, Look),
@@ -58,6 +61,7 @@ pub fn parse(args: &[String]) -> Result<Command> {
         ["worker", "send", name, text] => Command::Send(own(name), own(text)),
         ["worker", "sync", name] => Command::Sync(own(name)),
         ["worker", "push", name] => Command::Push(own(name)),
+        ["worker", "deliver", name, plan] => Command::Deliver(own(name), delivery::parse(plan)?),
         ["worker", "pr-status", name] => Command::Status(own(name)),
         [
             "worker",
@@ -117,6 +121,11 @@ pub fn parse(args: &[String]) -> Result<Command> {
         ["pr", "diff", number, "--project", project, "--file", file] => {
             let number = number.parse().context("invalid number")?;
             Command::Look(own(project), Look::Diff(number, Some(own(file))))
+        }
+        ["gh", "--project", project, ..] => {
+            let args = args[3..].to_vec();
+            github::check_read(&args)?;
+            Command::Look(own(project), Look::Gh(args))
         }
         ["limits", id, data] => Command::Limits(own(id), own(data)),
         ["hook", id, event, text] => Command::Hook(own(id), own(event), own(text)),
@@ -265,6 +274,8 @@ mod tests {
             "worker new --name",
             "worker new --x y",
             "worker read",
+            "worker deliver one {}",
+            "gh --project shop pr merge 12",
         ] {
             assert!(parse(wrong).is_err(), "{wrong}");
         }

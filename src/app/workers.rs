@@ -56,6 +56,7 @@ impl App {
                 return;
             }
             Command::Commit { name, .. } | Command::Pr { name, .. } => Some(name),
+            Command::Deliver(name, _) => Some(name),
             Command::Push(name) | Command::Sync(name) | Command::Status(name) => Some(name),
             Command::Look(project, look) => {
                 return self.look(leader, project, look.clone(), reply);

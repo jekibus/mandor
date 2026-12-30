@@ -62,7 +62,7 @@ impl Checks {
 fn passed(command: &str, seconds: u64, whole: bool) -> String {
     let mut text = format!("Check    {command} · passed · {seconds}s");
     if !whole {
-        text += "\n!! The check ran on the whole folder. This commit holds only part of it.";
+        text += "\n!! The check ran on the whole folder. The proposal holds only part of it.";
     }
     text
 }
@@ -85,8 +85,11 @@ impl App {
 
     /// A commit with locked content: check it first, or send it straight to the Inbox.
     pub(super) fn check_commit(&mut self, mut p: Proposal, skip: bool) -> Result<String> {
-        const WAITING: &str = "Proposal (commit) is waiting for the user's approval.";
-        let Step::Commit(commit) = &p.step else {
+        let waiting = format!(
+            "Proposal ({}) is waiting for the user's approval.",
+            p.title()
+        );
+        let Some(commit) = p.commit() else {
             bail!("this is not a commit");
         };
         let (folder, whole) = (commit.folder.clone(), commit.whole());
@@ -102,7 +105,7 @@ impl App {
             p.note = "!! No check is set for this project.".into();
             self.add_proposal(p);
             return Ok(format!(
-                "{WAITING} No check is set for this project. If its rules name one, such as lint \
+                "{waiting} No check is set for this project. If its rules name one, such as lint \
 and tests, propose it once with the same mandor program: check set --project <folder> --command \
 <command>. Mandor then runs it before every commit. See mandor --help."
             ));
@@ -110,20 +113,20 @@ and tests, propose it once with the same mandor program: check set --project <fo
         if skip {
             p.note = format!("!! The leader skipped the check ({command}).");
             self.add_proposal(p);
-            return Ok(WAITING.into());
+            return Ok(waiting);
         }
         if let Some((old, by, seconds)) = self.checks.passed.get(&id)
             && (old, by) == (&folder, &command)
         {
             p.note = passed(&command, *seconds, whole);
             self.add_proposal(p);
-            return Ok(WAITING.into());
+            return Ok(waiting);
         }
         let check = self.checks.start(&p.worker, &command)?;
         let cancel = Arc::new(AtomicBool::new(false));
         let (stop, worker) = (cancel.clone(), p.worker.clone());
         let text = format!(
-            "Mandor is running `{command}` in the worker's folder. The commit goes to the Inbox \
+            "Mandor is running `{command}` in the worker's folder. The proposal goes to the Inbox \
 only if it passes. `worker wait` tells you the result."
         );
         self.checks.running.push(Running {
@@ -153,18 +156,19 @@ only if it passes. `worker wait` tells you the result."
         let Some(worker) = r.proposals.first().map(|p| p.worker.clone()) else {
             return;
         };
+        let title = r.proposals[0].title();
         let seconds = outcome.seconds;
         if let Some(why) = outcome.failure {
             let text = format!(
-                "The check `{command}` failed ({why}, {seconds}s), so the commit was NOT proposed. \
-Ask the worker to fix it, then propose the commit again. Last output:\n{}",
+                "The check `{command}` failed ({why}, {seconds}s), so nothing was proposed ({title}). \
+Ask the worker to fix it, then propose it again. Last output:\n{}",
                 outcome.tail
             );
             return self.tell(&worker, text);
         }
         let changed = now.as_ref() != Some(&r.folder);
         for mut p in r.proposals {
-            let whole = matches!(&p.step, Step::Commit(c) if c.whole());
+            let whole = p.commit().is_some_and(|c| c.whole());
             p.note = passed(command, seconds, whole);
             if changed {
                 p.note += "\n!! Files changed while the check was running.";
@@ -176,8 +180,8 @@ Ask the worker to fix it, then propose the commit again. Last output:\n{}",
             self.checks.passed.insert(r.id, result);
         }
         let text = format!(
-            "The check `{command}` passed ({seconds}s). The commit is waiting for the user's \
-approval in the Inbox."
+            "The check `{command}` passed ({seconds}s). The proposal ({title}) is waiting for the \
+user's approval in the Inbox."
         );
         self.tell(&worker, text);
     }

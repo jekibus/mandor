@@ -46,9 +46,8 @@ fn sources(w: &Worker) -> Result<Vec<&str>> {
     Ok(own.into_iter().chain([base]).collect())
 }
 
-/// Check before a push: the commits to send and their summary.
-pub fn prepare_push(w: &Worker) -> Result<(String, String)> {
-    let id = head(&w.worktree)?;
+/// Whether this commit can be pushed: where it goes, and what is already there as `^<ref>`.
+pub(super) fn check_push(w: &Worker, id: &str) -> Result<(String, Vec<String>)> {
     let mut known = Vec::new();
     for name in sources(w)? {
         let remote = fetch(&w.worktree, name)?;
@@ -64,22 +63,37 @@ pub fn prepare_push(w: &Worker) -> Result<(String, String)> {
     if sent.is_ok_and(|sent| sent.trim() == id) {
         bail!("all commits are already pushed");
     }
+    let fresh = count_new(&w.worktree, id, &known)?;
+    if fresh == 0 {
+        bail!("there are no commits to push yet");
+    }
+    let pr = w.pr.as_ref().map(|pr| format!(" (PR #{})", pr.number));
+    let text = format!(
+        "Push to origin/{target}{}, up to date with origin/{}.",
+        pr.unwrap_or_default(),
+        base(w)?
+    );
+    Ok((text, known))
+}
+
+fn count_new(w: &Path, id: &str, known: &[String]) -> Result<usize> {
+    let mut args = vec!["rev-list", "--count", id];
+    args.extend(known.iter().map(String::as_str));
+    Ok(git(w, &args)?.trim().parse()?)
+}
+
+/// Check before a push: the commits to send and their summary.
+pub fn prepare_push(w: &Worker) -> Result<(String, String)> {
+    let id = head(&w.worktree)?;
+    let (line, known) = check_push(w, &id)?;
     let mut log = vec!["log", "--no-color", "--stat=70", "--format=%n%h %s", &id];
     log.extend(known.iter().map(String::as_str));
     let log = git(&w.worktree, &log)?;
-    if log.trim().is_empty() {
-        bail!("there are no commits to push yet");
-    }
     let left = match clean(&w.worktree)? {
         true => "",
         false => "\n!! Some changes are uncommitted and will not be pushed.\n",
     };
-    let pr = w.pr.as_ref().map(|pr| format!(" (PR #{})", pr.number));
-    let text = format!(
-        "Push to origin/{target}{}, up to date with origin/{}.\n{left}{log}",
-        pr.unwrap_or_default(),
-        base(w)?
-    );
+    let text = format!("{line}\n{left}{log}");
     Ok((id, text))
 }
 

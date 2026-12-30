@@ -63,6 +63,9 @@
 - [x] Try creating a real PR on GitHub (test repo)
 - [x] Reopened leaders no longer ask about the worktree folder (read permission is enough)
 - [x] Leaders are always opened in "auto" permission mode
+- [x] `worker deliver`: several commits, the push, and the PR in one proposal, approved once. One commit at a time still works, and the leader asks before the next
+- [x] `mandor gh`: leaders can use the reading commands of `gh`, run by Mandor. Workers cannot
+- [ ] Split the changes in one file over several commits
 - [ ] Extra instructions from the user for all leaders
 - [x] Check before a commit: Mandor runs the project's command in a sandbox, a failure keeps it out of the Inbox
 - [x] Messages to a worker are held until its input box is ready, so that they are not lost and do not answer a permission dialog

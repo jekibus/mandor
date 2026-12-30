@@ -29,8 +29,17 @@ impl App {
             }
             (None, _) => None,
         };
-        let skip = matches!(&command, Command::Commit { skip: true, .. });
+        let skip = match &command {
+            Command::Commit { skip, .. } => *skip,
+            Command::Deliver(_, plan) => plan.no_check,
+            _ => false,
+        };
         let read = self.github.source.head;
+        // The PR may have been merged since the worker started.
+        let still_open = move |w: &Worker| match &w.pr {
+            Some(pr) => read(&w.project, pr.number).map(drop),
+            None => Ok(()),
+        };
         let job = move || {
             let (step, text) = match command {
                 Command::Commit { message, files, .. } => {
@@ -43,12 +52,16 @@ impl App {
                     )
                 }
                 Command::Push(_) => {
-                    // The PR may have been merged since the worker started.
-                    if let Some(pr) = &w.pr {
-                        read(&w.project, pr.number)?;
-                    }
+                    still_open(&w)?;
                     let (id, text) = delivery::prepare_push(&w)?;
                     (Step::Push(id), text)
+                }
+                Command::Deliver(_, plan) => {
+                    if plan.push {
+                        still_open(&w)?;
+                    }
+                    let (bundle, text) = delivery::prepare_bundle(&w, plan)?;
+                    (Step::Deliver(bundle), text)
                 }
                 Command::Sync(_) => (Step::Sync, delivery::prepare_sync(&w)?),
                 Command::Pr { .. } if w.pr.is_some() => bail!("this worker already has a PR"),
@@ -68,7 +81,7 @@ impl App {
         };
         self.work(job, move |app, result: Result<Proposal>| {
             let result = result.and_then(|p| {
-                if matches!(p.step, Step::Commit(_)) {
+                if p.commit().is_some() {
                     return app.check_commit(p, skip);
                 }
                 let text = format!(

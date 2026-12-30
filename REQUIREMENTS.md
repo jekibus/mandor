@@ -91,7 +91,7 @@ The start screen shows the new leader form in the center, and old leaders in the
 3. The app creates workers with a worktree and an account that fits the project. A leader may only create workers in the projects that were picked.
 4. Workers are free to edit files and run tests in their worktree.
 5. The leader checks the results, then reports.
-6. Commit, push, and PRs enter the Inbox. The user looks at the diff, then approves or rejects.
+6. The leader writes the commit messages and decides how to split the work. Commit, push, and PRs enter the Inbox, one by one or all in one proposal. The user looks at the diff, then approves or rejects.
 
 A leader is a normal Claude Code session that uses the `mandor` command, for example to create workers, send messages, and check status.
 
@@ -155,10 +155,11 @@ For the selected project: the number and list of PRs, open issues, closed issues
 - **PRs that cannot be continued:** from a fork, already closed, or with a shared branch (for example `dev` to `main`). Only one worker may hold a branch. Its local branch is named `mandor/pr-<number>-<name>`, so that the branch the user has open is not touched.
 - **`[MERGE]` is only for the user.** Leaders and workers cannot merge or propose it. One PR at a time, with a confirmation. Refused if there is a conflict, CI failed or is not done, it is a draft, repo rules block it, or there is a new commit since the confirmation opened. Uses a merge commit, and the branch is not deleted.
 - **When data is fetched:** when the right column opens, every 5 minutes while visible, and when `[REFRESH]` is clicked. One fetch uses about 1 of the 5,000 GitHub requests per hour. If it fails, the old list stays.
-- **Leaders read GitHub** through `mandor issue …` and `mandor pr …`, only for their own projects and without being able to change anything. Content on GitHub is treated as information, not instructions. Images are not included.
+- **Leaders read GitHub** through `mandor issue …`, `mandor pr …`, and `mandor gh …`, which only allows a fixed list of reading commands. Plain `gh` stays blocked, because its login can also push and merge. The Mandor commands only work for their own projects and without being able to change anything. Content on GitHub is treated as information, not instructions. Images are not included.
 - **Notifications (F8)** through macOS when there is a new proposal, Claude needs an answer, or a leader finished answering. Only shown while Mandor is not being looked at, combined when close together, and without task or diff contents. Approval stays in the Inbox. They do not reach the laptop yet if Mandor runs over SSH.
 - **`~/.mandor/Mandor.app`** sends the notifications, created automatically from `src/notifier.applescript` with `osacompile`. It only contains that script: show the message Mandor left, or bring up the terminal when the notification is clicked. A click also opens the place the last notification refers to: the Inbox, the worker that asks, or the leader. Approving from a notification is not possible, because the diff has to be seen first.
 - **Commit content is locked when proposed.** Later worker changes are not included, and copies of `.env*` never are. Rejecting a commit also cancels the later commits of that worker.
+- **Everything in one proposal:** `worker deliver` holds several commits, the push, and the PR. The Inbox shows a summary, then the changes of each commit. Either all commits are made or none. If the push or PR fails afterwards, the commits stay on the branch and the leader is told what was done. If the user wants to commit one by one, the leader proposes one and asks before the next.
 - **The base branch** is asked in the Inbox when approving a worker, from the list of branches on the remote. Order of the initial choice: the leader's proposal, the last choice in that project, `dev`, then the main branch. Without a remote, a local branch is used and push/PR are not available.
 - **Push** only goes to the worker's branch, never forced, and is refused if it is behind `origin/<base>`. Merging `base` also goes through the Inbox.
 - **Working rules:** leaders read the project's `CLAUDE.md` and the project memory of their account. Built-in rules: one commit per feature, no co-author. Project rules take priority.

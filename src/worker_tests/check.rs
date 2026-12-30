@@ -91,7 +91,7 @@ fn commit_reaches_inbox_only_after_check() {
     ui.click("INBOX]");
     ui.shows("Inbox (2): commit");
     ui.shows("· passed ·");
-    ui.shows("This commit holds only part of it.");
+    ui.shows("The proposal holds only part of it.");
     ui.click("[Y APPROVE]");
     approve(&mut ui);
     let runs = fs::read_to_string(dir.join(".env.ran")).unwrap();

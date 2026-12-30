@@ -13,6 +13,9 @@
 - If Claude also changed the file you are editing, you choose which version to use.
 - Pull, push, fetch, commit, and discard from the [GIT] tab on the right.
 - Right-click a commit in GIT TREE to merge, switch, revert, reset, branch, or tag.
+- Approve several commits, the push, and the PR in one go in the Inbox.
+- The leader can also commit one by one, and asks before each next commit.
+- Leaders can read more from GitHub, such as labels, CI runs, and project boards.
 - A README that explains how to install and use Mandor, and an MIT license.
 
 ### Changed

@@ -2,6 +2,7 @@
 
 mod check;
 mod continue_pr;
+mod deliver;
 mod edit;
 mod files;
 mod gitops;

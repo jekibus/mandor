@@ -2,6 +2,7 @@
 
 mod head;
 mod prs;
+mod read;
 
 use std::io::Write;
 use std::path::Path;
@@ -12,6 +13,7 @@ use serde::Deserialize;
 
 pub use self::head::Head;
 pub use self::prs::Check;
+pub use self::read::check as check_read;
 
 /// Number of issues and PRs fetched at once.
 pub const LIMIT: usize = 200;
@@ -78,6 +80,8 @@ pub enum Look {
     Diff(u64, Option<String>),
     /// Logs of failed CI.
     Log(u64),
+    /// A `gh` command that only reads.
+    Gh(Vec<String>),
 }
 
 pub fn gh(dir: &Path, args: &[&str], input: &str) -> Result<String> {
@@ -145,6 +149,7 @@ pub fn look(project: &Path, look: &Look) -> Result<String> {
             }
         }
         Look::Log(n) => failed_logs(project, *n)?,
+        Look::Gh(args) => return read::read(project, args),
     };
     let text = if text.is_empty() {
         "Nothing found."

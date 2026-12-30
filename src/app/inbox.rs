@@ -7,7 +7,7 @@ use anyhow::{Result, bail};
 use super::jobs::respond;
 use super::{App, Popup};
 use crate::bases::Bases;
-use crate::delivery::{self, Commit};
+use crate::delivery::{self, Bundle, Commit};
 use crate::inbox::InboxPopup;
 use crate::ipc::Reply;
 use crate::store::{Task, Worker};
@@ -20,6 +20,8 @@ pub enum Step {
     /// The project's check command. Empty turns it off.
     Check(Option<String>),
     Commit(Commit),
+    /// Several commits, the push, and the PR, approved once.
+    Deliver(Bundle),
     /// Move to the account in `worker.account`. `stopped`: it stopped at the usage limit.
     Switch {
         stopped: bool,
@@ -80,13 +82,23 @@ impl Proposal {
         }
     }
 
+    /// The last commit in this proposal. It holds everything the earlier ones do.
+    pub fn commit(&self) -> Option<&Commit> {
+        match &self.step {
+            Step::Commit(commit) => Some(commit),
+            Step::Deliver(bundle) => bundle.commits.last(),
+            _ => None,
+        }
+    }
+
     pub fn title(&self) -> &'static str {
-        match self.step {
+        match &self.step {
             Step::New(_) => "new worker",
             Step::Continue => "worker for a PR",
             Step::Switch { .. } => "switch account",
             Step::Check(_) => "check before commits",
             Step::Commit(_) => "commit",
+            Step::Deliver(bundle) => bundle.title(),
             Step::Sync => "merge base branch",
             Step::Push(_) => "push",
             Step::Pr(_) => "new PR",
@@ -204,6 +216,10 @@ impl App {
                 }
                 done(self, result.map(|()| "The commit is on the branch.".into()));
             }
+            Step::Deliver(bundle) => match bundle.commit(&w) {
+                Ok(()) => self.work(move || bundle.send(&w), done),
+                Err(e) => done(self, Err(e)),
+            },
             Step::New(bases) => {
                 let mut worker = p.worker;
                 worker.base = Some(bases.selected);
