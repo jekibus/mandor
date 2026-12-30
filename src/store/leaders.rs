@@ -106,6 +106,9 @@ impl Store {
             fs::rename(&dir, &target).context("cannot move the leader folder")?;
         }
         self.config.leaders.retain(|l| l.name != name);
+        for planned in self.config.planned.values_mut() {
+            planned.retain(|_, leader| leader != name);
+        }
         self.save()
     }
 

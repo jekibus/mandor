@@ -101,8 +101,9 @@ impl App {
                 self.open_line(hit.path, hit.line);
             }
             search::Outcome::Open(Target::Item(number)) => {
-                self.toggle_item(number);
+                // Closed first, because an issue in progress opens something else.
                 self.close_popup();
+                self.toggle_item(number);
             }
             search::Outcome::Open(Target::Status(status)) => {
                 self.close_popup();

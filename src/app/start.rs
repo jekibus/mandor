@@ -12,7 +12,7 @@ use super::{App, Popup};
 use crate::bases::Bases;
 use crate::github::Head;
 use crate::ipc::Reply;
-use crate::store::{Pr, Task, Worker};
+use crate::store::{Issues, Pr, Task, Worker};
 use crate::worker;
 
 /// What the user reads before approving.
@@ -52,10 +52,12 @@ impl App {
         task: Task,
         done: impl FnOnce(&mut App, Result<String>) + Send + 'static,
     ) {
-        let project = match self.check_worker(leader, &task) {
-            Ok(worker) => worker.project,
+        let worker = match self.check_worker(leader, &task) {
+            Ok(worker) => worker,
             Err(e) => return done(self, Err(e)),
         };
+        let project = worker.project;
+        let issues_here = worker.issues.is_some_and(|i| i.project == project);
         let last = self.store.last_base(&project);
         let wanted = task.base.clone();
         let job = move || match worker::init::question(&project)? {
@@ -63,6 +65,12 @@ impl App {
             None => {
                 let root = worker::repo(&project)?.root;
                 let bases = Bases::load(&root, wanted.as_deref(), last.as_deref())?;
+                if bases.local && issues_here {
+                    bail!(
+                        "this project is not on GitHub, so it has no issues. Name the project that \
+has them with --issue-project <folder>, or use --issue none"
+                    );
+                }
                 Ok((String::new(), Some(bases)))
             }
         };
@@ -72,6 +80,7 @@ impl App {
             let result = found.and_then(|(question, bases)| {
                 let worker = app.check_worker(&leader, &task)?;
                 let name = worker.name.clone();
+                let note = worker.issues.as_ref().map(Issues::text).unwrap_or_default();
                 let (step, text, news) = match bases {
                     Some(bases) => (
                         Step::New(bases),
@@ -91,7 +100,7 @@ Inbox to create it. If they agree, Mandor proposes worker {name} by itself, so d
                     at: crate::text::now(),
                     worker,
                     step,
-                    note: String::new(),
+                    note,
                     text,
                 });
                 Ok(news)

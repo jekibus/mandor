@@ -161,9 +161,23 @@ fn task(args: &[&str]) -> Result<Task> {
                 let number = value.trim_start_matches('#').parse();
                 task.pr = Some(number.context("invalid number")?);
             }
+            "--issue" => {
+                let numbers = match value.as_str() {
+                    "none" => Vec::new(),
+                    list => github::numbers(list)?,
+                };
+                task.issues.get_or_insert_default().extend(numbers);
+            }
+            "--issue-project" => task.issue_project = Some(value),
             "--task" => task.prompt = value,
             _ => bail!("unknown option {flag}"),
         }
+    }
+    if task.issues.is_none() && task.pr.is_none() {
+        bail!(
+            "say which GitHub issues this worker works on, for example --issue 12,15, or --issue \
+none. Add --issue-project <folder> if the issues are in another project than --project"
+        );
     }
     Ok(task)
 }
@@ -260,10 +274,19 @@ mod tests {
             project: "shop".into(),
             name: "login".into(),
             prompt: "--fix".into(),
+            issues: Some(vec![12, 15]),
+            issue_project: Some("web".into()),
             ..Task::default()
         };
-        let line = "worker new --project shop --name login --task --fix";
+        let line = "worker new --project shop --name login --issue #12,15 --issue-project web --task --fix";
         assert_eq!(parse(line).unwrap(), Command::New(task));
+        let line = "worker new --project shop --name login --task x";
+        assert!(
+            parse(line)
+                .unwrap_err()
+                .to_string()
+                .contains("--issue none")
+        );
         assert_eq!(parse("worker wait").unwrap(), Command::Wait);
         let look = |look| Command::Look("shop".into(), look);
         let line = "issue read #12 --project shop";

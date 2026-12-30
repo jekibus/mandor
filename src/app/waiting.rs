@@ -84,6 +84,20 @@ impl App {
         }
     }
 
+    /// Show a worker: its proposal in the Inbox, its session, or the worker list if it stopped,
+    /// because reopening a session is up to the user.
+    pub(super) fn open_owner(&mut self, id: &str) {
+        if let Some(i) = self.inbox.iter().position(|p| p.worker.session_id == id) {
+            self.raise(i);
+            return self.open_inbox();
+        }
+        let mut sessions = self.sessions.iter();
+        match sessions.position(|s| s.alive() && s.worker.as_deref() == Some(id)) {
+            Some(i) => self.show_session(i),
+            None => self.open_manager(),
+        }
+    }
+
     fn pick(&mut self, i: usize) {
         match self.waiting().get(i) {
             Some(Waiting::Session(i, _)) => self.show_session(*i),

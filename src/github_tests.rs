@@ -2,15 +2,18 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::channel;
 
 use anyhow::{Result, bail};
 use crossterm::event::{Event, KeyCode};
 
 use crate::github::{Check, Item, Kind, Source, Tone};
+use crate::ipc::{Reply, Request};
 use crate::session::{Input, Session, Size};
 use crate::store::{Choices, Project, Store};
 use crate::tests::{sh_spec, temp_dir, wait};
 use crate::ui_tests::Ui;
+use crate::worker::git;
 
 fn list(project: &Path, kind: Kind) -> Result<Vec<Item>> {
     let item = |number, title: &str| Item {
@@ -106,7 +109,7 @@ fn picks_issues_and_asks_leader_for_plan() {
     ui.click("[PLAN 2]");
     // The text is cut by the terminal width.
     ui.shows(": #7, #12. Read");
-    ui.shows("[ ] #12");
+    ui.shows("[~] #12");
 
     ui.click("( ) depot");
     ui.shows("[ISSUES 1]");
@@ -215,4 +218,78 @@ fn recognizes_claude_input_box() {
     // A permission dialog.
     assert_eq!(state("❯\u{a0}\\n❯ 1. Yes"), Input::Hidden);
     assert_eq!(state("loading"), Input::Hidden);
+}
+
+/// Send a command as the leader, and wait for the answer.
+fn ask(ui: &mut Ui, args: &[&str]) -> Reply {
+    let (tx, rx) = channel();
+    let request = Request {
+        leader: "alfa".into(),
+        args: args.iter().map(|s| s.to_string()).collect(),
+    };
+    ui.app.request(&request, tx);
+    let mut reply = None;
+    wait("answer", || {
+        ui.screen();
+        reply = rx.try_recv().ok();
+        reply.is_some()
+    });
+    reply.unwrap()
+}
+
+#[test]
+fn issues_in_progress_cannot_be_checked() {
+    let (mut ui, home) = setup();
+    // The code is in "depot", without GitHub, and the issues are in "shop".
+    let depot = home.join("depot");
+    let user = [
+        "-c",
+        "user.name=test",
+        "-c",
+        "user.email=test@example.invalid",
+    ];
+    git(&depot, &["init", "-q", "-b", "main"]).unwrap();
+    let first = ["commit", "-q", "--allow-empty", "-m", "first"];
+    git(&depot, &[&user[..], &first].concat()).unwrap();
+    ui.click("[ ] #7");
+    ui.click("[PLAN 1]");
+    ui.shows("[~] #7 Colour");
+    ui.shows("    planned");
+
+    fn new<'a>(name: &'a str, issue: &[&'a str]) -> Vec<&'a str> {
+        let start = ["worker", "new", "--project", "depot", "--name", name];
+        [&start[..], issue, &["--task", "x"]].concat()
+    }
+    let reply = ask(&mut ui, &new("one", &["--issue", "7"]));
+    assert!(reply.text.contains("--issue-project"), "{}", reply.text);
+    // Planned ones can be checked again. A worker for them takes the check away.
+    ui.click("[~] #7");
+    ui.shows("[PLAN 1]");
+    let shop = ["--issue", "7,12", "--issue-project", "shop"];
+    let reply = ask(&mut ui, &new("one", &shop));
+    assert!(reply.ok, "{}", reply.text);
+    ui.shows(" ●  #7 Colour");
+    ui.shows("WIP · worker one");
+    ui.shows("[PLAN]");
+
+    ui.click("●  #12");
+    ui.shows("Issues: #7, #12 of shop");
+    ui.click("[R REJECT]");
+    ui.shows("[~] #7");
+    ui.shows("[ ] #12");
+
+    assert!(ask(&mut ui, &new("two", &shop)).ok);
+    ui.click("[FIND]");
+    ui.click(" #7 Colour");
+    ui.shows("Issues: #7, #12 of shop");
+    ui.click("[Y APPROVE]");
+    ui.shows("●  two job");
+    ui.shows(" ●  #7 Colour");
+    // Still marked after a restart. A stopped worker is not reopened by a click.
+    assert!(ask(&mut ui, &["worker", "stop", "two"]).ok);
+    ui.click("●  #7");
+    ui.shows("Workers (1)");
+    let store = Store::load(&home, &home.join(".mandor")).unwrap();
+    assert!(store.all_workers()[0].works_on(&home.join("shop"), 7));
+    assert!(!store.planned(&home.join("shop"), 7));
 }

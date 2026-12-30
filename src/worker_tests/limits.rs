@@ -41,7 +41,11 @@ fn only_the_user_changes_the_account() {
     assert_eq!(saved("one").0, "job", "not switched by itself");
 
     let task = ["worker", "new", "--project", "shop", "--name", "two"];
-    let task = [&task[..], &["--account", "job", "--task", "x"]].concat();
+    let task = [
+        &task[..],
+        &["--account", "job", "--issue", "none", "--task", "x"],
+    ]
+    .concat();
     assert!(ask(&mut ui, &task).ok);
     ui.click("INBOX]");
     ui.click("[A NEXT]");

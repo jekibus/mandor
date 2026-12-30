@@ -31,7 +31,11 @@ fn commits_and_push_are_approved_once() {
     );
     git(&project, &["push", "-q", "origin", "HEAD:dev"]);
     let new = ["worker", "new", "--project", "shop", "--name", "one"];
-    let new = [&new[..], &["--base", "dev", "--task", "do this"]].concat();
+    let new = [
+        &new[..],
+        &["--base", "dev", "--issue", "none", "--task", "do this"],
+    ]
+    .concat();
     assert!(ask(&mut ui, &new).ok);
     approve(&mut ui);
     ui.shows("●  one job");

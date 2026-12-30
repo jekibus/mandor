@@ -1,5 +1,6 @@
 //! Right column for a leader: issue and PR lists with checkboxes, and their buttons.
 
+mod item;
 mod list;
 
 use std::path::PathBuf;
@@ -7,11 +8,12 @@ use std::path::PathBuf;
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Style, Stylize};
-use ratatui::text::{Line, Span};
+use ratatui::text::Line;
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 
-pub use self::list::{JOIN, List};
-use crate::github::{Item, Kind, LIMIT, Tone};
+use self::item::draw_item;
+pub use self::list::{JOIN, List, Mark};
+use crate::github::{Kind, LIMIT};
 use crate::text::clip;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -187,8 +189,12 @@ pub fn draw(
         f.render_widget(text.wrap(Wrap { trim: true }), room);
     }
     let rows = match kind {
-        // Only projects with a board need the extra line.
-        Kind::Issues if list.items().iter().all(|i| i.status.is_none()) => 2,
+        // Only needed for a board status or a mark.
+        Kind::Issues
+            if list.marks.is_empty() && list.items().iter().all(|i| i.status.is_none()) =>
+        {
+            2
+        }
         Kind::Issues => 3,
         Kind::Prs => 3,
     };
@@ -196,70 +202,11 @@ pub fn draw(
     let first = list.first.min(items.len().saturating_sub(shown));
     for item in items.into_iter().skip(first).take(shown) {
         let place = Rect::new(room.x, y, room.width, rows);
-        draw_item(f, place, item, list.checked.contains(&item.number));
+        let on = list.checked.contains(&item.number);
+        draw_item(f, place, item, on, list.marks.get(&item.number));
         hits.0.push((Click::Toggle(item.number), place));
         y += rows;
     }
     list.first = first;
     hits
-}
-
-fn draw_item(f: &mut Frame, area: Rect, item: &Item, on: bool) {
-    let width = usize::from(area.width);
-    let mark = if on { "[x] " } else { "[ ] " };
-    let number = format!("#{} ", item.number);
-    let (head, tail) = split(&item.title, width.saturating_sub(mark.len() + number.len()));
-    let style = match on {
-        true => Style::new().bold(),
-        false => Style::new(),
-    };
-    let indent = |text: &str| format!("    {}", clip(text, width.saturating_sub(4)));
-    let mut lines = vec![
-        Line::from(vec![
-            Span::styled(mark, style),
-            Span::styled(number, style.fg(Color::LightCyan)),
-            Span::styled(head, style),
-        ]),
-        Line::styled(indent(&tail), style),
-    ];
-    if let Some((text, tone)) = &item.status {
-        let color = match tone {
-            Tone::Good => Style::new().fg(Color::LightGreen),
-            Tone::Wait => Style::new().fg(Color::LightYellow),
-            Tone::Bad => Style::new().fg(Color::LightRed),
-            Tone::Plain => Style::new().dim(),
-        };
-        lines.push(Line::styled(indent(text), color));
-    }
-    f.render_widget(Paragraph::new(lines), area);
-}
-
-/// Split a title into two lines, between two words if possible.
-fn split(text: &str, width: usize) -> (String, String) {
-    if text.chars().count() <= width {
-        return (text.to_string(), String::new());
-    }
-    let head: String = text.chars().take(width + 1).collect();
-    let cut = head.rfind(' ').unwrap_or_else(|| {
-        let end = text.char_indices().nth(width);
-        end.map_or(text.len(), |(i, _)| i)
-    });
-    (
-        text[..cut].to_string(),
-        text[cut..].trim_start().to_string(),
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn splits_titles_between_words() {
-        let two = |a: &str, b: &str| (a.to_string(), b.to_string());
-        assert_eq!(split("import CSV", 10), two("import CSV", ""));
-        assert_eq!(split("import data CSV", 12), two("import data", "CSV"));
-        assert_eq!(split("import data CSV", 10), two("import", "data CSV"));
-        assert_eq!(split("ééééé", 3), two("ééé", "éé"));
-    }
 }

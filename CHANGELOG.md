@@ -24,6 +24,8 @@
 - The choice box also appears next to a plan, but only when you really have to choose.
 - Leaders use as few workers as possible: easy or related issues share one worker.
 - Leaders read the project memory of every checked account, not only their own.
+- Issues a worker is busy with are marked ● and cannot be picked. Click one to open its worker.
+- Issues you sent with [PLAN] are marked as planned.
 - If a project folder has no git, Mandor offers to create it so workers can use the folder.
 - A README that explains how to install and use Mandor, and an MIT license.
 

@@ -1,6 +1,6 @@
 //! Content of one list in the right column, and when it is fetched again.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
@@ -13,6 +13,28 @@ const REFRESH: Duration = Duration::from_secs(5 * 60);
 /// Closing and opening the column within a short time does not fetch again.
 const RECENT: Duration = Duration::from_secs(30);
 
+/// What Mandor is doing with an issue.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Mark {
+    /// Sent to a leader with [PLAN]. It can still be checked, to plan it again.
+    Planned,
+    /// The worker that works on it, or is proposed for it.
+    Worker(String),
+}
+
+impl Mark {
+    pub fn locked(&self) -> bool {
+        matches!(self, Self::Worker(_))
+    }
+
+    pub fn text(&self) -> String {
+        match self {
+            Self::Planned => "planned".into(),
+            Self::Worker(name) => format!("worker {name}"),
+        }
+    }
+}
+
 /// Issues or PRs of one project.
 #[derive(Default)]
 pub struct List {
@@ -24,6 +46,8 @@ pub struct List {
     /// The last fetch, successful or not.
     fetched: Option<Instant>,
     pub checked: BTreeSet<u64>,
+    /// Issues Mandor is working on. Set again at every draw.
+    pub marks: HashMap<u64, Mark>,
     /// The first visible issue or PR.
     pub first: usize,
     /// Only show issues with this status. Empty: issues without one.

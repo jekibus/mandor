@@ -101,7 +101,16 @@ fn approve(ui: &mut Ui) {
 }
 
 fn propose(ui: &mut Ui, name: &str) -> Reply {
-    let task = ["--project", "shop", "--name", name, "--task", "do this"];
+    let task = [
+        "--project",
+        "shop",
+        "--name",
+        name,
+        "--issue",
+        "none",
+        "--task",
+        "do this",
+    ];
     ask(ui, &[&["worker", "new"][..], &task].concat())
 }
 

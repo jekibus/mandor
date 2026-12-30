@@ -231,6 +231,13 @@ fn shorten(text: &str) -> String {
     )
 }
 
+/// Issue numbers separated by commas.
+pub fn numbers(list: &str) -> Result<Vec<u64>> {
+    let number = |n: &str| n.trim().trim_start_matches('#').parse();
+    let all: Result<Vec<u64>, _> = list.split(',').map(number).collect();
+    all.with_context(|| format!("invalid issue numbers: {list}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

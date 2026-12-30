@@ -18,6 +18,21 @@ pub struct Pr {
     pub branch: String,
 }
 
+/// The GitHub issues a worker works on. They can belong to another project than its code.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Issues {
+    pub project: PathBuf,
+    pub numbers: Vec<u64>,
+}
+
+impl Issues {
+    pub fn text(&self) -> String {
+        let numbers: Vec<_> = self.numbers.iter().map(|n| format!("#{n}")).collect();
+        let project = self.project.file_name().unwrap_or_default();
+        format!("Issues: {} of {}", numbers.join(", "), project.display())
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Worker {
     pub name: String,
@@ -37,6 +52,8 @@ pub struct Worker {
     pub local: bool,
     pub worktree: PathBuf,
     pub session_id: String,
+    #[serde(default)]
+    pub issues: Option<Issues>,
 }
 
 impl Worker {
@@ -52,6 +69,11 @@ impl Worker {
             None => self.branch.clone(),
         }
     }
+
+    pub fn works_on(&self, project: &Path, issue: u64) -> bool {
+        let issues = self.issues.as_ref().filter(|i| i.project == project);
+        issues.is_some_and(|i| i.numbers.contains(&issue))
+    }
 }
 
 /// A request for a new worker from the leader.
@@ -65,6 +87,10 @@ pub struct Task {
     /// The PR to continue.
     pub pr: Option<u64>,
     pub prompt: String,
+    /// Empty: not for an issue. Absent only for a worker that continues a PR.
+    pub issues: Option<Vec<u64>>,
+    /// Where the issues are, if not in `project`.
+    pub issue_project: Option<String>,
 }
 
 impl Store {
@@ -75,6 +101,18 @@ impl Store {
 
     pub fn all_workers(&self) -> &[Worker] {
         &self.config.workers
+    }
+
+    /// Remember that these issues were sent to a leader to plan.
+    pub fn plan(&mut self, leader: &str, project: &Path, issues: &[u64]) -> Result<()> {
+        let planned = self.config.planned.entry(project.into()).or_default();
+        planned.extend(issues.iter().map(|n| (*n, leader.to_string())));
+        self.save()
+    }
+
+    pub fn planned(&self, project: &Path, issue: u64) -> bool {
+        let planned = self.config.planned.get(project);
+        planned.is_some_and(|p| p.contains_key(&issue))
     }
 
     pub fn forget_worker(&mut self, id: &str) -> Result<()> {
@@ -172,7 +210,14 @@ impl Store {
         {
             bail!("invalid branch name");
         }
+        let numbers = task.issues.clone().unwrap_or_default();
+        let issues = match &task.issue_project {
+            _ if numbers.is_empty() => None,
+            Some(name) => Some(self.project_path(leader, name)?),
+            None => Some(project.path.clone()),
+        };
         Ok(Worker {
+            issues: issues.map(|project| Issues { project, numbers }),
             branch,
             pr: None,
             base: task.base.clone(),
@@ -195,6 +240,12 @@ impl Store {
         if let Some(base) = worker.base.as_ref().filter(|_| worker.pr.is_none()) {
             let project = worker.project.clone();
             self.config.bases.insert(project, base.clone());
+        }
+        // From here on the worker itself marks these issues.
+        if let Some(issues) = &worker.issues
+            && let Some(planned) = self.config.planned.get_mut(&issues.project)
+        {
+            planned.retain(|n, _| !issues.numbers.contains(n));
         }
         self.config.workers.push(worker);
         self.save()?;

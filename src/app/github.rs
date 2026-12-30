@@ -1,7 +1,7 @@
 //! Right column: issue and PR lists, requests to the leader, and read requests from the leader.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
 use anyhow::{Result, anyhow, bail};
@@ -14,9 +14,10 @@ use super::jobs::respond;
 use super::popup::Popup;
 use crate::github::{self, Item, Kind, Look, Source};
 use crate::ipc::Reply;
-use crate::panel::{self, Click, Hits, List};
+use crate::panel::{self, Click, Hits, List, Mark};
 use crate::search::{Entry, Search, Target};
 use crate::session::Input;
+use crate::store::Worker;
 use crate::worker::fetch::fetch;
 
 /// The project and list being shown.
@@ -73,8 +74,13 @@ impl App {
             self.load(&page);
         }
         let status = self.store.status(&page.0).cloned();
+        let marks = self.marks(&page);
         let list = self.github.lists.entry(page.clone()).or_default();
         list.status = status;
+        list.marks = marks;
+        let marks = &list.marks;
+        list.checked
+            .retain(|n| !marks.get(n).is_some_and(Mark::locked));
         self.github.hits = panel::draw(f, area, &projects, &page, list);
         true
     }
@@ -133,7 +139,14 @@ impl App {
             Click::Status => self.popups.push(Popup::Search(Search::statuses())),
             Click::More => self.current().more += 1,
             Click::Refresh => self.load(&self.github.page.clone()),
-            Click::Plan => self.ask_leader("Plan these GitHub issues", PLAN)?,
+            Click::Plan => {
+                let issues: Vec<u64> = self.current().checked.iter().copied().collect();
+                self.ask_leader("Plan these GitHub issues", PLAN)?;
+                let leader = self.sessions[self.active].leader.clone();
+                let project = self.github.page.0.clone();
+                self.store
+                    .plan(&leader.unwrap_or_default(), &project, &issues)?;
+            }
             Click::Review => self.ask_leader("Review these GitHub pull requests", REVIEW)?,
             Click::Fix => self.ask_leader("Plan fixes for these GitHub pull requests", FIX)?,
             Click::Merge => {
@@ -147,8 +160,43 @@ impl App {
         Ok(())
     }
 
+    /// Check an issue or PR. An issue in progress opens its worker or proposal instead.
     pub(super) fn toggle_item(&mut self, number: u64) {
+        let (project, kind) = self.github.page.clone();
+        if kind == Kind::Issues
+            && let Some(id) = self.issue_owners(&project, number).first()
+        {
+            let id = id.session_id.clone();
+            return self.open_owner(&id);
+        }
         self.current().toggle(number);
+    }
+
+    /// Workers for this issue, including those still waiting for approval, of all leaders.
+    fn issue_owners(&self, project: &Path, number: u64) -> Vec<&Worker> {
+        let saved = self.store.all_workers().iter();
+        let all = saved.chain(self.proposed());
+        all.filter(|w| w.works_on(project, number)).collect()
+    }
+
+    fn marks(&self, (project, kind): &Page) -> HashMap<u64, Mark> {
+        let list = self.github.lists.get(&(project.clone(), *kind));
+        let items = list.into_iter().flat_map(|l| l.items());
+        let mark = |item: &Item| {
+            let number = item.number;
+            let owners = self.issue_owners(project, number);
+            let mark = match owners.first() {
+                Some(w) if owners.len() == 1 => Mark::Worker(w.name.clone()),
+                Some(w) => Mark::Worker(format!("{} +{}", w.name, owners.len() - 1)),
+                None if self.store.planned(project, number) => Mark::Planned,
+                None => return None,
+            };
+            Some((number, mark))
+        };
+        match kind {
+            Kind::Issues => items.filter_map(mark).collect(),
+            Kind::Prs => HashMap::new(),
+        }
     }
 
     /// Show only issues with this status, also the next time Mandor opens.

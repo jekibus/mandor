@@ -4,7 +4,7 @@ mod launch;
 mod leaders;
 mod workers;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::claude;
 use crate::worker::Link;
 
-pub use self::workers::{Pr, Task, Worker};
+pub use self::workers::{Issues, Pr, Task, Worker};
 
 pub const MAX_WORKERS: u8 = 8;
 
@@ -75,6 +75,8 @@ struct Config {
     checks: HashMap<PathBuf, String>,
     /// Status picked for the issue list of each project. Empty: issues without one.
     statuses: HashMap<PathBuf, String>,
+    /// Issues that were sent to a leader to plan, and that leader, for each project.
+    planned: HashMap<PathBuf, BTreeMap<u64, String>>,
     /// Laptop notifications are turned off.
     muted: bool,
 }
