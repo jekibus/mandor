@@ -32,6 +32,8 @@ pub enum Command {
     /// Project name, and its check command. Empty turns it off.
     Check(String, Option<String>),
     Sync(String),
+    /// Worker name, and the branch it goes on with.
+    Branch(String, String),
     Push(String),
     Pr {
         name: String,
@@ -64,6 +66,7 @@ pub fn parse(args: &[String]) -> Result<Command> {
         ["worker", "stop", name] => Command::Stop(own(name)),
         ["worker", "send", name, text] => Command::Send(own(name), own(text)),
         ["worker", "sync", name] => Command::Sync(own(name)),
+        ["worker", "branch", name, "--branch", branch] => Command::Branch(own(name), own(branch)),
         ["worker", "push", name] => Command::Push(own(name)),
         ["worker", "deliver", name, plan] => Command::Deliver(own(name), delivery::parse(plan)?),
         ["worker", "pr-status", name] => Command::Status(own(name)),
@@ -260,7 +263,8 @@ pub fn hook() -> Option<()> {
 /// Instructions for a worker, added to the system prompt.
 pub const WORKER_GUIDE: &str = "You are a worker in Mandor, working in your own git worktree. \
 Commit, push, and PR are blocked on purpose: do not try them, and do not suggest that the user \
-runs them. Leave your changes uncommitted. Do not use `$?` in shell commands: it makes Claude \
+runs them. Leave your changes uncommitted. Between two messages Mandor may commit them or switch your \
+folder to another branch, so look at the files again before you go on. Do not use `$?` in shell commands: it makes Claude \
 Code ask the user for permission, and the tool already reports failures. End with a short summary: what you changed, the test \
 results, and any remaining problems. The summary is sent to the leader. Reply in the language of the task. \
 Write code comments, docs, and app text in the language the task asks for, or else the one the \
@@ -316,6 +320,9 @@ mod tests {
                 .contains("--issue none")
         );
         assert_eq!(parse("worker wait").unwrap(), Command::Wait);
+        let branch = Command::Branch("login".into(), "fix/15".into());
+        let line = "worker branch login --branch fix/15";
+        assert_eq!(parse(line).unwrap(), branch);
         let look = |look| Command::Look("shop".into(), look);
         let line = "issue read #12 --project shop";
         assert_eq!(parse(line).unwrap(), look(Look::Issue(12)));

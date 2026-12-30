@@ -33,6 +33,8 @@
 - Leaders move issues to WIP on the project board once a worker starts on them.
 - Those issues are also assigned to you. If someone else has one, the leader asks you first.
 - If the board has no such status, the leader asks you which one to use.
+- One worker can do several issues in turns, with a separate branch and PR for each.
+- A worker can also go back to an earlier branch, for example to fix review comments.
 - Workers are shown below their leader on the left.
 - The [GITHUB] tab stays when you open a worker, next to [DETAILS].
 - If a project folder has no git, Mandor offers to create it so workers can use the folder.

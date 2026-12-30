@@ -1,5 +1,7 @@
 //! Tests commit and push with a real repo and remote in a temporary folder.
 
+mod branch;
+
 use std::fs;
 use std::path::Path;
 

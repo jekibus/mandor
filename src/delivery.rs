@@ -1,5 +1,6 @@
 //! Commit, push, and PR for a worker's result. Run by Mandor, not by the worker.
 
+mod branch;
 mod bundle;
 mod remote;
 
@@ -8,6 +9,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 
+pub use self::branch::{switch, unsent};
 pub use self::bundle::{Bundle, COMMIT, Plan, parse, prepare_bundle};
 pub use self::remote::{create_pr, pr_status, prepare_push, prepare_sync, push, sync};
 use crate::store::Worker;

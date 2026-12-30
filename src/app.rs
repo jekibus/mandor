@@ -2,6 +2,7 @@
 
 mod alerts;
 mod board;
+mod branch;
 mod center;
 mod checks;
 mod close;

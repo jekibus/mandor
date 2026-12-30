@@ -40,8 +40,8 @@ pub(super) fn reminder(w: &Worker) -> String {
         Some(issues) if !issues.numbers.is_empty() => {
             let numbers: Vec<_> = issues.numbers.iter().map(u64::to_string).collect();
             format!(
-                "Now move its issues to the board status for work in progress, and assign them to the \
-user: issue move {} --project {} --to <status> --assign me.",
+                "Now move the issues it starts with to the board status for work in progress, and assign \
+them to the user: issue move {} --project {} --to <status> --assign me.",
                 numbers.join(","),
                 issues.project.display()
             )

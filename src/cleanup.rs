@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::{Result, bail};
 
-use crate::delivery::changed_files;
+use crate::delivery::{changed_files, unsent};
 use crate::store::Worker;
 use crate::worker::{git, repo};
 
@@ -22,16 +22,22 @@ pub struct State {
     pub changed: usize,
     /// Commits that only exist on this laptop.
     pub unsent: usize,
+    /// The branches that have them. They are kept.
+    pub kept: Vec<String>,
     /// Without `node_modules`, whose content shares disk space with the main folder.
     pub kilobytes: u64,
 }
 
 impl State {
     pub fn read(w: &Worker) -> Result<Self> {
+        let left = branches(w)?.into_iter().filter(|(_, n)| *n > 0);
+        let (kept, counts): (Vec<_>, Vec<_>) = left.map(|(b, n)| (b.clone(), n)).unzip();
+        let unsent = counts.iter().sum();
         // A folder the user already deleted.
         if !w.worktree.exists() {
             return Ok(Self {
-                unsent: unsent(w)?,
+                unsent,
+                kept,
                 ..Self::default()
             });
         }
@@ -40,7 +46,8 @@ impl State {
         let kilobytes = size.split_whitespace().next().and_then(|n| n.parse().ok());
         Ok(Self {
             changed: changed_files(&w.worktree)?.len(),
-            unsent: unsent(w)?,
+            unsent,
+            kept,
             kilobytes: kilobytes.unwrap_or(0),
         })
     }
@@ -75,15 +82,10 @@ fn du(dir: &Path) -> Command {
     command
 }
 
-/// Commits on the worker's branch that are neither on the remote nor on the base branch.
-fn unsent(w: &Worker) -> Result<usize> {
-    let branch = format!("refs/heads/{}", w.branch);
-    let local = match &w.base {
-        Some(base) if w.local => format!("refs/heads/{base}"),
-        _ => "HEAD".into(),
-    };
-    let args = ["rev-list", "--count", &branch, "--not", "--remotes", &local];
-    Ok(git(&w.project, &args)?.trim().parse()?)
+/// Every branch the worker had, with the number of its commits that only exist here.
+fn branches(w: &Worker) -> Result<Vec<(&String, usize)>> {
+    let all = w.earlier.iter().chain([&w.branch]);
+    all.map(|b| Ok((b, unsent(w, b)?))).collect()
 }
 
 /// Delete the folder completely, including `node_modules` and files ignored by git.
@@ -121,7 +123,7 @@ fn remove_folder(root: &Path, dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Delete the worktree. The branch goes too, but only if all its commits exist elsewhere.
+/// Delete the worktree. Its branches go too, but only those whose commits all exist elsewhere.
 /// `seen` is the state the user saw when approving.
 pub fn remove(w: &Worker, seen: &State) -> Result<String> {
     let now = State::read(w)?;
@@ -130,11 +132,18 @@ pub fn remove(w: &Worker, seen: &State) -> Result<String> {
     }
     let root = repo(&w.project)?.root;
     remove_folder(&root, &w.worktree)?;
-    if now.unsent > 0 {
-        return Ok(format!("Branch {} is kept.", w.branch));
+    for branch in w.earlier.iter().chain([&w.branch]) {
+        if !now.kept.contains(branch) {
+            git(&root, &["branch", "-q", "-D", "--", branch])?;
+        }
     }
-    git(&root, &["branch", "-q", "-D", "--", &w.branch])?;
-    Ok(String::new())
+    Ok(match now.kept.is_empty() {
+        true => String::new(),
+        false => format!(
+            "Kept, because of unpushed commits: {}.",
+            now.kept.join(", ")
+        ),
+    })
 }
 
 #[cfg(test)]

@@ -120,7 +120,7 @@ impl App {
 }
 
 /// Text of the confirmation: what is lost and what stays.
-pub fn warning(state: &State, branch: &str, alive: bool, unsaved: usize) -> String {
+pub fn warning(state: &State, alive: bool, unsaved: usize) -> String {
     let mut text = String::new();
     if alive {
         text += "The worker is still running and will be stopped. ";
@@ -132,8 +132,8 @@ pub fn warning(state: &State, branch: &str, alive: bool, unsaved: usize) -> Stri
         text += &format!("Unsaved files that will be LOST: {unsaved}. ");
     }
     if state.unsent > 0 {
-        let count = state.unsent;
-        text += &format!("Unpushed commits: {count}, branch {branch} is kept.");
+        let (count, kept) = (state.unsent, state.kept.join(", "));
+        text += &format!("Unpushed commits: {count}, kept on branch {kept}.");
     }
     if text.is_empty() {
         text = "All work is already saved elsewhere.".into();

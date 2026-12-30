@@ -121,7 +121,7 @@ impl App {
                 Popup::DeleteWorker(asked, buttons) => {
                     let (worker, state) = &**asked;
                     let alive = workers.contains(&worker.session_id);
-                    let text = warning(state, &worker.branch, alive, unsaved);
+                    let text = warning(state, alive, unsaved);
                     let title = format!(" Delete worker {}? ", worker.name);
                     *buttons = view::confirm(f, &title, &text, "[Y DEL]");
                 }

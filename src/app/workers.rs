@@ -22,6 +22,9 @@ pub struct Workers {
     waiting: HashMap<String, Sender<Reply>>,
 }
 
+/// Status of a worker that has not answered yet.
+const WORKING: &str = "working";
+
 impl App {
     /// Tell the leader that owns this worker.
     pub(super) fn tell(&mut self, worker: &Worker, text: String) {
@@ -65,6 +68,12 @@ impl App {
             Command::Push(name) | Command::Sync(name) | Command::Status(name) => Some(name),
             Command::Look(project, look) => {
                 return self.look(leader, project, look.clone(), reply);
+            }
+            Command::Branch(name, branch) => {
+                return match self.worker(leader, name) {
+                    Ok(w) => self.switch_branch(w, branch.clone(), reply),
+                    Err(e) => respond(&reply, Err(e)),
+                };
             }
             Command::Move(project, what) => {
                 return self.move_issues(leader, project, what.clone(), reply);
@@ -146,6 +155,13 @@ starting, or its screen has a question or unsent text from the user."
         found.with_context(|| format!("worker {name} does not exist"))
     }
 
+    /// Between a message and its answer.
+    pub(super) fn working(&self, w: &Worker) -> bool {
+        let alive = self.session_of(w).is_some_and(|i| self.sessions[i].alive());
+        let report = self.workers.reports.get(&w.session_id);
+        alive && report.is_some_and(|r| r.0 == WORKING)
+    }
+
     pub(super) fn session_of(&self, worker: &Worker) -> Option<usize> {
         let id = Some(&worker.session_id);
         self.sessions.iter().position(|s| s.worker.as_ref() == id)
@@ -181,8 +197,12 @@ starting, or its screen has a question or unsent text from the user."
             };
             let (folder, branch) = (w.worktree.display(), w.branch_label());
             let account = &w.account;
+            let earlier = match w.earlier.is_empty() {
+                true => String::new(),
+                false => format!(", earlier branches {}", w.earlier.join(" ")),
+            };
             lines.push(format!(
-                "{} [{status}] account {account}, branch {branch}, {folder}",
+                "{} [{status}] account {account}, branch {branch}{earlier}, {folder}",
                 w.name
             ));
         }
@@ -242,7 +262,7 @@ starting, or its screen has a question or unsent text from the user."
                 self.alerts.add(Kind::Question, leader, name, place);
                 self.tell(&worker, format!("Needs the user's answer: {text}"));
             }
-            _ => report.0 = "working".into(),
+            _ => report.0 = WORKING.into(),
         }
     }
 }

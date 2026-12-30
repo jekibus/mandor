@@ -9,7 +9,7 @@ use crate::github::gh;
 use crate::store::Worker;
 use crate::worker::git;
 
-fn fetch(w: &Path, base: &str) -> Result<String> {
+pub(super) fn fetch(w: &Path, base: &str) -> Result<String> {
     let name = format!("refs/remotes/origin/{base}");
     git(
         w,

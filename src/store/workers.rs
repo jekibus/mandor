@@ -41,6 +41,9 @@ pub struct Worker {
     pub account: String,
     /// The local branch in the worktree.
     pub branch: String,
+    /// Its other branches, from earlier issues. The worker can go back to them.
+    #[serde(default)]
+    pub earlier: Vec<String>,
     /// Set if the worker continues an existing PR.
     #[serde(default)]
     pub pr: Option<Pr>,
@@ -60,6 +63,11 @@ impl Worker {
     /// The branch on origin that receives pushes.
     pub fn remote_branch(&self) -> &str {
         self.pr.as_ref().map_or(&self.branch, |pr| &pr.branch)
+    }
+
+    /// This branch belongs to the worker, now or earlier.
+    pub fn holds(&self, branch: &str) -> bool {
+        self.remote_branch() == branch || self.earlier.iter().any(|b| b == branch)
     }
 
     /// Branch name for display.
@@ -219,6 +227,7 @@ impl Store {
         Ok(Worker {
             issues: issues.map(|project| Issues { project, numbers }),
             branch,
+            earlier: Vec::new(),
             pr: None,
             base: task.base.clone(),
             local: false,
@@ -229,6 +238,17 @@ impl Store {
             worktree,
             session_id: uuid::Uuid::new_v4().to_string(),
         })
+    }
+
+    /// The worker's folder is on this branch now.
+    pub fn set_branch(&mut self, id: &str, branch: &str) -> Result<()> {
+        let mut all = self.config.workers.iter_mut();
+        let found = all.find(|w| w.session_id == id);
+        let w = found.context("this worker is gone")?;
+        let old = std::mem::replace(&mut w.branch, branch.into());
+        w.earlier.retain(|b| b != branch);
+        w.earlier.push(old);
+        self.save()
     }
 
     /// Save a worker whose worktree has been created, and prepare its session.

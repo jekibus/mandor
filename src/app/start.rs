@@ -162,10 +162,10 @@ Inbox to create it. If they agree, Mandor proposes worker {name} by itself, so d
     }
 
     /// Only one worker may hold a branch, so that pushes do not race each other.
-    fn free_branch(&self, project: &Path, branch: &str) -> Result<()> {
+    pub(super) fn free_branch(&self, project: &Path, branch: &str) -> Result<()> {
         let proposed = self.inbox.iter().map(|p| &p.worker);
         let mut all = self.store.all_workers().iter().chain(proposed);
-        match all.find(|w| w.project == project && w.remote_branch() == branch) {
+        match all.find(|w| w.project == project && w.holds(branch)) {
             Some(w) => bail!(
                 "worker {} of leader {} already has branch {branch}, use `worker send` instead",
                 w.name,
