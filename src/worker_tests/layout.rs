@@ -5,6 +5,7 @@ use std::fs;
 use crossterm::event::{Event, KeyCode};
 
 use super::{approve, ask, propose, send, setup};
+use crate::tests::wait;
 
 #[test]
 fn inbox_list_opens_the_clicked_proposal() {
@@ -156,18 +157,19 @@ fn shows_a_button_while_claude_has_a_plan() {
     let (mut ui, _) = setup();
     ui.hides("[SHOW PLAN]");
     let line = "─".repeat(30);
-    let screen = |ui: &mut crate::ui_tests::Ui, input: &str| {
-        let text = format!("❯\u{a0}{input}\n{line}\nauto mode on · → for plan");
+    // The terminal echoes the text and then `cat` repeats it. Only after both is the screen final.
+    let screen = |ui: &mut crate::ui_tests::Ui, input: &str, mark: &str| {
+        let text = format!("❯\u{a0}{input}\n{line}\nauto mode on · → for plan {mark}\n");
         ui.app.handle(Event::Paste(text));
+        wait(mark, || ui.screen().matches(mark).count() == 2);
     };
-    screen(&mut ui, "");
+    screen(&mut ui, "", "first");
     ui.shows("[SHOW PLAN] [SPLIT]");
     ui.click("[SHOW PLAN]");
     // The right arrow, as echoed by the terminal.
-    ui.shows("for plan^[");
+    ui.shows("^[");
     // Not while a text is being written, where the arrow only moves the cursor.
     ui.app.handle(Event::Paste("\n".into()));
-    screen(&mut ui, "draft");
-    ui.shows("draft");
+    screen(&mut ui, "draft", "second");
     ui.hides("[SHOW PLAN]");
 }

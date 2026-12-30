@@ -85,6 +85,8 @@ fn setup() -> (Ui, PathBuf) {
     };
     ui.app.close_popup();
     ui.click("○  alfa");
+    // Claude is ready for typing.
+    ui.shows("❯");
     ui.click("RIGHT]");
     ui.click("[GITHUB]");
     ui.shows("[ISSUES 2] [PRS]");

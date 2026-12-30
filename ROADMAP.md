@@ -46,6 +46,7 @@
 - [x] The question box also appears when Claude Code shows the plan in its side panel, but only for real choices. Otherwise `[ Start ]` is enough
 - [x] `[SHOW PLAN]` above Claude while the panel with its plan is closed. Recognised by the text `→ for plan` on the screen
 - [x] Picked projects and `~/.mandor/leaders` are marked trusted in the used account's `.claude.json`, under Claude Code's own lock. No "Adding a new directory" or "Trust this folder?" anymore
+- [x] Workers open in auto mode, also when reopened. Checked with real Claude Code: writing to the main folder and reaching GitHub are still refused
 - [x] Issues in progress are marked and cannot be checked. Leaders name them with `worker new --issue`, also for code in another project (`--issue-project`)
 - [ ] Closed issues and PRs in the right column
 - [x] `[GIT]` and `[FILE]` tabs in the right column: changes, file tree, coloured file contents, and diffs below the terminal

@@ -153,3 +153,18 @@ fn clicked_notification_opens_the_right_place() {
     ui.shows("worktrees/shop/one");
     assert!(!run.join("clicked").exists());
 }
+
+#[test]
+fn workers_open_in_auto_mode() {
+    let (mut ui, home) = setup();
+    propose(&mut ui, "one");
+    approve(&mut ui);
+    ui.shows("●  one job");
+    let store = Store::load(&home, &home.join(".mandor")).unwrap();
+    let worker = store.workers("alfa")[0].clone();
+    for fresh in [true, false] {
+        let args = store.worker_spec(&worker, fresh).unwrap().args;
+        let at = args.iter().position(|a| a == "--permission-mode").unwrap();
+        assert_eq!(args[at + 1], "auto");
+    }
+}

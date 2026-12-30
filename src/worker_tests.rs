@@ -71,6 +71,8 @@ fn setup_with(accounts: &[&str], allowed: &[&str]) -> (Ui, PathBuf) {
     ui.app.close_popup();
     ui.click("○  alfa");
     ui.shows("●  alfa job");
+    // Claude is ready for typing.
+    ui.shows("❯");
     (ui, home)
 }
 

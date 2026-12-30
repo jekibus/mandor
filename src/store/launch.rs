@@ -125,8 +125,9 @@ impl Store {
             "--setting-sources",
             "project",
             "--strict-mcp-config",
+            // Like the leader. The sandbox and the denied paths still apply.
             "--permission-mode",
-            "acceptEdits",
+            "auto",
             "--append-system-prompt",
             command::WORKER_GUIDE,
         ];

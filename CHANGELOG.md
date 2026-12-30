@@ -29,6 +29,7 @@
 - Close any session with [CLOSE] in the left column. Mandor asks first if it is still open.
 - [SHOW PLAN] appears at the top when Claude has a plan. Click it to open the plan again.
 - Folders you pick are trusted automatically, so Claude no longer asks about them each time.
+- Workers run in auto mode like leaders, so they stop less often to ask about safe commands.
 - If a project folder has no git, Mandor offers to create it so workers can use the folder.
 - A README that explains how to install and use Mandor, and an MIT license.
 
