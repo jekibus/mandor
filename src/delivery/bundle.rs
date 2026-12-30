@@ -49,6 +49,9 @@ pub struct Bundle {
     pub pr: Option<Pr>,
 }
 
+/// Start of the line above each commit.
+pub const COMMIT: &str = "━━ Commit ";
+
 pub fn parse(text: &str) -> Result<Plan> {
     let plan: Plan = serde_json::from_str(text).context("the plan is not valid JSON")?;
     if plan.commits.is_empty() && !plan.push && plan.pr.is_none() {
@@ -95,10 +98,7 @@ pub fn prepare_bundle(w: &Worker, plan: Plan) -> Result<(Bundle, String)> {
         let title = message.lines().next().unwrap_or_default();
         list += &format!("{}. {title}  ({})\n", n + 1, amount(files, "file"));
         let changes = show(dir, &commit)?;
-        details += &format!(
-            "\n━━ Commit {} of {total} ━━\n{message}\n\n{changes}",
-            n + 1
-        );
+        details += &format!("\n{COMMIT}{} of {total} ━━\n{message}\n\n{changes}", n + 1);
         commits.push(commit);
     }
     let left = match commits.last() {

@@ -45,6 +45,7 @@
 - Deleting a worker also deletes its Claude conversations and stops its background programs.
 
 ### Fixed
+- Lines of a commit message in the Inbox are no longer red like removed code.
 - Background programs are no longer left behind after Mandor closes.
 - If Mandor dies suddenly, leftover programs are stopped when it is opened again.
 

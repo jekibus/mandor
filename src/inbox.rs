@@ -13,6 +13,7 @@ use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
 use crate::app::{Accounts, Proposal};
 use crate::bases::Bases;
+use crate::delivery::COMMIT;
 
 #[derive(Clone, PartialEq)]
 pub enum Choice {
@@ -42,15 +43,23 @@ pub struct InboxPopup {
     buttons: Vec<(Choice, Rect)>,
 }
 
-/// Colours for diffs, and for warnings that start with "!!".
+/// Colours for warnings that start with "!!", and for diffs. A commit message can also have lines
+/// that start with "-", so diff colours only start at the first changed file.
 fn paint(text: &str) -> Text<'static> {
+    let mut diff = false;
     let line = |line: &str| {
+        if line.starts_with("diff --git ") {
+            diff = true;
+        } else if line.starts_with(COMMIT) {
+            diff = false;
+        }
         let style = match line.as_bytes() {
             [b'!', b'!', ..] => Style::new().fg(Color::Yellow).bold(),
+            _ if !diff => Style::new(),
             [b'+', ..] => Style::new().fg(Color::Green),
             [b'-', ..] => Style::new().fg(Color::Red),
             [b'@', b'@', ..] => Style::new().fg(Color::Cyan),
-            b if b.starts_with(b"diff --git") => Style::new().bold(),
+            [b'd', ..] => Style::new().bold(),
             _ => Style::new(),
         };
         Line::styled(line.replace('\t', "    "), style)
@@ -234,5 +243,22 @@ impl InboxPopup {
             _ => {}
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colours_only_the_diff() {
+        let text = "fix\n- point\n\ndiff --git a/x b/x\n-old\n+new\n━━ Commit 2 of 2 ━━\n- point\n!! warning";
+        let colours: Vec<_> = paint(text).lines.iter().map(|l| l.style.fg).collect();
+        let (red, green) = (Some(Color::Red), Some(Color::Green));
+        let yellow = Some(Color::Yellow);
+        assert_eq!(
+            colours,
+            [None, None, None, None, red, green, None, None, yellow]
+        );
     }
 }
