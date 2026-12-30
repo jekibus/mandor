@@ -4,6 +4,7 @@ mod code;
 mod doc;
 mod grep;
 pub mod history;
+mod outside;
 mod panel;
 pub mod save;
 mod timer;
@@ -20,6 +21,7 @@ use serde::{Deserialize, Serialize};
 pub use self::doc::{Doc, Draft};
 pub use self::grep::{Hit, grep};
 pub use self::history::History;
+pub use self::outside::{open_outside, opens_outside};
 pub use self::panel::{Buttons, Click, Hits, Page, Tab, draw, tabs};
 pub use self::timer::Timer;
 pub use self::tree::Tree;
@@ -158,17 +160,23 @@ pub fn read(dir: &Path, path: &str) -> Result<String> {
     Ok(String::from_utf8_lossy(&read_bytes(dir, path)?).into())
 }
 
-pub fn read_bytes(dir: &Path, path: &str) -> Result<Vec<u8>> {
+/// The real path of a file in this folder.
+pub fn regular(dir: &Path, path: &str) -> Result<PathBuf> {
     let dir = dir.canonicalize()?;
     let file = dir.join(path).canonicalize();
     let file = file.context("this file no longer exists")?;
     if !file.starts_with(&dir) {
         bail!("this file is a link to outside the project");
     }
-    let info = fs::metadata(&file)?;
-    if !info.is_file() {
+    if !file.is_file() {
         bail!("this is not a regular file");
     }
+    Ok(file)
+}
+
+pub fn read_bytes(dir: &Path, path: &str) -> Result<Vec<u8>> {
+    let file = regular(dir, path)?;
+    let info = fs::metadata(&file)?;
     if info.len() > MAX_BYTES {
         bail!("this file is too large to show: {} KB", info.len() / 1024);
     }

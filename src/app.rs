@@ -31,6 +31,8 @@ mod viewer;
 mod waiting;
 mod workers;
 
+use std::path::Path;
+
 use anyhow::Result;
 use crossterm::event::{Event, KeyEvent, KeyEventKind};
 use ratatui::Frame;
@@ -79,6 +81,8 @@ pub struct App {
     jobs: Jobs,
     pub checks: Checks,
     pub awake: Awake,
+    /// Opens an image or PDF in its own app. Absent in tests.
+    pub outside: Option<fn(&Path) -> Result<()>>,
     alerts: Alerts,
     limits: Limits,
     pub github: GitHub,
@@ -111,6 +115,7 @@ impl App {
             jobs: Jobs::default(),
             checks: Checks::default(),
             awake: Awake::default(),
+            outside: None,
             alerts: Alerts::default(),
             limits,
             github: GitHub::default(),

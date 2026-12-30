@@ -6,6 +6,7 @@
 - Workers get node_modules from the main folder right away, using almost no extra disk space.
 - Find files with [F4 FIND] or [FIND] in the right column. Just type part of the name.
 - FIND also searches inside files. Click a result to open that line.
+- Click an image or PDF to open it in its own app, such as Preview.
 - Every search waits until you stop typing for a moment, so it is lighter.
 - Create a note with [+] and then [NEW FILE], and save it with [SAVE] or Ctrl+S.
 - Files can be edited right away: open one, click its text, and type.

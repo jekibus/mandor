@@ -7,6 +7,7 @@ use crossterm::event::{
 };
 
 use super::{approve, git, propose, setup};
+use crate::tests::wait;
 use crate::ui_tests::Ui;
 
 fn key(ui: &mut Ui, code: KeyCode) {
@@ -238,4 +239,40 @@ fn finds_text_inside_files() {
     ui.click("FIND]");
     ui.app.handle(Event::Paste("not-present".into()));
     ui.shows("no matches");
+}
+
+#[test]
+fn images_open_in_their_own_app() {
+    let (mut ui, home) = setup();
+    let project = home.join("shop");
+    // Record it instead of opening an app.
+    ui.app.outside = Some(|file| Ok(fs::write(file.with_extension("opened"), "")?));
+    for name in ["old.png", "logo.svg"] {
+        fs::write(project.join(name), "text-image\n").unwrap();
+    }
+    git(&project, &["add", "."]);
+    git(&project, &["commit", "-qm", "images"]);
+    fs::write(project.join("photo.png"), [0, 1]).unwrap();
+    fs::write(project.join("logo.svg"), "text-changed\n").unwrap();
+    fs::remove_file(project.join("old.png")).unwrap();
+    std::os::unix::fs::symlink("/etc/hosts", project.join("link.png")).unwrap();
+
+    ui.click("RIGHT]");
+    ui.click_when("photo.png");
+    wait("photo", || {
+        ui.screen();
+        project.join("photo.opened").exists()
+    });
+    ui.hides("photo.png x]");
+    ui.click("link.png");
+    ui.shows("a link to outside the project");
+    ui.click("[ESC CLOSE]");
+
+    // Changes to an SVG are text, and a deleted image can only be shown as a diff.
+    ui.click("[GIT]");
+    ui.click_when("logo.svg");
+    ui.shows("+text-changed");
+    ui.click("old.png");
+    ui.shows("[DIFF old.png x]");
+    assert!(!project.join("logo.opened").exists());
 }

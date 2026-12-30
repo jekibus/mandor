@@ -214,6 +214,7 @@ fn run(
     app.on_ready(ready);
     app.checks.tracker = Some(tracker.clone());
     app.awake.start = Some(awake::caffeinate);
+    app.outside = Some(files::open_outside);
     for spec in specs {
         app.open(spec)?;
     }

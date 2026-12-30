@@ -1,12 +1,14 @@
 //! Tabs with a file or diff: opening, refreshing, and their input.
 
+use std::path::PathBuf;
+
 use crossterm::event::{KeyCode, KeyEvent, MouseEvent, MouseEventKind};
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 
 use super::App;
 use crate::desk::{Desk, FileTab, Tab};
-use crate::files::{Button, Mode, Viewer};
+use crate::files::{self, Button, Mode, Viewer};
 
 const WHEEL: isize = 3;
 
@@ -53,8 +55,39 @@ impl App {
         file.viewer.draw(f, area, more, typing);
     }
 
-    /// Open a file, or go to its tab if it is already open. Typing stays where it is.
+    /// Open a file in a tab. Images and PDFs open in their own app instead.
     pub(super) fn open_file(&mut self, path: String, mode: Mode) {
+        let diff = mode == Mode::Diff;
+        if mode != Mode::Commit
+            && files::opens_outside(&path, diff)
+            && let Some(place) = self.place()
+        {
+            match files::regular(&place.dir, &path) {
+                Ok(file) => return self.show_outside(file),
+                // Deleted, so only the diff can still say something about it.
+                Err(_) if diff => {}
+                Err(e) => return self.notice(&e),
+            }
+        }
+        self.open_tab(path, mode);
+    }
+
+    fn show_outside(&mut self, file: PathBuf) {
+        let Some(open) = self.outside else {
+            return;
+        };
+        self.work(
+            move || open(&file),
+            |app, result| {
+                if let Err(e) = result {
+                    app.notice(&e);
+                }
+            },
+        );
+    }
+
+    /// Go to its tab if it is already open. Typing stays where it is.
+    fn open_tab(&mut self, path: String, mode: Mode) {
         let Some(place) = self.place() else {
             return;
         };
@@ -87,7 +120,8 @@ impl App {
 
     /// Open a file at a given line.
     pub(super) fn open_line(&mut self, path: String, line: usize) {
-        self.open_file(path.clone(), Mode::Full);
+        // A line was found in it, so it is text, also in an SVG.
+        self.open_tab(path.clone(), Mode::Full);
         let place = self.place();
         if let Some((place, desk)) = place.zip(self.desk())
             && let Some((pane, _)) = desk.find(&place, &path)
@@ -139,7 +173,7 @@ impl App {
                 // A tab with unsaved text must not get other content.
                 let unsaved = file_in(desk, pane).is_some_and(|f| f.viewer.doc.dirty());
                 if unsaved || desk.find(&place, &path).is_some() {
-                    return self.open_file(path, mode);
+                    return self.open_tab(path, mode);
                 }
                 if let Some(file) = file_in(desk, pane) {
                     *file = FileTab::new(Viewer::new(place, path, mode));

@@ -59,6 +59,7 @@
 - [x] Issues in progress are listed above `[STATUS]` as `IN PROGRESS`, not filtered and not listed twice. 3 at first, the rest with `[MORE]`
 - [ ] Closed issues and PRs in the right column
 - [x] `[GIT]` and `[FILE]` tabs in the right column: changes, file tree, coloured file contents, and diffs below the terminal
+- [x] Images and PDFs open in their Mac app with `open`. Other binary files do not, because `open` can start programs
 - [x] Drag to change the height of the file panel
 
 ## 3. Workers
