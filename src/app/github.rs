@@ -33,7 +33,8 @@ pub struct GitHub {
 }
 
 const PLAN: &str = "Read each one with Mandor's `issue read`, check the related code, then give me \
-a plan: what to change, the risks, and how to split it into workers. If I really have to choose \
+a plan: what to change, the risks, and how to split it into workers. Use as few workers as \
+possible, because each one is expensive: easy or related issues share one worker. If I really have to choose \
 something, ask me with AskUserQuestion in the same turn, also when the plan goes in a file. Wait for \
 my agreement before proposing workers. Answer in the language of the issues.";
 
