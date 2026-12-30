@@ -26,11 +26,66 @@ pub struct List {
     pub checked: BTreeSet<u64>,
     /// The first visible issue or PR.
     pub first: usize,
+    /// Only show issues with this status. Empty: issues without one.
+    pub status: Option<String>,
+    /// How many times [MORE] was clicked.
+    pub more: usize,
+}
+
+/// Issues shown at first, and added by each [MORE].
+const PAGE: usize = 20;
+/// Between the statuses of an issue that is on several boards.
+pub const JOIN: &str = " · ";
+
+fn has_status(item: &Item, wanted: &str) -> bool {
+    match &item.status {
+        Some((text, _)) => text.split(JOIN).any(|name| name == wanted),
+        None => wanted.is_empty(),
+    }
 }
 
 impl List {
     pub fn items(&self) -> &[Item] {
         self.items.as_deref().unwrap_or_default()
+    }
+
+    /// Issues to show, and how many more match. Checked ones are always shown, so that
+    /// nothing hidden is sent to the leader.
+    pub fn page(&self) -> (Vec<&Item>, usize) {
+        let room = PAGE * (self.more + 1);
+        let mut matching = 0;
+        let mut hidden = 0;
+        let shown = |item: &&Item| {
+            let wanted = self.status.as_ref();
+            let fits = wanted.is_none_or(|status| has_status(item, status));
+            matching += usize::from(fits);
+            let show = self.checked.contains(&item.number) || (fits && matching <= room);
+            hidden += usize::from(fits && !show);
+            show
+        };
+        let shown = self.items().iter().filter(shown).collect();
+        (shown, hidden)
+    }
+
+    /// Statuses in use and their number of issues, the most used first.
+    pub fn statuses(&self) -> Vec<(String, usize)> {
+        let mut all: Vec<(String, usize)> = Vec::new();
+        for item in self.items() {
+            let text = item.status.as_ref().map_or("", |(text, _)| text);
+            for name in text.split(JOIN) {
+                match all.iter_mut().find(|(n, _)| n == name) {
+                    Some((_, count)) => *count += 1,
+                    None => all.push((name.to_string(), 1)),
+                }
+            }
+        }
+        all.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+        all
+    }
+
+    /// Picking a status is possible, because this project has a board.
+    pub fn has_board(&self) -> bool {
+        self.status.is_some() || self.items().iter().any(|i| i.status.is_some())
     }
 
     /// It is time to fetch again. `opened`: the column was just opened.
@@ -56,7 +111,7 @@ impl List {
         }
     }
 
-    pub fn status(&self) -> String {
+    pub fn state(&self) -> String {
         match (self.loading, self.fetched) {
             (true, _) => "updating...".into(),
             (_, Some(_)) if self.error.is_some() => "update failed".into(),
@@ -75,6 +130,7 @@ impl List {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::github::Tone;
 
     #[test]
     fn refreshes_every_five_minutes() {
@@ -100,5 +156,46 @@ mod tests {
         assert!(!list.stale(false));
         list.finish(Ok(vec![issue(2)]));
         assert_eq!(list.checked, BTreeSet::from([2]));
+    }
+
+    #[test]
+    fn shows_twenty_issues_of_the_picked_status() {
+        let issue = |number| Item {
+            number,
+            title: "text".into(),
+            status: match number {
+                0..30 => Some(("Backlog".into(), Tone::Plain)),
+                30..33 => Some(("Todo · WIP".into(), Tone::Wait)),
+                _ => None,
+            },
+        };
+        let mut list = List {
+            items: Some((0..35).map(issue).collect()),
+            ..List::default()
+        };
+        let page = |list: &List| {
+            let (shown, hidden) = list.page();
+            (shown.len(), hidden)
+        };
+        assert_eq!(page(&list), (20, 15));
+        list.more = 1;
+        assert_eq!(page(&list), (35, 0));
+        list.more = 0;
+        list.toggle(34);
+        assert_eq!(page(&list), (21, 14), "checked ones stay visible");
+        list.status = Some("WIP".into());
+        assert_eq!(page(&list), (4, 0));
+        list.checked.clear();
+        assert_eq!(page(&list), (3, 0));
+        list.status = Some(String::new());
+        assert_eq!(page(&list), (2, 0));
+        let own = |name: &str, count| (name.to_string(), count);
+        let want = [
+            own("Backlog", 30),
+            own("Todo", 3),
+            own("WIP", 3),
+            own("", 2),
+        ];
+        assert_eq!(list.statuses(), want);
     }
 }

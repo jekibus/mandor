@@ -73,6 +73,8 @@ struct Config {
     bases: HashMap<PathBuf, String>,
     /// Check command before a commit for each project.
     checks: HashMap<PathBuf, String>,
+    /// Status picked for the issue list of each project. Empty: issues without one.
+    statuses: HashMap<PathBuf, String>,
     /// Laptop notifications are turned off.
     muted: bool,
 }
@@ -131,6 +133,18 @@ impl Store {
         match command {
             Some(command) => self.config.checks.insert(project.into(), command),
             None => self.config.checks.remove(project),
+        };
+        self.save()
+    }
+
+    pub fn status(&self, project: &Path) -> Option<&String> {
+        self.config.statuses.get(project)
+    }
+
+    pub fn set_status(&mut self, project: &Path, status: Option<String>) -> Result<()> {
+        match status {
+            Some(status) => self.config.statuses.insert(project.into(), status),
+            None => self.config.statuses.remove(project),
         };
         self.save()
     }

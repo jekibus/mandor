@@ -6,6 +6,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use super::{Item, LIMIT, Tone, gh};
+use crate::panel::JOIN;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -68,7 +69,7 @@ fn parse(text: &str) -> Result<Vec<Item>> {
         let mut names: Vec<String> = cards.filter_map(|c| c.status).map(|s| s.name).collect();
         names.retain(|n| !n.is_empty());
         names.dedup();
-        let text = names.join(" · ");
+        let text = names.join(JOIN);
         Item {
             number: issue.number,
             title: issue.title,

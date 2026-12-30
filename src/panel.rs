@@ -10,7 +10,7 @@ use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 
-pub use self::list::List;
+pub use self::list::{JOIN, List};
 use crate::github::{Item, Kind, LIMIT, Tone};
 use crate::text::clip;
 
@@ -25,6 +25,10 @@ pub enum Click {
     Merge,
     Find,
     Refresh,
+    /// Pick which status to show.
+    Status,
+    /// Show more issues.
+    More,
 }
 
 /// The buttons and lines that are visible now.
@@ -41,7 +45,7 @@ impl Hits {
     fn buttons(&mut self, f: &mut Frame, area: Rect, buttons: Vec<(Click, String, Style)>) {
         let mut x = area.x;
         for (click, text, style) in buttons {
-            let size = text.len() as u16;
+            let size = Line::from(text.as_str()).width() as u16;
             let place = Rect::new(x, area.y, size, 1).intersection(area);
             f.render_widget(Paragraph::new(text).style(style), place);
             self.0.push((click, place));
@@ -82,6 +86,15 @@ fn actions(kind: Kind, checked: usize) -> Vec<Vec<(Click, String, Style)>> {
             ],
             tools.to_vec(),
         ],
+    }
+}
+
+/// What a status is called on screen.
+pub fn status_name(status: Option<&str>) -> &str {
+    match status {
+        None => "ALL",
+        Some("") => "NONE",
+        Some(name) => name,
     }
 }
 
@@ -129,10 +142,29 @@ pub fn draw(
     };
     let tabs = vec![tab(Kind::Issues, "ISSUES"), tab(Kind::Prs, "PRS")];
     hits.buttons(f, row(y), tabs);
-    f.render_widget(Paragraph::new(list.status()).dim(), row(y + 1));
+    f.render_widget(Paragraph::new(list.state()).dim(), row(y + 1));
     y += 3;
+    let issues = *kind == Kind::Issues;
+    if issues && list.has_board() {
+        let name = status_name(list.status.as_deref());
+        let text = format!("[STATUS: {}]", clip(name, width.saturating_sub(10)));
+        let style = match list.status {
+            Some(_) => Style::new().fg(Color::LightCyan).bold(),
+            None => Style::new(),
+        };
+        hits.buttons(f, row(y - 1), vec![(Click::Status, text, style)]);
+        y += 1;
+    }
+    let (items, hidden) = match issues {
+        true => list.page(),
+        false => (list.items().iter().collect(), 0),
+    };
 
-    let actions = actions(*kind, list.checked.len());
+    let mut actions = actions(*kind, list.checked.len());
+    if hidden > 0 {
+        let more = (Click::More, format!("[MORE {hidden}]"), Style::new());
+        actions.insert(0, vec![more]);
+    }
     let bottom = inner.bottom().saturating_sub(actions.len() as u16);
     for (n, buttons) in actions.into_iter().enumerate() {
         hits.buttons(f, row(bottom + n as u16), buttons);
@@ -141,12 +173,13 @@ pub fn draw(
     let height = bottom.saturating_sub(y + 1);
     let room = Rect::new(inner.x + 1, y, width as u16, height).intersection(inner);
     let empty = match kind {
+        Kind::Issues if list.status.is_some() => "No open issues with this status.",
         Kind::Issues => "No open issues.",
         Kind::Prs => "No open PRs.",
     };
     let note = match (&list.items, &list.error) {
         (None, Some(error)) => Some((error.as_str(), Style::new().fg(Color::LightRed))),
-        (Some(items), _) if items.is_empty() => Some((empty, Style::new().dim())),
+        (Some(_), _) if items.is_empty() => Some((empty, Style::new().dim())),
         _ => None,
     };
     if let Some((text, style)) = note {
@@ -160,13 +193,14 @@ pub fn draw(
         Kind::Prs => 3,
     };
     let shown = usize::from(room.height / rows);
-    list.first = list.first.min(count.saturating_sub(shown));
-    for item in list.items().iter().skip(list.first).take(shown) {
+    let first = list.first.min(items.len().saturating_sub(shown));
+    for item in items.into_iter().skip(first).take(shown) {
         let place = Rect::new(room.x, y, room.width, rows);
         draw_item(f, place, item, list.checked.contains(&item.number));
         hits.0.push((Click::Toggle(item.number), place));
         y += rows;
     }
+    list.first = first;
     hits
 }
 

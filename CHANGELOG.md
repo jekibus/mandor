@@ -17,6 +17,8 @@
 - The leader can also commit one by one, and asks before each next commit.
 - Leaders can read more from GitHub, such as labels, CI runs, and project boards.
 - The issue list shows each issue's board status, such as Todo or WIP, if there is one.
+- The issue list starts with the 20 newest. Click [MORE] for the next 20.
+- Pick [STATUS] to only see issues such as Todo. Your choice is kept per project.
 - A README that explains how to install and use Mandor, and an MIT license.
 
 ### Changed

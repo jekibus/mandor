@@ -116,6 +116,47 @@ fn picks_issues_and_asks_leader_for_plan() {
 }
 
 #[test]
+fn limits_issues_and_filters_by_status() {
+    let (mut ui, home) = setup();
+    ui.app.github.source.list = |_, _| {
+        let issue = |number| Item {
+            number,
+            title: format!("issue-{number}"),
+            status: match number {
+                2 => Some(("WIP".into(), Tone::Wait)),
+                _ => Some(("Backlog".into(), Tone::Plain)),
+            },
+        };
+        Ok((1..=25).rev().map(issue).collect())
+    };
+    ui.click("[REFRESH]");
+    ui.shows("[ISSUES 25]");
+    ui.shows("[STATUS: ALL]");
+    ui.click("[MORE 5]");
+    ui.hides("[MORE");
+
+    ui.click("[STATUS: ALL]");
+    ui.shows("Backlog (24)");
+    ui.click("WIP (1)");
+    ui.shows("[STATUS: WIP]");
+    ui.shows("[ ] #2 issue-2");
+    ui.hides("#25");
+    // Found issues are checked and shown, even with another status.
+    ui.click("[FIND]");
+    ui.click(" #25 issue-25");
+    ui.shows("[x] #25");
+    ui.shows("[PLAN 1]");
+    let store = Store::load(&home, &home.join(".mandor")).unwrap();
+    assert_eq!(store.status(&home.join("shop")).unwrap(), "WIP");
+
+    ui.click("[STATUS: WIP]");
+    ui.click("ALL (25)");
+    ui.shows("[STATUS: ALL]");
+    let store = Store::load(&home, &home.join(".mandor")).unwrap();
+    assert_eq!(store.status(&home.join("shop")), None);
+}
+
+#[test]
 fn merges_only_after_user_confirms() {
     let (mut ui, home) = setup();
     let merged = home.join("shop/merge");

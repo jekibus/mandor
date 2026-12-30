@@ -69,7 +69,9 @@ impl App {
         if self.items_of(&page).stale(opened) {
             self.load(&page);
         }
+        let status = self.store.status(&page.0).cloned();
         let list = self.github.lists.entry(page.clone()).or_default();
+        list.status = status;
         self.github.hits = panel::draw(f, area, &projects, &page, list);
         true
     }
@@ -125,6 +127,8 @@ impl App {
             Click::Tab(kind) => self.github.page.1 = kind,
             Click::Toggle(number) => self.toggle_item(number),
             Click::Find => self.popups.push(Popup::Search(Search::items())),
+            Click::Status => self.popups.push(Popup::Search(Search::statuses())),
+            Click::More => self.current().more += 1,
             Click::Refresh => self.load(&self.github.page.clone()),
             Click::Plan => self.ask_leader("Plan these GitHub issues", PLAN)?,
             Click::Review => self.ask_leader("Review these GitHub pull requests", REVIEW)?,
@@ -142,6 +146,30 @@ impl App {
 
     pub(super) fn toggle_item(&mut self, number: u64) {
         self.current().toggle(number);
+    }
+
+    /// Show only issues with this status, also the next time Mandor opens.
+    pub(super) fn pick_status(&mut self, status: Option<String>) {
+        let project = self.github.page.0.clone();
+        if let Err(e) = self.store.set_status(&project, status) {
+            self.notice(&e);
+        }
+        let list = self.current();
+        (list.first, list.more) = (0, 0);
+    }
+
+    /// Content of the status popup.
+    pub(super) fn status_entries(&self) -> Vec<Entry> {
+        let Some(list) = self.github.lists.get(&self.github.page) else {
+            return Vec::new();
+        };
+        let all = (None, list.items().len());
+        let each = list.statuses().into_iter().map(|(name, n)| (Some(name), n));
+        let entry = |(status, count): (Option<String>, usize)| Entry {
+            text: format!("{} ({count})", panel::status_name(status.as_deref())),
+            target: Target::Status(status),
+        };
+        [all].into_iter().chain(each).map(entry).collect()
     }
 
     /// Content of the issue or PR search popup.

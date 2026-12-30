@@ -31,6 +31,8 @@ pub enum Kind {
     Branch,
     /// Issues or PRs in the right column.
     Item,
+    /// Status of the issues to show in the right column.
+    Status,
 }
 
 #[derive(Default)]
@@ -51,6 +53,8 @@ pub enum Target {
     Leader(String),
     Branch(String),
     Item(u64),
+    /// `None` shows all issues.
+    Status(Option<String>),
     File(String),
     Text(Hit),
 }
@@ -91,6 +95,13 @@ impl Search {
     pub fn items() -> Self {
         Self {
             kind: Kind::Item,
+            ..Self::default()
+        }
+    }
+
+    pub fn statuses() -> Self {
+        Self {
+            kind: Kind::Status,
             ..Self::default()
         }
     }
@@ -166,6 +177,7 @@ impl Search {
         let block = Block::bordered().title(match self.kind {
             Kind::Branch => " Pick a base branch ",
             Kind::Item => " Find an issue or PR ",
+            Kind::Status => " Show issues with this status ",
             Kind::Open => " Find a session, leader, file, or text ",
             Kind::File => " Find a file or text ",
         });

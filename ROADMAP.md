@@ -39,6 +39,7 @@
 - [x] The user's own git commands: pull, push, fetch, commit, and discard in the `[GIT]` tab, and a right-click menu in the git tree
 - [ ] Stash, delete branch, and rebase from the git menu
 - [x] Board status (Todo, WIP, and so on) in the issue list and in what leaders read. Without a board or access to it, the list looks as before
+- [x] The issue list shows 20 at first with `[MORE]`, and `[STATUS]` picks one board status, kept per project
 - [ ] Closed issues and PRs in the right column
 - [x] `[GIT]` and `[FILE]` tabs in the right column: changes, file tree, coloured file contents, and diffs below the terminal
 - [x] Drag to change the height of the file panel
