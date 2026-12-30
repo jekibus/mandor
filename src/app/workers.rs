@@ -40,6 +40,11 @@ impl App {
         }
     }
 
+    /// This leader is gone. Later news is kept until it asks again.
+    pub(super) fn stop_waiting(&mut self, leader: &str) {
+        self.workers.waiting.remove(leader);
+    }
+
     /// A request that came in through the socket.
     pub fn request(&mut self, request: &Request, reply: Sender<Reply>) {
         let leader = &request.leader;

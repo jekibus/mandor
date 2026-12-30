@@ -24,7 +24,7 @@ const GAP: u16 = 1;
 #[derive(Debug, PartialEq)]
 pub enum Click {
     Session(usize),
-    /// Close button on a stopped session.
+    /// Close button of a session.
     Close(usize),
     Resume(usize),
     Delete(usize),
@@ -94,7 +94,7 @@ pub fn status(s: &Session) -> (Color, String) {
 fn label(exit: Option<u32>, attention: bool, checking: bool, busy: bool) -> (Color, String) {
     match exit {
         Some(code) => (Color::Red, format!("stopped ({code})")),
-        None if attention => (Color::Magenta, "needs your answer".to_string()),
+        None if attention => (Color::Magenta, "needs answer".to_string()),
         None if checking => (Color::Cyan, "checking".to_string()),
         None if busy => (Color::Green, "active".to_string()),
         None => (Color::Yellow, "waiting".to_string()),
@@ -151,8 +151,12 @@ pub fn left(
         let name = Span::styled(format!(" {} ", clip(&s.name, width)), name);
         row(f, y, Line::from(vec![dot, name]));
         let title = s.info().title.clone();
-        let button = (!s.alive()).then(|| Span::raw(CLOSE));
-        detail(f, y + 1, &format!("{status} · {title}"), button);
+        detail(
+            f,
+            y + 1,
+            &format!("{status} · {title}"),
+            Some(Span::raw(CLOSE)),
+        );
     }
     let top = old_top(area, sessions.len());
     if old.is_empty() {
@@ -207,7 +211,7 @@ mod tests {
 
     #[test]
     fn question_wins_over_blinking_screen() {
-        assert_eq!(label(None, true, true, true).1, "needs your answer");
+        assert_eq!(label(None, true, true, true).1, "needs answer");
         assert_eq!(label(None, false, true, true).1, "checking");
         assert_eq!(label(None, false, false, true).1, "active");
         assert_eq!(label(Some(1), true, true, true).1, "stopped (1)");

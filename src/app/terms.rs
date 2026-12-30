@@ -68,6 +68,10 @@ impl App {
         }
     }
 
+    pub(super) fn terminals_of(&self, key: &str) -> usize {
+        self.center.desks.get(key).map_or(0, |d| d.terms().count())
+    }
+
     pub(super) fn count_terminals(&self) -> usize {
         let desks = self.center.desks.values();
         desks.map(|d| d.terms().count()).sum()

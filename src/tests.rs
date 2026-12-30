@@ -8,7 +8,7 @@ use alacritty_terminal::grid::Scroll;
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::vte::ansi::{Color, NamedColor};
 
-use crate::process::{MARKER, Tracker, clean_old, stop_owner};
+use crate::process::{MARKER, Tracker, clean_old, stop_all, stop_owner, tree};
 use crate::session::{Session, Size, Spec};
 
 static TEMP: AtomicUsize = AtomicUsize::new(0);
@@ -180,6 +180,21 @@ fn stops_one_worker_only() {
     wait("w1 stopped", || !alive(one) && !sessions[0].alive());
     assert!(alive(two) && sessions[1].alive());
     assert_shutdown(tracker.into_inner().unwrap(), &sessions[1], &[two]);
+}
+
+#[test]
+fn stops_a_session_with_its_background_programs() {
+    let [one, two] = [(); 2].map(|()| {
+        let s = sh(BACKGROUND, vec![]);
+        wait("pid", || pids(&s).len() == 1);
+        s
+    });
+    let (mine, other) = (pids(&one)[0], pids(&two)[0]);
+    let all = tree(one.pid.unwrap());
+    assert_eq!(stop_all(&all), 0);
+    wait("stopped", || !alive(mine) && !one.alive());
+    assert!(alive(other) && two.alive());
+    assert_eq!(stop_all(&tree(two.pid.unwrap())), 0);
 }
 
 #[test]

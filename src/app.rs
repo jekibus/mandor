@@ -3,6 +3,7 @@
 mod alerts;
 mod center;
 mod checks;
+mod close;
 mod deliver;
 mod drafts;
 mod editing;

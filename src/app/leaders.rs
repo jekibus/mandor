@@ -164,7 +164,10 @@ impl App {
 
     /// Close a stopped session. Its leader returns to the list of old leaders.
     pub(super) fn close_session(&mut self, i: usize) {
-        self.sessions.remove(i);
+        let session = self.sessions.remove(i);
+        if let Some(leader) = &session.leader {
+            self.stop_waiting(leader);
+        }
         if self.active >= i {
             self.active = self.active.saturating_sub(1);
         }

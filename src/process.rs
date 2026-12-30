@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use self::list::{marked_pids, snapshot};
 pub use self::saved::clean_old;
-pub use self::stop::stop_owner;
+pub use self::stop::{stop_all, stop_owner, tree};
 
 /// Marker environment variable, inherited by all descendants of a session.
 ///
@@ -28,7 +28,7 @@ pub const MARKER: &str = "MANDOR_INSTANCE";
 type Owner = String;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-struct Proc {
+pub struct Proc {
     pid: i32,
     ppid: i32,
     pgid: i32,

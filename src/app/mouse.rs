@@ -52,8 +52,8 @@ impl App {
                 let mut old = self.old_leaders();
                 let count = self.sessions.len();
                 match columns::click(self.areas.left, pos, count, old.len(), self.old_first) {
-                    Some(Click::Close(i)) if !self.sessions[i].alive() => self.close_session(i),
-                    Some(Click::Session(i) | Click::Close(i)) => {
+                    Some(Click::Close(i)) => self.ask_close_session(i),
+                    Some(Click::Session(i)) => {
                         self.select(i);
                     }
                     Some(Click::Resume(i)) => self.resume(&old[i].name),

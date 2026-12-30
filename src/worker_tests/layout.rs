@@ -4,7 +4,7 @@ use std::fs;
 
 use crossterm::event::{Event, KeyCode};
 
-use super::{approve, ask, propose, setup};
+use super::{approve, ask, propose, send, setup};
 
 #[test]
 fn inbox_list_opens_the_clicked_proposal() {
@@ -115,4 +115,38 @@ fn dialog_lists_one_line_per_item() {
     ui.click("question  alfa");
     ui.hides("Inbox: ");
     ui.shows("❯ 1. Black");
+}
+
+#[test]
+fn closes_open_sessions_after_asking() {
+    let (mut ui, _) = setup();
+    propose(&mut ui, "one");
+    approve(&mut ui);
+    ui.shows("●  one job");
+    ui.click_below("●  alfa", "[CLOSE]");
+    ui.shows("Close alfa job?");
+    ui.shows("Workers that keep running: 1.");
+    ui.click("[ESC CANCEL]");
+    ui.shows("●  alfa job");
+    // Pick up the news about the approval first.
+    assert!(ask(&mut ui, &["worker", "wait"]).text.contains("approved"));
+    let news = send(&mut ui, &["worker", "wait"]);
+    ui.click_below("●  alfa", "[CLOSE]");
+    ui.click("[Y CLOSE]");
+    ui.shows("○  alfa");
+    ui.shows("●  one job");
+
+    // The worker goes on, and its news is kept for the leader.
+    let list = ask(&mut ui, &["worker", "list"]).text;
+    assert!(!list.contains("stopped"), "{list}");
+    ui.click_below("●  one", "[CLOSE]");
+    ui.shows("[F7 WORKER].");
+    ui.click("[Y CLOSE]");
+    ui.hides("●  one");
+    assert!(news.try_recv().is_err(), "the old request is gone");
+    let news = ask(&mut ui, &["worker", "wait"]).text;
+    assert!(news.contains("closed this session"), "{news}");
+    assert!(ask(&mut ui, &["worker", "list"]).text.contains("stopped"));
+    ui.click("○  alfa");
+    ui.shows("●  alfa job");
 }

@@ -20,6 +20,7 @@
 - [x] Resume the last session
 - [x] List of old leaders on the start screen and in the left column
 - [x] Choice to reopen or close when Claude stops
+- [x] `[CLOSE]` on every session in the left column, with a question if it is still open. Its background programs are stopped too
 - [x] Delete old leaders from the list
 - [x] Clickable button bar, F1-F4, and ^Q
 - [x] Show and hide the left and right columns

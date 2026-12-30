@@ -26,6 +26,7 @@
 - Leaders read the project memory of every checked account, not only their own.
 - Issues a worker is busy with are marked ● and cannot be picked. Click one to open its worker.
 - Issues you sent with [PLAN] are marked as planned.
+- Close any session with [CLOSE] in the left column. Mandor asks first if it is still open.
 - If a project folder has no git, Mandor offers to create it so workers can use the folder.
 - A README that explains how to install and use Mandor, and an MIT license.
 

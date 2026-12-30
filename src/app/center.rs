@@ -84,7 +84,7 @@ pub(super) fn parts(area: Rect, split: bool, share: f32) -> [Part; 2] {
 }
 
 /// A name that stays the same after the session is reopened.
-fn key(s: &Session) -> String {
+pub(super) fn key(s: &Session) -> String {
     match (&s.worker, &s.leader) {
         (Some(id), _) => format!("worker {id}"),
         (_, Some(name)) => format!("leader {name}"),

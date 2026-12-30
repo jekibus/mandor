@@ -35,6 +35,8 @@ pub enum Popup {
     Delete(String, Buttons),
     /// A terminal that is still running something.
     CloseTerm(u64, Buttons),
+    /// A session that is still open, by its key.
+    CloseSession(String, Buttons),
     Merge(MergePopup),
     /// A file that is not saved yet.
     Ask(Box<Ask>),
@@ -98,8 +100,15 @@ impl App {
             Some(Popup::Quit(_)) => self.all_unsaved(),
             _ => 0,
         };
+        let closing = match self.popups.last() {
+            Some(Popup::CloseSession(key, _)) => self.close_question(key),
+            _ => Default::default(),
+        };
         for popup in &mut self.popups {
             match popup {
+                Popup::CloseSession(_, buttons) => {
+                    *buttons = view::confirm(f, &closing.0, &closing.1, "[Y CLOSE]");
+                }
                 Popup::All(list) => list.draw(f, &waiting),
                 Popup::Search(search) => search.draw(f, &entries),
                 Popup::Form(form) => form.draw(f, middle, &self.limits),
@@ -251,6 +260,7 @@ impl App {
                 | Popup::DeleteWorker(_, b)
                 | Popup::Delete(_, b)
                 | Popup::CloseTerm(_, b)
+                | Popup::CloseSession(_, b)
                 | Popup::Notice(_, b)
                 | Popup::Merge(MergePopup { buttons: b, .. }),
             ) => {

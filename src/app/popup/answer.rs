@@ -32,6 +32,11 @@ impl App {
                 self.close_popup();
                 self.close_terminal(id);
             }
+            Some(Popup::CloseSession(key, _)) => {
+                let key = key.clone();
+                self.popups.pop();
+                self.close_open_session(&key);
+            }
             Some(Popup::Delete(name, _)) => {
                 let name = name.clone();
                 let result = self.store.delete_leader(&name);

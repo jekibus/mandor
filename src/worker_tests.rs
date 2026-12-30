@@ -250,9 +250,9 @@ fn alerts_can_be_muted_and_marks_waiting_leader() {
     ui.click("NOTIF]");
     assert!(muted());
     ask(&mut ui, &["hook", "", "Notification", ""]);
-    wait("mark", || ui.screen().contains("needs your answer"));
+    wait("mark", || ui.screen().contains("needs answer"));
     ask(&mut ui, &["hook", "", "Stop", ""]);
-    ui.hides("needs your answer");
+    ui.hides("needs answer");
 }
 
 /// A leader's message must not answer the permission dialog the worker is showing.
