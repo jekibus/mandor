@@ -146,6 +146,7 @@ impl App {
         self.send_alerts();
         self.close_finished();
         self.close_empty_list();
+        self.group();
         self.areas = self.layout(f.area());
         self.arrange();
         self.keep_drafts();
@@ -153,7 +154,16 @@ impl App {
         let left = self.areas.left;
         let room = columns::old_rows(left, self.sessions.len());
         self.old_first = self.old_first.min(old.len().saturating_sub(room));
-        columns::left(f, left, &self.sessions, self.active, &old, self.old_first);
+        let branches = self.branches();
+        columns::left(
+            f,
+            left,
+            &self.sessions,
+            &branches,
+            self.active,
+            &old,
+            self.old_first,
+        );
         self.draw_sections(f);
         let drawn = self.draw_files(f) || self.draw_github(f);
         if let Some(session) = self.sessions.get(self.active)

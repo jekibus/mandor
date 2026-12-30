@@ -21,7 +21,7 @@ fn shows_project_files_for_leader() {
     let long = format!("line-1\n{}\nline-last\n", "x\n".repeat(40));
     fs::write(project.join("src/a.txt"), long).unwrap();
     ui.click("RIGHT]");
-    ui.shows("[FILE]─[GIT]─[GITHUB]");
+    ui.shows("[FILE]─[GIT]─[GITHUB]─[DETAILS]");
     // The first tab opens right away.
     ui.shows("▸ src");
     ui.click("▸ src");
@@ -70,7 +70,7 @@ fn follows_the_open_worker() {
     // Leader: the project folder has not changed.
     ui.shows("No changes.");
     ui.click("●  one");
-    ui.shows("[FILE]─[GIT]─[DETAILS]");
+    ui.shows("[FILE]─[GIT]─[GITHUB]─[DETAILS]");
     // What the worker already committed is visible too.
     ui.shows("2 files +3 -0");
     ui.click("? not-yet.txt");

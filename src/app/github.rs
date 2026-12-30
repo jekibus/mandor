@@ -12,6 +12,7 @@ use ratatui::layout::Position;
 use super::App;
 use super::jobs::respond;
 use super::popup::Popup;
+use crate::files::Tab;
 use crate::github::{self, Item, Kind, Look, Source};
 use crate::ipc::Reply;
 use crate::panel::{self, Click, Hits, List, Mark};
@@ -50,13 +51,14 @@ already has the PR's branch, use it. Otherwise propose one with `worker new --pr
 Answer in the language of the PRs.";
 
 impl App {
-    /// Right column for a leader. `false` if the open session is not a leader.
+    /// Right column for a leader or one of its workers. `false` if it shows something else.
     pub(super) fn draw_github(&mut self, f: &mut Frame) -> bool {
         self.github.hits = Hits::default();
         let shown = self.github.shown.take();
         let area = self.areas.right;
         let session = self.sessions.get(self.active);
-        let leader = session.and_then(|s| s.leader.as_deref());
+        let leader = session.and_then(|s| self.leader_of(s));
+        let leader = leader.filter(|_| self.files.tab == Tab::GitHub);
         let projects = leader.map_or(Vec::new(), |l| self.store.projects(l));
         let Some(first) = projects.first() else {
             return false;
@@ -141,14 +143,16 @@ impl App {
             Click::Refresh => self.load(&self.github.page.clone()),
             Click::Plan => {
                 let issues: Vec<u64> = self.current().checked.iter().copied().collect();
-                self.ask_leader("Plan these GitHub issues", PLAN)?;
-                let leader = self.sessions[self.active].leader.clone();
+                let leader = self.ask_leader("Plan these GitHub issues", PLAN)?;
                 let project = self.github.page.0.clone();
-                self.store
-                    .plan(&leader.unwrap_or_default(), &project, &issues)?;
+                self.store.plan(&leader, &project, &issues)?;
             }
-            Click::Review => self.ask_leader("Review these GitHub pull requests", REVIEW)?,
-            Click::Fix => self.ask_leader("Plan fixes for these GitHub pull requests", FIX)?,
+            Click::Review => {
+                self.ask_leader("Review these GitHub pull requests", REVIEW)?;
+            }
+            Click::Fix => {
+                self.ask_leader("Plan fixes for these GitHub pull requests", FIX)?;
+            }
             Click::Merge => {
                 let checked = &self.current().checked;
                 let Some(number) = checked.first().copied().filter(|_| checked.len() == 1) else {
@@ -234,13 +238,20 @@ impl App {
         all.map(entry).collect()
     }
 
-    /// Ask the leader to do something for the checked issue or PR.
-    fn ask_leader(&mut self, what: &str, how: &str) -> Result<()> {
+    /// Ask the leader to do something for the checked issue or PR, and show it. Returns its name.
+    fn ask_leader(&mut self, what: &str, how: &str) -> Result<String> {
         let page = self.github.page.clone();
-        let list = self.github.lists.get_mut(&page);
-        let list = list.filter(|l| !l.checked.is_empty());
-        let list = list.ok_or_else(|| anyhow!("Check at least one item first."))?;
-        let session = &mut self.sessions[self.active];
+        if self.current().checked.is_empty() {
+            bail!("Check at least one item first.");
+        }
+        let session = self.sessions.get(self.active);
+        let name = session.and_then(|s| self.leader_of(s));
+        let name = name.unwrap_or_default().to_string();
+        let mut all = self.sessions.iter();
+        let i = all.position(|s| s.leader.as_ref() == Some(&name));
+        let i = i.ok_or_else(|| anyhow!("Leader {name} is closed. Open it first."))?;
+        let list = self.github.lists.entry(page.clone()).or_default();
+        let session = &mut self.sessions[i];
         // Enter must not answer a dialog, or send text the user has not finished.
         let input = session.screen().input();
         match input {
@@ -255,7 +266,10 @@ impl App {
         // The title is left out, because someone else wrote it.
         session.queue(&format!("{what} of project {project}: {numbers}. {how}"));
         list.checked.clear();
-        Ok(())
+        if i != self.active {
+            self.select(i);
+        }
+        Ok(name)
     }
 
     /// A read request from the leader. Only for its own projects.

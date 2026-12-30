@@ -173,3 +173,39 @@ fn shows_a_button_while_claude_has_a_plan() {
     screen(&mut ui, "draft", "second");
     ui.hides("[SHOW PLAN]");
 }
+
+#[test]
+fn workers_hang_below_their_leader() {
+    let (mut ui, _) = setup();
+    for name in ["one", "two"] {
+        propose(&mut ui, name);
+        approve(&mut ui);
+        ui.shows(&format!("●  {name} job"));
+    }
+    ui.shows(" ├─ ●  one job");
+    ui.shows(" └─ ●  two job");
+    let screen = ui.screen();
+    let lines: Vec<_> = screen.lines().skip(1).take(9).collect();
+    let starts = [
+        " ●  alfa",
+        " │",
+        " │",
+        " ├─ ●  one",
+        " │",
+        " │",
+        " └─ ●  two",
+    ];
+    for (line, start) in lines.iter().zip(starts) {
+        assert!(line[1..].starts_with(start), "{start}:\n{screen}");
+    }
+    // A leader that is opened again returns to the top, and the open session stays the same.
+    ui.click("●  two");
+    ui.click_below("●  alfa", "[CLOSE]");
+    ui.click("[Y CLOSE]");
+    ui.shows("○  alfa");
+    ui.hides("─ ●");
+    ui.click("○  alfa");
+    ui.shows(" ├─ ●  one job");
+    let screen = ui.screen();
+    assert!(screen.lines().nth(1).unwrap().contains("●  alfa job"));
+}

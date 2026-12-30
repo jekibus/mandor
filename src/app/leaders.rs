@@ -3,6 +3,7 @@
 use anyhow::Result;
 
 use super::{App, Popup};
+use crate::columns::Branch;
 use crate::files::Mode;
 use crate::search::{self, Entry, Kind, Target};
 use crate::session::Session;
@@ -136,6 +137,49 @@ impl App {
 
     pub(super) fn ask_delete(&mut self, name: String) {
         self.popups.push(Popup::Delete(name, Buttons::default()));
+    }
+
+    /// Name of the leader a session belongs to: its own, or that of the worker.
+    pub(super) fn leader_of<'a>(&'a self, s: &'a Session) -> Option<&'a str> {
+        let worker = || self.store.worker_by_id(s.worker.as_ref()?);
+        s.leader.as_deref().or_else(|| Some(&worker()?.leader))
+    }
+
+    /// Put open workers right below their leader. The rest keeps its order.
+    pub(super) fn group(&mut self) {
+        let rank = |(i, s): (usize, &Session)| {
+            let name = self.leader_of(s);
+            let mut all = self.sessions.iter();
+            let top = name.and_then(|_| all.position(|l| l.leader.as_deref() == name));
+            (top.unwrap_or(i), s.leader.is_none() && top.is_some(), i)
+        };
+        let ranks: Vec<_> = self.sessions.iter().enumerate().map(rank).collect();
+        if ranks.is_sorted() {
+            return;
+        }
+        let mut all: Vec<_> = ranks.into_iter().zip(self.sessions.drain(..)).collect();
+        all.sort_by_key(|(rank, _)| *rank);
+        let active = all.iter().position(|((_, _, i), _)| *i == self.active);
+        self.active = active.unwrap_or(0);
+        self.sessions = all.into_iter().map(|(_, s)| s).collect();
+    }
+
+    /// How each session hangs below its leader in the left column.
+    pub(super) fn branches(&self) -> Vec<Branch> {
+        let mut top = None;
+        let below = self.sessions.iter().map(|s| {
+            if s.leader.is_some() {
+                top = s.leader.as_deref();
+                return false;
+            }
+            top.is_some() && self.leader_of(s) == top
+        });
+        let below: Vec<bool> = below.collect();
+        let branch = |(i, child): (usize, &bool)| Branch {
+            child: *child,
+            more: below.get(i + 1) == Some(&true),
+        };
+        below.iter().enumerate().map(branch).collect()
     }
 
     /// A session that exits normally, for example with `/exit`, is closed right away.

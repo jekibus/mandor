@@ -1,6 +1,7 @@
 //! Tests the right column: pick an issue or PR, ask the leader to work on it, and merge.
 
 mod board;
+mod worker;
 
 use std::fs;
 use std::path::{Path, PathBuf};

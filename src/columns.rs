@@ -12,6 +12,15 @@ use crate::session::Session;
 use crate::store::Leader;
 use crate::text::{ago, clip, now, short_path};
 
+/// The lines that connect a worker to its leader.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Branch {
+    /// A worker below its leader.
+    pub child: bool,
+    /// Another worker of the same leader follows.
+    pub more: bool,
+}
+
 /// Height of one session and one old leader.
 const SESSION: u16 = 3;
 const OLD: u16 = 2;
@@ -105,6 +114,7 @@ pub fn left(
     f: &mut Frame,
     area: Rect,
     sessions: &[Session],
+    branches: &[Branch],
     active: usize,
     old: &[Leader],
     first: usize,
@@ -129,11 +139,11 @@ pub fn left(
         f.render_widget(Paragraph::new(line), row.intersection(area));
     };
     // Second line. When narrow, the description is cut, not the button.
-    let detail = |f: &mut Frame, y: u16, text: &str, button: Option<Span>| {
+    let detail = |f: &mut Frame, y: u16, start: &str, text: &str, button: Option<Span>| {
         let size = button.as_ref().map_or(0, |b| b.width() as u16);
-        let used = 5 + if size > 0 { size + GAP + 1 } else { 0 };
+        let used = 1 + start.chars().count() as u16 + if size > 0 { size + GAP + 1 } else { 0 };
         let text = clip(text, usize::from(area.width.saturating_sub(used)));
-        row(f, y, Line::from(format!("    {text}")).dim());
+        row(f, y, Line::from(format!("{start}{text}")).dim());
         if let Some(button) = button {
             let x = area.right().saturating_sub(1 + GAP + size);
             let place = Rect::new(x, y, size, 1).intersection(area);
@@ -147,13 +157,23 @@ pub fn left(
         if i == active {
             name = name.bold().reversed();
         }
+        let branch = branches.get(i).copied().unwrap_or_default();
+        let (first, second, gap) = match (branch.child, branch.more) {
+            (true, true) => (" ├─", " │     ", " │"),
+            (true, false) => (" └─", "       ", ""),
+            (false, true) => ("", " │  ", " │"),
+            (false, false) => ("", "    ", ""),
+        };
+        let width = width.saturating_sub(first.chars().count());
         let dot = Span::styled(" ● ", color);
         let name = Span::styled(format!(" {} ", clip(&s.name, width)), name);
-        row(f, y, Line::from(vec![dot, name]));
+        row(f, y, Line::from(vec![Span::raw(first).dim(), dot, name]));
+        row(f, y + 2, Line::from(gap).dim());
         let title = s.info().title.clone();
         detail(
             f,
             y + 1,
+            second,
             &format!("{status} · {title}"),
             Some(Span::raw(CLOSE)),
         );
@@ -179,7 +199,13 @@ pub fn left(
         );
         let time = ago(now().saturating_sub(l.opened_at));
         let button = Span::styled(DELETE, Color::LightRed);
-        detail(f, y + 1, &format!("{} · {time}", l.account), Some(button));
+        detail(
+            f,
+            y + 1,
+            "    ",
+            &format!("{} · {time}", l.account),
+            Some(button),
+        );
     }
 }
 

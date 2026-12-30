@@ -32,6 +32,8 @@
 - Workers run in auto mode like leaders, so they stop less often to ask about safe commands.
 - Leaders move issues to WIP on the project board once a worker starts on them.
 - If the board has no such status, the leader asks you which one to use.
+- Workers are shown below their leader on the left.
+- The [GITHUB] tab stays when you open a worker, next to [DETAILS].
 - If a project folder has no git, Mandor offers to create it so workers can use the folder.
 - A README that explains how to install and use Mandor, and an MIT license.
 

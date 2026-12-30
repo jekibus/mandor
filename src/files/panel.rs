@@ -15,13 +15,23 @@ use super::{Change, Status, Tree};
 use crate::gitops::Doing;
 use crate::text::{clip, short_path};
 
+/// Column width, with its border, that fits the full tab names.
+const WIDE: u16 = 32;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Tab {
-    /// GitHub for leaders, session details for workers.
-    Main,
+    /// Issues and PRs of the leader, also while one of its workers is open.
+    GitHub,
+    Details,
     Git,
     #[default]
     File,
+}
+
+impl Tab {
+    pub fn lists_files(self) -> bool {
+        matches!(self, Self::File | Self::Git)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,14 +69,19 @@ impl Hits {
 }
 
 /// Tabs on the top border of the column, in place of its title.
-pub fn tabs(f: &mut Frame, area: Rect, main: &str, on: Tab) -> Hits {
+pub fn tabs(f: &mut Frame, area: Rect, on: Tab) -> Hits {
     let mut hits = Hits::default();
     // Clear the old title on this line first.
     let top = Rect { height: 1, ..area };
     f.render_widget(Clear, top);
     f.render_widget(Block::new().borders(Borders::LEFT | Borders::TOP), top);
     let mut x = area.x + 1;
-    for (tab, name) in [(Tab::File, "FILE"), (Tab::Git, "GIT"), (Tab::Main, main)] {
+    let names = match area.width {
+        WIDE.. => ["FILE", "GIT", "GITHUB", "DETAILS"],
+        _ => ["FILE", "GIT", "GH", "INFO"],
+    };
+    let all = [Tab::File, Tab::Git, Tab::GitHub, Tab::Details];
+    for (tab, name) in all.into_iter().zip(names) {
         let text = format!("[{name}]");
         let place = Rect::new(x, area.y, text.len() as u16, 1).intersection(area);
         let style = match tab == on {

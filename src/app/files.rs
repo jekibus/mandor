@@ -83,12 +83,12 @@ impl App {
         leader.map_or(Vec::new(), |l| self.store.projects(l))
     }
 
-    /// Draw the tabs, and their content unless it is the last tab. `false` if nothing was drawn below.
+    /// Draw the tabs, and their content unless it is not a file tab. `false` if nothing was drawn below.
     pub(super) fn draw_files(&mut self, f: &mut Frame) -> bool {
         self.files.hits = Hits::default();
         let area = self.areas.right;
         let place = self.place().filter(|_| !area.is_empty());
-        let Some(place) = place.filter(|_| self.files.tab != Tab::Main) else {
+        let Some(place) = place.filter(|_| self.files.tab.lists_files()) else {
             return false;
         };
         let tab = self.files.tab;
@@ -127,11 +127,7 @@ impl App {
         if self.areas.right.is_empty() || self.place().is_none() {
             return;
         }
-        let main = match self.projects().is_empty() {
-            true => "DETAILS",
-            false => "GITHUB",
-        };
-        let hits = files::tabs(f, self.areas.right, main, self.files.tab);
+        let hits = files::tabs(f, self.areas.right, self.files.tab);
         self.files.hits.0.extend(hits.0);
     }
 
@@ -173,7 +169,7 @@ impl App {
             return Some(true);
         }
         let tab = self.files.tab;
-        let place = self.place().filter(|_| tab != Tab::Main)?;
+        let place = self.place().filter(|_| tab.lists_files())?;
         let folder = self.files.folders.entry(place.clone()).or_default();
         let first = folder.first.entry(tab).or_default();
         match kind {
