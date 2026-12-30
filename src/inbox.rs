@@ -69,6 +69,12 @@ fn head(p: &Proposal) -> String {
     if w.name.is_empty() {
         return format!("Project  {project}\nLeader   {}", w.leader);
     }
+    if p.creates_git() {
+        return format!(
+            "Project  {project}\nWorker   {}\nLeader   {}",
+            w.name, w.leader
+        );
+    }
     let base = match p.bases() {
         Some(bases) => &bases.selected,
         None => w.base.as_deref().unwrap_or("?"),
@@ -130,6 +136,10 @@ impl InboxPopup {
 
         let mut left = x;
         for (choice, label) in BUTTONS {
+            let label = match choice {
+                Choice::Approve if p.creates_git() => "[Y CREATE GIT]",
+                _ => label,
+            };
             let y = inner.bottom().saturating_sub(1);
             let button = Rect::new(left, y, label.len() as u16, 1).intersection(inner);
             let text = Paragraph::new(label);

@@ -22,6 +22,7 @@
 - Leaders can get the latest code from GitHub before planning, without changing your files.
 - Leaders ask with a choice box: answer one by one, then send all answers together.
 - The choice box also appears next to a plan, but only when you really have to choose.
+- If a project folder has no git, Mandor offers to create it so workers can use the folder.
 - A README that explains how to install and use Mandor, and an MIT license.
 
 ### Changed

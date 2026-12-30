@@ -1,20 +1,17 @@
 //! Proposals waiting for the user's decision, and what happens once approved.
 
-use std::sync::mpsc::Sender;
+use anyhow::Result;
 
-use anyhow::{Result, bail};
-
-use super::jobs::respond;
 use super::{App, Popup};
 use crate::bases::Bases;
 use crate::delivery::{self, Bundle, Commit};
 use crate::inbox::InboxPopup;
-use crate::ipc::Reply;
 use crate::store::{Task, Worker};
-use crate::worker;
 
 pub enum Step {
     New(Bases),
+    /// Create git in the project folder first, then propose this worker.
+    Git(Task),
     /// Continue an existing PR.
     Continue,
     /// The project's check command. Empty turns it off.
@@ -48,6 +45,11 @@ impl Proposal {
     /// This proposal opens a new worker, so its account can still be chosen.
     pub fn starts_worker(&self) -> bool {
         matches!(self.step, Step::New(_) | Step::Continue)
+    }
+
+    /// The project folder has no git yet, so its worker is proposed after this.
+    pub fn creates_git(&self) -> bool {
+        matches!(self.step, Step::Git(_))
     }
 
     /// Worker name, or the leader if it is not from a worker.
@@ -94,6 +96,7 @@ impl Proposal {
     pub fn title(&self) -> &'static str {
         match &self.step {
             Step::New(_) => "new worker",
+            Step::Git(_) => "create git",
             Step::Continue => "worker for a PR",
             Step::Switch { .. } => "switch account",
             Step::Check(_) => "check before commits",
@@ -107,49 +110,6 @@ impl Proposal {
 }
 
 impl App {
-    pub(super) fn check_worker(&self, leader: &str, task: &Task) -> Result<Worker> {
-        let open = self.open_workers(leader);
-        let worker = self.store.check_task(leader, task, &open)?;
-        if open.iter().any(|w| w.worktree == worker.worktree) {
-            bail!("worker {} is already proposed", worker.name);
-        }
-        Ok(worker)
-    }
-
-    /// The branch list is fetched in another thread, then the proposal enters the Inbox.
-    pub(super) fn propose_worker(&mut self, leader: &str, task: Task, reply: Sender<Reply>) {
-        if let Some(number) = task.pr {
-            return self.propose_continue(leader, task, number, reply);
-        }
-        let project = match self.check_worker(leader, &task) {
-            Ok(worker) => worker.project,
-            Err(e) => return respond(&reply, Err(e)),
-        };
-        let last = self.store.last_base(&project);
-        let wanted = task.base.clone();
-        let job = move || {
-            let root = worker::repo(&project)?.root;
-            Bases::load(&root, wanted.as_deref(), last.as_deref())
-        };
-        let leader = leader.to_string();
-        self.work(job, move |app, bases| {
-            // Checked again, because another proposal may have arrived first.
-            let result = bases.and_then(|bases| {
-                let worker = app.check_worker(&leader, &task)?;
-                let text = format!("Worker {} is waiting for the user's approval.", worker.name);
-                app.add_proposal(Proposal {
-                    at: crate::text::now(),
-                    worker,
-                    step: Step::New(bases),
-                    note: String::new(),
-                    text: task.prompt,
-                });
-                Ok(text)
-            });
-            respond(&reply, result);
-        });
-    }
-
     pub(super) fn open_inbox(&mut self) {
         let shown = self.popups.iter().any(|p| matches!(p, Popup::Inbox(_)));
         if !shown && !self.inbox.is_empty() {
@@ -226,6 +186,7 @@ impl App {
                 worker.local = bases.local;
                 self.start_worker(worker, p.text, done);
             }
+            Step::Git(task) => self.create_git(w, task, done),
             Step::Switch { stopped } => self.switch(w, stopped, done),
             Step::Check(command) => {
                 let result = self.store.set_check(&w.project, command);

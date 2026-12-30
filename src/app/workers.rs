@@ -145,7 +145,10 @@ starting, or its screen has a question or unsent text from the user."
 
     /// Workers that are not approved yet.
     fn proposed(&self) -> impl Iterator<Item = &Worker> {
-        let new = self.inbox.iter().filter(|p| p.starts_worker());
+        let new = self
+            .inbox
+            .iter()
+            .filter(|p| p.starts_worker() || p.creates_git());
         new.map(|p| &p.worker)
     }
 

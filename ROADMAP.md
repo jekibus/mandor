@@ -69,6 +69,7 @@
 - [x] Reopened leaders no longer ask about the worktree folder (read permission is enough)
 - [x] Leaders are always opened in "auto" permission mode
 - [x] `worker deliver`: several commits, the push, and the PR in one proposal, approved once. One commit at a time still works, and the leader asks before the next
+- [x] `[CREATE GIT]` in the Inbox for project folders without git, also those ignored by a parent project. Possible secrets are left out of the first commit
 - [x] `mandor gh`: leaders can use the reading commands of `gh`, run by Mandor. Workers cannot
 - [ ] Split the changes in one file over several commits
 - [ ] Extra instructions from the user for all leaders

@@ -7,6 +7,7 @@ mod edit;
 mod fetch;
 mod files;
 mod gitops;
+mod init;
 mod layout;
 mod limits;
 mod manage;
