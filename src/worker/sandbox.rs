@@ -16,7 +16,7 @@ pub struct Link {
 
 impl Link {
     pub fn new(socket: &Path) -> Result<Self> {
-        let program = std::env::current_exe()?
+        let program = crate::process::program()?
             .to_string_lossy()
             .replace('\'', r"'\''");
         Ok(Self {

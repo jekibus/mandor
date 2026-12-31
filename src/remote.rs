@@ -252,7 +252,7 @@ pub fn window(base: &Path, app: Option<&str>) -> Result<()> {
         bail!("open a new terminal window yourself, and type there: mandor remote");
     };
     let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', r"'\''"));
-    let program = quote(&std::env::current_exe()?);
+    let program = quote(&crate::process::program()?);
     let script = base.join("run/remote.command");
     let text = format!(
         "#!/bin/sh\nexport MANDOR_HOME={}\nexec {program} remote\n",

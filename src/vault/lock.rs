@@ -97,9 +97,9 @@ pub fn close_later(stop: bool) {
     if !inside() {
         return;
     }
-    let Ok(program) = std::env::current_exe() else {
-        return;
-    };
+    // Without its file, for example after it was removed, Linux can still start this program again.
+    let program = crate::process::program().ok().filter(|p| p.exists());
+    let program = program.unwrap_or_else(|| "/proc/self/exe".into());
     let mut lock = Command::new(program);
     lock.arg(if stop { LOCK } else { LOCK_UNUSED });
     // No files or folder of the vault, which would keep it open.

@@ -80,7 +80,7 @@ pub fn run(base: &Path, args: &[String], guard: Option<File>) -> Result<i32> {
 fn start(base: &Path, args: &[String]) -> Result<UnixStream> {
     let log = base.join("run/host.log");
     let file = File::create(&log)?;
-    let mut host = Command::new(std::env::current_exe()?);
+    let mut host = Command::new(crate::process::program()?);
     host.arg(HOST).args(args).stdin(Stdio::null());
     host.stdout(file.try_clone()?).stderr(file);
     // Its own session, so that closing the terminal does not reach it.

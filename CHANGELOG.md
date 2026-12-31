@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-31
+
+### Fixed
+- The vault is locked again after quitting, also if Mandor was updated while it was open.
+
 ## 0.1.9 - 2026-12-31
 
 ### Added

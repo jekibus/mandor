@@ -163,7 +163,7 @@ fn enter(shared: &Shared, stream: &UnixStream, size: Size) -> Result<u64> {
 
 fn start(shared: &Shared, host: &Host, size: Size) -> Result<Screen> {
     let pair = native_pty_system().openpty(size.into())?;
-    let mut cmd = CommandBuilder::new(std::env::current_exe()?);
+    let mut cmd = CommandBuilder::new(crate::process::program()?);
     cmd.arg(SCREEN);
     cmd.args(&host.args);
     cmd.cwd(std::env::current_dir()?);

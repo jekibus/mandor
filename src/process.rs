@@ -8,6 +8,7 @@ mod saved;
 mod stop;
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,17 @@ pub use self::stop::{stop_all, stop_owner, tree};
 /// terminal session. One only escapes if it creates its own session and leaves its
 /// parent before the regular scan sees it.
 pub const MARKER: &str = "MANDOR_INSTANCE";
+
+/// This program, to start it again. Linux changes the name when an update has replaced the file
+/// while it runs. The new one is in the same place.
+pub fn program() -> std::io::Result<PathBuf> {
+    std::env::current_exe().map(updated)
+}
+
+fn updated(path: PathBuf) -> PathBuf {
+    let old = path.to_str().and_then(|p| p.strip_suffix(" (deleted)"));
+    old.map(PathBuf::from).unwrap_or(path)
+}
 
 /// Worker ID, or empty for what does not belong to a worker.
 type Owner = String;
@@ -193,6 +205,16 @@ mod tests {
         t.me = 100;
         t.add_root(root as u32, "w1");
         t
+    }
+
+    #[test]
+    fn finds_this_program_after_an_update() {
+        assert_eq!(
+            updated("/a b/mandor (deleted)".into()),
+            PathBuf::from("/a b/mandor")
+        );
+        assert_eq!(updated("/a/mandor".into()), PathBuf::from("/a/mandor"));
+        assert!(program().unwrap().exists());
     }
 
     #[test]

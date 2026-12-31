@@ -34,7 +34,7 @@ fn status() -> Result<()> {
         }
         None => {
             let (user, _) = account().context("unknown user")?;
-            let program = std::env::current_exe()?;
+            let program = crate::process::program()?;
             println!(
                 "There is no vault yet. First, once, as root:\n  sudo {} vault install {user}\n\
                  Then: mandor vault create",
