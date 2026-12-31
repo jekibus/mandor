@@ -16,6 +16,7 @@ use super::{App, size_of};
 use crate::desk::{Running, TOP, Tab, Term};
 use crate::ipc::Reply;
 use crate::process::{stop_all, tree};
+use crate::remote::{bridge, news};
 use crate::run::{Run, State, Wish};
 use crate::session::Spec;
 use crate::store::Worker;
@@ -166,8 +167,9 @@ impl App {
 
     fn list_runs(&self, project: &Path) -> String {
         let runs = self.store.runs(project);
+        let shared = shared(&news::sites());
         if runs.is_empty() {
-            return "No commands yet. Propose one with run set.".into();
+            return format!("No commands yet. Propose one with run set.{shared}");
         }
         let line = |r: &Run| {
             let state = self.run_state(project, &r.name).text();
@@ -179,7 +181,7 @@ impl App {
             };
             format!("{} [{state}] {kind}{ask}: {}", r.name, r.command)
         };
-        runs.iter().map(line).collect::<Vec<_>>().join("\n")
+        runs.iter().map(line).collect::<Vec<_>>().join("\n") + &shared
     }
 
     fn run_log(&self, project: &Path, name: &str) -> Result<String> {
@@ -313,11 +315,34 @@ impl App {
     }
 }
 
+/// How commands reach the sites that another computer shares, for example those behind its VPN.
+fn shared(sites: &[String]) -> String {
+    if sites.is_empty() {
+        return String::new();
+    }
+    let line = |s: &String| format!("\n{s}: use 127.0.0.1:{} in run commands", bridge::port(s));
+    let lines: String = sites.iter().map(line).collect();
+    format!("\n\nServers shared by the computer of the user, while it is connected:{lines}")
+}
+
 /// Does not belong to any worker.
 fn owner(leader: &str, project: PathBuf) -> Worker {
     Worker {
         leader: leader.into(),
         project,
         ..Worker::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_the_address_of_shared_servers() {
+        assert_eq!(shared(&[]), "");
+        let text = shared(&["10.0.0.1:8000".into()]);
+        let address = format!("127.0.0.1:{}", bridge::port("10.0.0.1:8000"));
+        assert!(text.contains("10.0.0.1:8000") && text.contains(&address));
     }
 }

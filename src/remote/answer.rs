@@ -20,6 +20,8 @@ const LONGEST: u64 = 64 * 1024;
 pub enum Answer {
     /// This viewer answers. Older versions do not, so nobody must wait for them.
     Ready,
+    /// All sites that Mandor may open through that computer now, as `host:port`.
+    Sites(Vec<String>),
     /// The path as it was sent, and why it did not open.
     Opened { path: String, error: Option<String> },
 }
@@ -91,38 +93,67 @@ pub fn arrived(path: &str, error: Option<String>) {
 
 /// In `mandor --news`: passes answers on to Mandor, also after it was started again.
 #[derive(Clone, Default)]
-pub struct Relay(Arc<Mutex<(bool, Option<UnixStream>)>>);
+pub struct Relay(Arc<Mutex<Passed>>);
+
+#[derive(Default)]
+struct Passed {
+    ready: bool,
+    sites: Vec<String>,
+    mandor: Option<UnixStream>,
+}
 
 impl Relay {
     pub fn pass(&self, answer: &Answer) {
         let mut state = lock(&self.0);
-        state.0 |= *answer == Answer::Ready;
-        if let Some(mandor) = &mut state.1 {
+        match answer {
+            Answer::Ready => state.ready = true,
+            Answer::Sites(sites) => state.sites = sites.clone(),
+            Answer::Opened { .. } => {}
+        }
+        if let Some(mandor) = &mut state.mandor {
             let _ = mandor.write_all(&answer.line());
         }
     }
 
     pub fn connected(&self, mandor: &UnixStream) {
         let mut state = lock(&self.0);
-        state.1 = mandor.try_clone().ok();
-        if let (true, Some(mandor)) = (state.0, &mut state.1) {
-            let _ = mandor.write_all(&Answer::Ready.line());
+        let mut lines = Vec::new();
+        if state.ready {
+            lines.extend(Answer::Ready.line());
+        }
+        if !state.sites.is_empty() {
+            lines.extend(Answer::Sites(state.sites.clone()).line());
+        }
+        state.mandor = mandor.try_clone().ok();
+        if let Some(mandor) = &mut state.mandor {
+            let _ = mandor.write_all(&lines);
         }
     }
 }
 
 /// On the computer that shows it: the way back. It changes when the connection is made again.
 #[derive(Clone, Default)]
-pub struct Back(Arc<Mutex<Option<ChildStdin>>>);
+pub struct Back(Arc<Mutex<(Option<ChildStdin>, Vec<String>)>>);
 
 impl Back {
     pub fn set(&self, input: Option<ChildStdin>) {
-        *lock(&self.0) = input;
+        let sites = {
+            let mut state = lock(&self.0);
+            state.0 = input;
+            state.1.clone()
+        };
         self.tell(&Answer::Ready);
+        self.tell(&Answer::Sites(sites));
+    }
+
+    /// The sites that are shared from now on.
+    pub fn share(&self, sites: &[String]) {
+        lock(&self.0).1 = sites.to_vec();
+        self.tell(&Answer::Sites(sites.to_vec()));
     }
 
     pub fn tell(&self, answer: &Answer) {
-        if let Some(input) = &mut *lock(&self.0) {
+        if let Some(input) = &mut lock(&self.0).0 {
             let _ = input.write_all(&answer.line()).and_then(|()| input.flush());
         }
     }

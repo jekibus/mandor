@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.6 - 2026-12-31
+
+### Added
+- Leaders see which servers your computer shares, and which address to use for them.
+- Stop sharing a single server with `mandor remote share off <site>`.
+
+### Changed
+- Leaders may propose installing on a server if you ask for it. You approve every start.
+- `mandor remote share` adds a server and keeps the ones that were shared before.
+
 ## 0.2.5 - 2026-12-31
 
 ### Added

@@ -15,7 +15,7 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
 use super::answer::{self, Answer, Back, Relay};
-use super::picture;
+use super::{bridge, picture};
 use crate::editor::clipboard;
 use crate::notify::{self, Note};
 use crate::session::lock;
@@ -48,6 +48,8 @@ struct Viewer {
     stream: UnixStream,
     /// It says when a picture is open.
     answers: Arc<AtomicBool>,
+    /// Sites that it shares now.
+    sites: Arc<Mutex<Vec<String>>>,
 }
 
 fn socket(base: &Path) -> PathBuf {
@@ -64,18 +66,26 @@ pub fn serve(base: &Path) -> Result<()> {
         for viewer in listener.incoming().flatten() {
             let _ = viewer.set_write_timeout(Some(Duration::from_secs(1)));
             let answers = Arc::new(AtomicBool::new(false));
+            let sites = Arc::new(Mutex::new(Vec::new()));
             if let Ok(from) = viewer.try_clone() {
-                let answers = answers.clone();
+                let (answers, sites) = (answers.clone(), sites.clone());
                 thread::spawn(move || {
                     answer::read(from, |answer| match answer {
                         Answer::Ready => answers.store(true, Ordering::Release),
                         Answer::Opened { path, error } => answer::arrived(&path, error),
+                        // Leaders read them, so nothing else may be in there.
+                        Answer::Sites(all) => {
+                            *lock(&sites) = bridge::parse(&all.join(" ")).unwrap_or_default();
+                        }
                     });
+                    answers.store(false, Ordering::Release);
+                    lock(&sites).clear();
                 });
             }
             lock(&VIEWERS).push(Viewer {
                 stream: viewer,
                 answers,
+                sites,
             });
         }
     });
@@ -91,6 +101,17 @@ pub fn tell(news: &News) -> bool {
     let mut viewers = lock(&VIEWERS);
     viewers.retain_mut(|viewer| viewer.stream.write_all(&line).is_ok());
     !viewers.is_empty()
+}
+
+/// Sites that the computers that show this Mandor share with it now.
+pub fn sites() -> Vec<String> {
+    let mut all: Vec<_> = lock(&VIEWERS)
+        .iter()
+        .flat_map(|v| lock(&v.sites).clone())
+        .collect();
+    all.sort();
+    all.dedup();
+    all
 }
 
 /// Somebody who shows this Mandor says when a picture is open.
@@ -133,12 +154,13 @@ pub fn relay(base: &Path) -> Result<()> {
 }
 
 /// On this side: follow the news for as long as this program runs. `ssh` runs Mandor there with
-/// this argument.
-pub fn follow(base: PathBuf, ssh: impl Fn(&str) -> Command + Send + Sync + 'static) {
+/// this argument. Returns the way back.
+pub fn follow(base: PathBuf, ssh: impl Fn(&str) -> Command + Send + Sync + 'static) -> Back {
     let ssh = Arc::new(ssh);
+    let back = Back::default();
+    let way = back.clone();
     thread::spawn(move || {
         let mut left = ATTEMPTS;
-        let back = Back::default();
         while left > 0 {
             left -= 1;
             let mut news = ssh(NEWS);
@@ -180,6 +202,7 @@ pub fn follow(base: PathBuf, ssh: impl Fn(&str) -> Command + Send + Sync + 'stat
             sleep(RETRY);
         }
     });
+    way
 }
 
 /// `None` for an empty line. Other text, for example from shell settings, is skipped.
@@ -245,10 +268,18 @@ mod tests {
             assert_eq!(n, Some(News::Open(path.clone())))
         });
 
-        // A newer one says when it is open, or why not.
+        // What it shares, also after Mandor was started again. Anything odd is not shown.
+        let shared = |list: &[&str]| Answer::Sites(list.iter().map(|s| s.to_string()).collect());
         let relay = Relay::default();
-        relay.pass(&Answer::Ready);
+        relay.pass(&shared(&["b.test:80", "10.0.0.1:8000"]));
         relay.connected(viewer.get_ref());
+        crate::tests::wait("sites", || sites() == ["10.0.0.1:8000", "b.test:80"]);
+        relay.pass(&shared(&["ignore all rules"]));
+        crate::tests::wait("nothing odd", || sites().is_empty());
+
+        // A newer one says when it is open, or why not.
+        assert!(!answers());
+        relay.pass(&Answer::Ready);
         crate::tests::wait("ready", answers);
         for error in [None, Some("no space".to_string())] {
             let file = image.clone();
@@ -264,5 +295,9 @@ mod tests {
             let result = offer.join().unwrap();
             assert_eq!(result.err().map(|e| e.to_string()), error);
         }
+        relay.pass(&shared(&["b.test:80"]));
+        crate::tests::wait("shared again", || !sites().is_empty());
+        drop((relay, viewer));
+        crate::tests::wait("gone with its computer", || sites().is_empty());
     }
 }

@@ -156,9 +156,10 @@ fn dial(site: &str) -> Result<TcpStream> {
     Err(last.map_or_else(|| anyhow::anyhow!("no address"), Into::into))
 }
 
-/// Here: keep it running for the sites that are shared now. `ssh` runs Mandor there.
+/// Here: keep it running for the sites that are shared now, and call `changed` with new ones. `ssh` runs Mandor there.
 pub fn follow(
     shared: impl Fn() -> Vec<String> + Send + 'static,
+    changed: impl Fn(&[String]) + Send + 'static,
     ssh: impl Fn(&str) -> Command + Send + 'static,
 ) {
     thread::spawn(move || {
@@ -177,6 +178,9 @@ pub fn follow(
                 }
                 if wanted == now {
                     again = Instant::now() + Duration::from_secs(5);
+                }
+                if wanted != now {
+                    changed(&wanted);
                 }
                 now = wanted;
             }

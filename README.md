@@ -89,7 +89,7 @@ Can only this computer reach a site, for example through a VPN? Let the agents t
 
 ```sh
 mandor remote share 192.168.1.5:8000   # shows the port on 127.0.0.1 there
-mandor remote share off
+mandor remote share off 192.168.1.5:8000   # only this one; without a site: all
 ```
 
 Or use `[SHARE]` in `[REMOTE]`. With a vault, only programs that run in it can use the site.

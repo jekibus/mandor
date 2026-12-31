@@ -103,6 +103,31 @@ impl Remote {
         Ok(remote)
     }
 
+    /// Share these too. If sharing was off, the sites of that time do not come back.
+    fn add(base: &Path, sites: &str) -> Result<Self> {
+        let old = Self::load(base);
+        let sites = bridge::parse(sites)?;
+        if sites.is_empty() || !old.share {
+            return Self::share(base, &sites.join(" "), true);
+        }
+        Self::share(base, &[old.sites, sites].concat().join(" "), true)
+    }
+
+    /// Stop sharing these, or all if none are named.
+    fn unshare(base: &Path, sites: &str) -> Result<Self> {
+        let old = Self::load(base);
+        let stop = bridge::parse(sites)?;
+        if let Some(other) = stop.iter().find(|s| !old.sites.contains(s)) {
+            bail!("{other} is not shared");
+        }
+        let left: Vec<_> = old.sites.iter().filter(|s| !stop.contains(s)).collect();
+        if stop.is_empty() || left.is_empty() {
+            return Self::share(base, &old.sites.join(" "), false);
+        }
+        let left: Vec<_> = left.into_iter().map(String::as_str).collect();
+        Self::share(base, &left.join(" "), old.share)
+    }
+
     fn ssh(&self) -> Command {
         let mut ssh = Command::new("ssh");
         // Notice a lost connection, for example after sleep, in about 15 seconds.
@@ -178,14 +203,14 @@ pub fn open(base: &Path, address: Option<&str>) -> Result<i32> {
         ssh.arg(quiet.command(&format!("mandor {what}")));
         ssh
     };
-    news::follow(base.to_path_buf(), run.clone());
+    let back = news::follow(base.to_path_buf(), run.clone());
     let (home, address) = (base.to_path_buf(), remote.address.clone());
     let shared = move || {
         let now = Remote::load(&home);
         let on = now.share && now.address == address;
         if on { now.sites } else { Vec::new() }
     };
-    bridge::follow(shared, run);
+    bridge::follow(shared, move |sites| back.share(sites), run);
     picture::keep_clean(base.to_path_buf());
     loop {
         let mut ssh = remote.ssh();
@@ -212,15 +237,17 @@ pub fn open(base: &Path, address: Option<&str>) -> Result<i32> {
     }
 }
 
-/// `mandor remote share <site>...` or `mandor remote share off`.
-pub fn share(base: &Path, sites: &[String]) -> Result<()> {
-    if sites == ["off"] {
-        let sites = Remote::load(base).sites.join(" ");
-        Remote::share(base, &sites, false)?;
+/// `mandor remote share <site>...` adds sites, `mandor remote share off [site]...` stops some or
+/// all of them.
+pub fn share(base: &Path, words: &[String]) -> Result<()> {
+    let remote = match words.split_first() {
+        Some((first, sites)) if first == "off" => Remote::unshare(base, &sites.join(" "))?,
+        _ => Remote::add(base, &words.join(" "))?,
+    };
+    if !remote.share {
         println!("Not shared any more.");
         return Ok(());
     }
-    let remote = Remote::share(base, &sites.join(" "), true)?;
     println!(
         "Shared with {} while mandor remote is open:",
         remote.address
@@ -228,7 +255,7 @@ pub fn share(base: &Path, sites: &[String]) -> Result<()> {
     for site in &remote.sites {
         println!("  {site}  there on 127.0.0.1:{}", bridge::port(site));
     }
-    println!("Stop with: mandor remote share off");
+    println!("Stop with: mandor remote share off [site]");
     Ok(())
 }
 
@@ -292,5 +319,23 @@ mod tests {
             other.command("mandor lock"),
             "env MANDOR_REMOTE=1 bash -lc \"mandor lock\""
         );
+    }
+
+    #[test]
+    fn sharing_adds_and_removes_single_sites() {
+        let base = crate::tests::temp_dir();
+        Remote::set(&base, "ana@pc").unwrap();
+        assert!(Remote::add(&base, "").is_err());
+        Remote::add(&base, "a.test:80").unwrap();
+        let now = Remote::add(&base, "b.test:81 a.test:80").unwrap();
+        assert_eq!(now.sites, ["a.test:80", "b.test:81"]);
+        assert!(Remote::unshare(&base, "c.test:1").is_err());
+        let now = Remote::unshare(&base, "a.test:80").unwrap();
+        assert!(now.share && now.sites == ["b.test:81"]);
+        assert!(!Remote::unshare(&base, "b.test:81").unwrap().share);
+        // What was switched off is not shared again by accident.
+        let now = Remote::add(&base, "a.test:80").unwrap();
+        assert!(now.share && now.sites == ["a.test:80"]);
+        assert!(!Remote::unshare(&base, "").unwrap().share);
     }
 }
