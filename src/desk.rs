@@ -5,7 +5,7 @@ mod tab;
 use std::path::Path;
 use std::time::Instant;
 
-pub use self::tab::{FileTab, HistoryTab, Tab, Term};
+pub use self::tab::{FileTab, HistoryTab, Running, Tab, Term};
 use crate::files::{Mode, Place};
 
 pub const TOP: usize = 0;
@@ -144,6 +144,31 @@ impl Desk {
             Tab::Term(term) => Some(&**term),
             _ => None,
         })
+    }
+
+    pub fn terms_mut(&mut self) -> impl Iterator<Item = &mut Term> {
+        let tabs = self.panes.iter_mut().flat_map(|p| &mut p.tabs);
+        tabs.filter_map(|tab| match tab {
+            Tab::Term(term) => Some(&mut **term),
+            _ => None,
+        })
+    }
+
+    pub fn term_mut(&mut self, id: u64) -> Option<&mut Tab> {
+        let mut tabs = self.panes.iter_mut().flat_map(|p| &mut p.tabs);
+        tabs.find(|t| matches!(t, Tab::Term(term) if term.id == id))
+    }
+
+    /// `false` if it is not here.
+    pub fn show_term(&mut self, id: u64) -> bool {
+        for (p, pane) in self.panes.iter_mut().enumerate() {
+            let here = |t: &Tab| matches!(t, Tab::Term(term) if term.id == id);
+            if let Some(i) = pane.tabs.iter().position(here) {
+                (pane.active, self.focus) = (i, p);
+                return true;
+            }
+        }
+        false
     }
 
     /// The smallest number not in use.

@@ -2,6 +2,8 @@
 
 mod report;
 
+use std::path::{Path, PathBuf};
+
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Style};
@@ -10,6 +12,7 @@ use ratatui::widgets::{Block, Borders, Paragraph};
 
 pub use self::report::{Report, tidy};
 use crate::columns::Status;
+use crate::run::State;
 use crate::text::{clip, wrap};
 
 /// The report always gets at least this many lines. If the column is too short, it scrolls.
@@ -22,6 +25,10 @@ pub enum Click {
     /// Worker ID.
     Worker(String),
     Report,
+    /// Start or stop this command of this project.
+    Run(PathBuf, String),
+    /// Open its tab.
+    ShowRun(PathBuf, String),
 }
 
 pub struct Row {
@@ -30,6 +37,8 @@ pub struct Row {
     button: Option<&'static str>,
     /// What a click anywhere on this line does.
     click: Option<Click>,
+    /// What a click on only the button does, if that is something else.
+    press: Option<Click>,
 }
 
 impl From<Line<'static>> for Row {
@@ -38,6 +47,7 @@ impl From<Line<'static>> for Row {
             line,
             button: None,
             click: None,
+            press: None,
         }
     }
 }
@@ -59,6 +69,10 @@ impl Page {
             width: usize::from(area.width.saturating_sub(3)),
             ..Self::default()
         }
+    }
+
+    pub fn rows(&self) -> usize {
+        self.rows.len()
     }
 
     pub fn line(&mut self, line: impl Into<Line<'static>>) {
@@ -87,6 +101,7 @@ impl Page {
             line: Line::styled(clip(text, room), Color::LightYellow),
             button: Some(button),
             click: Some(click),
+            press: None,
         });
     }
 
@@ -103,6 +118,31 @@ impl Page {
             ]),
             button: None,
             click: Some(Click::Worker(id)),
+            press: None,
+        });
+    }
+
+    /// A command of a project. The button starts or stops it, and the name opens its tab.
+    pub fn run(&mut self, label: &str, state: State, project: &Path, name: &str) {
+        let button = match state {
+            State::Running => "[STOP]",
+            _ => "[START]",
+        };
+        let style = match state {
+            State::Running | State::Ended(0) => Style::new().green(),
+            State::Ended(_) => Style::new().red(),
+            State::Off | State::Stopped => Style::new().dim(),
+        };
+        let room = self.width.saturating_sub(button.len() + 3);
+        let place = || (project.to_path_buf(), name.to_string());
+        self.rows.push(Row {
+            line: Line::from(vec![
+                Span::styled(format!("{} ", state.mark()), style),
+                Span::raw(clip(label, room)),
+            ]),
+            button: Some(button),
+            click: Some(Click::ShowRun(place().0, place().1)),
+            press: Some(Click::Run(place().0, place().1)),
         });
     }
 
@@ -151,6 +191,8 @@ impl Page {
                 let x = place.right().saturating_sub(size);
                 let button = Rect::new(x, y, size, 1).intersection(place);
                 f.render_widget(Paragraph::new(text).style(Style::reset()), button);
+                // First, because it lies on the line.
+                hits.extend(row.press.map(|c| (c, button)));
             }
             hits.extend(row.click.map(|c| (c, place)));
         }

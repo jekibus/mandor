@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::files::{History, Mode, Timer, Viewer};
+use crate::run::State;
 use crate::session::Session;
 
 pub struct FileTab {
@@ -50,17 +51,40 @@ impl HistoryTab {
     }
 }
 
-/// The user's plain terminal.
+/// What belongs to a command of the project, started from RUN or by a leader.
+pub struct Running {
+    pub project: PathBuf,
+    /// The leader that hears when it ends by itself.
+    pub tell: Option<String>,
+    /// Somebody stopped it.
+    pub stopped: bool,
+}
+
+/// The user's plain terminal, or a command of the project.
 pub struct Term {
     pub id: u64,
     pub name: String,
+    pub run: Option<Running>,
     pub session: Session,
 }
 
 impl Term {
     pub fn new(name: String, session: Session) -> Self {
         let id = fresh();
-        Self { id, name, session }
+        Self {
+            id,
+            name,
+            run: None,
+            session,
+        }
+    }
+
+    pub fn state(&self) -> State {
+        match (self.session.info().exit, &self.run) {
+            (None, _) => State::Running,
+            (_, Some(run)) if run.stopped => State::Stopped,
+            (Some(code), _) => State::Ended(code),
+        }
     }
 }
 
@@ -89,6 +113,9 @@ impl Tab {
         match self {
             Self::Claude if worker => "WORKER".into(),
             Self::Claude => "MANDOR".into(),
+            Self::Term(term) if term.run.is_some() => {
+                format!("{} {}", term.state().mark(), term.name)
+            }
             Self::Term(term) => term.name.clone(),
             Self::History(_) => "GIT TREE".into(),
             Self::File(tab) => {

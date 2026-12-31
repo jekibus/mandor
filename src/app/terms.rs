@@ -4,12 +4,16 @@ use anyhow::Result;
 
 use super::center::parts;
 use super::{App, Popup, size_of};
-use crate::desk::{BOTTOM, Tab, Term};
+use crate::desk::{BOTTOM, Desk, Tab, Term};
 use crate::session::Spec;
 use crate::view::Buttons;
 
 fn shell() -> String {
     std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into())
+}
+
+fn alive(desk: &Desk) -> usize {
+    desk.terms().filter(|t| t.session.alive()).count()
 }
 
 impl App {
@@ -75,7 +79,9 @@ impl App {
             return;
         };
         match desk.panes[pane].tabs.get(i) {
-            Some(Tab::Term(term)) if term.session.running() => {
+            Some(Tab::Term(term))
+                if term.session.running() || (term.run.is_some() && term.session.alive()) =>
+            {
                 let asked = Popup::CloseTerm(term.id, Buttons::default());
                 self.popups.push(asked);
             }
@@ -88,17 +94,31 @@ impl App {
     }
 
     pub(super) fn close_terminal(&mut self, id: u64) {
+        let running = self
+            .center
+            .desks
+            .values()
+            .flat_map(|d| d.terms())
+            .any(|t| t.id == id && t.run.is_some() && t.session.alive());
+        if running {
+            // Also what it started, such as the programs of a dev server.
+            self.end_run(id, |app, result| {
+                if let Err(e) = result {
+                    app.notice(&e);
+                }
+            });
+        }
         for desk in self.center.desks.values_mut() {
             desk.close_terms(|t| t.id == id);
         }
     }
 
     pub(super) fn terminals_of(&self, key: &str) -> usize {
-        self.center.desks.get(key).map_or(0, |d| d.terms().count())
+        self.center.desks.get(key).map_or(0, alive)
     }
 
     pub(super) fn count_terminals(&self) -> usize {
         let desks = self.center.desks.values();
-        desks.map(|d| d.terms().count()).sum()
+        desks.map(alive).sum()
     }
 }

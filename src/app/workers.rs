@@ -88,6 +88,9 @@ impl App {
                 let task = task.clone();
                 return self.propose_worker(leader, task, reply);
             }
+            Command::Run(project, wish) => {
+                return self.run_wish(leader, project, wish.clone(), reply);
+            }
             Command::Check(project, check) => {
                 return self.propose_check(leader, project, check.clone(), reply);
             }

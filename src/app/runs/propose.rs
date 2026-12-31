@@ -1,0 +1,78 @@
+//! Proposals to add, change, or remove a command of a project.
+
+use std::path::PathBuf;
+
+use anyhow::{Result, bail};
+
+use super::owner;
+use crate::app::App;
+use crate::app::inbox::{Proposal, Step};
+use crate::run::Run;
+
+impl App {
+    pub(super) fn add_run_proposal(
+        &mut self,
+        leader: &str,
+        project: PathBuf,
+        step: Step,
+        text: String,
+    ) -> Result<String> {
+        let name = step.run_name().map(String::from);
+        let mut waiting = self.inbox.iter().filter(|p| p.worker.project == project);
+        if waiting.any(|p| p.step.run_name() == name.as_deref()) {
+            bail!("another proposal for this command is still waiting for the user");
+        }
+        self.add_proposal(Proposal {
+            at: crate::text::now(),
+            worker: owner(leader, project),
+            step,
+            note: String::new(),
+            text,
+        });
+        Ok("The command is waiting for the user's approval.".into())
+    }
+
+    pub(super) fn propose_run(
+        &mut self,
+        leader: &str,
+        project: PathBuf,
+        run: Run,
+    ) -> Result<String> {
+        let old = self.known(&project, &run.name).ok();
+        if old.as_ref() == Some(&run) {
+            return Ok("Nothing to change: this command is already approved.".into());
+        }
+        let when = match run.ask {
+            true => "Every start by a leader needs your approval.",
+            false => "Leaders of this project may then start and stop it without asking again.",
+        };
+        let kind = match run.service {
+            true => "It keeps running until it is stopped.",
+            false => "It ends by itself.",
+        };
+        let old = old.map_or(String::new(), |old| {
+            format!("It replaces: {}\n\n", old.command)
+        });
+        let text = format!(
+            "Add this command to the project, as \"{}\":\n\n    {}\n\n{old}{when} {kind}\n\n\
+!! It runs outside the sandbox, with all your rights and internet, as in your own terminal.\n\
+!! The leader can read everything it prints.",
+            run.name, run.command
+        );
+        self.add_run_proposal(leader, project, Step::SetRun(run), text)
+    }
+
+    pub(super) fn propose_run_off(
+        &mut self,
+        leader: &str,
+        project: PathBuf,
+        name: &str,
+    ) -> Result<String> {
+        let run = self.known(&project, name)?;
+        let text = format!(
+            "Remove the command \"{name}\" from the project:\n\n    {}",
+            run.command
+        );
+        self.add_run_proposal(leader, project, Step::RunOff(name.into()), text)
+    }
+}

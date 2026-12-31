@@ -12,6 +12,7 @@ mod init;
 mod layout;
 mod limits;
 mod manage;
+mod runs;
 mod switch;
 mod terms;
 

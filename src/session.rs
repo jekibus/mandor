@@ -243,6 +243,11 @@ impl Session {
         info.exit.is_none() && info.last_output.elapsed() < Duration::from_millis(1500)
     }
 
+    /// Nothing was printed for a moment.
+    pub fn quiet(&self) -> bool {
+        self.info().last_output.elapsed() > Duration::from_millis(200)
+    }
+
     pub fn send(&self, bytes: Vec<u8>) {
         if !bytes.is_empty() {
             let _ = self.input.send(bytes);

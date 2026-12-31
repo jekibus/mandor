@@ -43,7 +43,7 @@ pub struct Outcome {
 pub fn validate(command: &str) -> Result<String> {
     let command = command.trim();
     if command.is_empty() || command.len() > 500 || command.chars().any(char::is_control) {
-        bail!("the check must be one line of at most 500 characters");
+        bail!("the command must be one line of at most 500 characters");
     }
     Ok(command.into())
 }

@@ -14,6 +14,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::claude;
 use crate::notify::News;
+use crate::run::Run;
 use crate::worker::Link;
 
 pub use self::workers::{Issues, Pr, Task, Worker};
@@ -74,6 +75,8 @@ struct Config {
     bases: HashMap<PathBuf, String>,
     /// Check command before a commit for each project.
     checks: HashMap<PathBuf, String>,
+    /// Commands that leaders may run in each project.
+    runs: HashMap<PathBuf, Vec<Run>>,
     /// Status picked for the issue list of each project. Empty: issues without one.
     statuses: HashMap<PathBuf, String>,
     /// Issues that were sent to a leader to plan, and that leader, for each project.
@@ -159,6 +162,27 @@ impl Store {
             Some(command) => self.config.checks.insert(project.into(), command),
             None => self.config.checks.remove(project),
         };
+        self.save()
+    }
+
+    pub fn runs(&self, project: &Path) -> &[Run] {
+        self.config.runs.get(project).map_or(&[], Vec::as_slice)
+    }
+
+    /// Add it, or replace the one with the same name.
+    pub fn set_run(&mut self, project: &Path, run: Run) -> Result<()> {
+        let all = self.config.runs.entry(project.into()).or_default();
+        match all.iter_mut().find(|r| r.name == run.name) {
+            Some(old) => *old = run,
+            None => all.push(run),
+        }
+        self.save()
+    }
+
+    pub fn remove_run(&mut self, project: &Path, name: &str) -> Result<()> {
+        if let Some(all) = self.config.runs.get_mut(project) {
+            all.retain(|r| r.name != name);
+        }
         self.save()
     }
 

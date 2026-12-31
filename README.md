@@ -28,6 +28,7 @@ You talk to one **leader**. It splits the work between **workers**, checks their
 - **Files and git:** file tree, diffs, a simple editor, search in file names and contents, a commit graph, and buttons for pull, push, commit, and discard.
 - **Plain terminals** in the folder of any session.
 - **Mouse first:** every feature has a button you can click. Keys are only shortcuts.
+- **Run:** leaders start your dev server, database, or tests with commands you approved. `RUN` in `[DETAILS]` does the same with one click.
 
 ## Requirements
 
@@ -123,6 +124,7 @@ From then on `mandor` asks for the password, and everything in Mandor uses the v
 The sandbox covers shell commands. MCP servers and hooks run outside it, so workers do not load your personal settings or MCP servers.
 
 Mandor keeps its data in `~/.mandor`: settings, worktrees, unsaved notes, and a trash folder.
+- Commands under `RUN` run outside the sandbox, like in your own terminal. A leader can only pick from the exact commands you approved, and only runs them in the project folder.
 
 ## Development
 

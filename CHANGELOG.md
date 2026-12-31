@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 - 2026-12-31
+
+### Added
+- `RUN` in `[DETAILS]`: start and stop a project's commands, such as its dev server, with one click.
+- Leaders can start, stop, and read the output of these commands once you approve them in the Inbox.
+- Commands that change data, such as migrations, can ask for your approval every time.
+
 ## 0.2.0 - 2026-12-31
 
 ### Fixed

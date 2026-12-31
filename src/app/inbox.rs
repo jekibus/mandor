@@ -8,6 +8,7 @@ use crate::delivery::{self, Bundle, Commit};
 use crate::github::{Kind, Ready};
 use crate::inbox::InboxPopup;
 use crate::notify::Place;
+use crate::run::Run;
 use crate::store::{Task, Worker};
 
 pub enum Step {
@@ -18,6 +19,12 @@ pub enum Step {
     Continue,
     /// The project's check command. Empty turns it off.
     Check(Option<String>),
+    /// Add or replace a command that leaders may run.
+    SetRun(Run),
+    /// Remove the command with this name.
+    RunOff(String),
+    /// Run it once, because it asks every time.
+    StartRun(Run),
     Commit(Commit),
     /// Several commits, the push, and the PR, approved once.
     Deliver(Bundle),
@@ -32,6 +39,16 @@ pub enum Step {
     Issue(Box<Ready>),
     /// PR title. The body is in `Proposal::text`.
     Pr(String),
+}
+
+impl Step {
+    pub fn run_name(&self) -> Option<&str> {
+        match self {
+            Self::SetRun(run) | Self::StartRun(run) => Some(&run.name),
+            Self::RunOff(name) => Some(name),
+            _ => None,
+        }
+    }
 }
 
 pub struct Proposal {
@@ -68,6 +85,7 @@ impl Proposal {
     pub fn label(&self) -> &str {
         match &self.step {
             Step::Issue(ready) => &ready.draft.title,
+            step if step.run_name().is_some() => step.run_name().unwrap_or_default(),
             _ => self.owner(),
         }
     }
@@ -112,6 +130,9 @@ impl Proposal {
             Step::Continue => "worker for a PR",
             Step::Switch { .. } => "switch account",
             Step::Check(_) => "check before commits",
+            Step::SetRun(_) => "add a command",
+            Step::RunOff(_) => "remove a command",
+            Step::StartRun(_) => "run a command",
             Step::Commit(_) => "commit",
             Step::Deliver(bundle) => bundle.title(),
             Step::Sync => "merge base branch",
@@ -223,6 +244,19 @@ impl App {
             Step::Check(command) => {
                 let result = self.store.set_check(&w.project, command);
                 done(self, result.map(|()| "The setting is saved.".into()));
+            }
+            Step::SetRun(run) => {
+                let text = format!("Start it with run start {}.", run.name);
+                let result = self.store.set_run(&w.project, run);
+                done(self, result.map(|()| text));
+            }
+            Step::RunOff(name) => {
+                let result = self.store.remove_run(&w.project, &name);
+                done(self, result.map(|()| "It is removed.".into()));
+            }
+            Step::StartRun(run) => {
+                let result = self.start_approved(&w.project, &run, &w.leader);
+                done(self, result);
             }
             Step::Continue => self.start_worker(p.worker, p.text, done),
             Step::Sync => self.work(move || delivery::sync(&w), done),

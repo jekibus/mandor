@@ -125,13 +125,14 @@ impl App {
         self.center.desks.retain(|key, desk| {
             let gone = !keys.contains(key);
             // Its terminals keep running until the session is reopened. A nameless session cannot come back.
-            let working = desk.terms().next().is_some() && !key.starts_with(SHELL);
+            let working = desk.terms().any(|t| t.session.alive()) && !key.starts_with(SHELL);
             !gone || working || desk.gone.get_or_insert_with(Instant::now).elapsed() < KEEP
         });
         self.areas.terminal = self.parts()[TOP].body;
         let (area, share) = (self.areas.center, self.center.share);
         for desk in self.center.desks.values_mut() {
-            desk.close_terms(|t| !t.session.alive());
+            // The output of a command stays readable.
+            desk.close_terms(|t| t.run.is_none() && !t.session.alive());
             let parts = parts(area, desk.split, share);
             for (pane, part) in desk.panes.iter_mut().zip(parts) {
                 for tab in &mut pane.tabs {

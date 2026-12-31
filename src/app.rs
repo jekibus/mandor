@@ -26,6 +26,7 @@ mod new_issue;
 mod popup;
 mod remote;
 mod rows;
+mod runs;
 mod start;
 mod summary;
 mod switch;
@@ -165,6 +166,7 @@ impl App {
 
     pub fn draw(&mut self, f: &mut Frame) {
         self.finish_jobs();
+        self.finish_runs();
         self.sessions.iter_mut().for_each(Session::deliver);
         self.send_alerts();
         self.keep_awake();

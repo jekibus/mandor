@@ -1,4 +1,4 @@
-//! The commands `mandor worker …`, `check …`, `issue …`, `pr …`, `gh …`, and `fetch` for the leader, and `mandor hook` for reports from workers.
+//! The commands `mandor worker …`, `check …`, `issue …`, `pr …`, `run …`, `gh …`, and `fetch` for the leader, and `mandor hook` for reports from workers.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -8,6 +8,7 @@ use anyhow::{Context, Result, bail};
 use crate::delivery::{self, Plan};
 use crate::github::{self, Assign, Look};
 use crate::ipc::{self, LEADER, Request, SOCKET};
+use crate::run::{self, Wish};
 use crate::store::Task;
 
 /// Worker ID, only given to worker sessions.
@@ -51,6 +52,8 @@ pub enum Command {
     Move(String, github::Request),
     /// Propose a new issue in this project.
     Issue(String, github::Draft),
+    /// Commands of this project that the user approved.
+    Run(String, Wish),
     /// Worker ID (empty for a leader), and the limit numbers from the statusline.
     Limits(String, String),
     /// Worker ID, event name, and its message.
@@ -160,6 +163,10 @@ pub fn parse(args: &[String]) -> Result<Command> {
         ["pr", "diff", number, "--project", project, "--file", file] => {
             let number = number.parse().context("invalid number")?;
             Command::Look(own(project), Look::Diff(number, Some(own(file))))
+        }
+        ["run", ref rest @ ..] => {
+            let (project, wish) = run::parse(rest)?;
+            Command::Run(project, wish)
         }
         ["fetch", "--project", project] => Command::Fetch(own(project)),
         ["gh", "--project", project, ..] => {

@@ -37,6 +37,7 @@ mod notify;
 mod panel;
 mod process;
 mod remote;
+mod run;
 mod screen;
 mod search;
 mod secrets;
@@ -94,7 +95,9 @@ fn main() -> Result<()> {
         return Ok(());
     }
     match args.first().map(String::as_str) {
-        Some("worker" | "issue" | "pr" | "check" | "gh" | "fetch") => return command::worker(args),
+        Some("worker" | "issue" | "pr" | "check" | "run" | "gh" | "fetch") => {
+            return command::worker(args);
+        }
         Some("statusline") => {
             statusline::run();
             return Ok(());

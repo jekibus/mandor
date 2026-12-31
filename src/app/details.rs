@@ -56,6 +56,7 @@ impl App {
             self.pr_part(&mut page, w);
         } else if let Some(leader) = &leader {
             self.waiting_here(&mut page, |a| a.leader == *leader);
+            self.runs_part(&mut page, leader);
             self.workers_part(&mut page, leader);
         }
         let s = &self.sessions[self.active];
@@ -217,6 +218,27 @@ impl App {
         }
     }
 
+    /// Commands the user approved for the projects of this leader.
+    fn runs_part(&self, page: &mut Page, leader: &str) {
+        let projects = self.store.projects(leader);
+        let used = projects.iter().filter(|p| !self.store.runs(p).is_empty());
+        let several = used.count() > 1;
+        page.title("RUN");
+        let before = page.rows();
+        for path in &projects {
+            for run in self.store.runs(path) {
+                let label = match several {
+                    true => format!("{}/{}", name(path), run.name),
+                    false => run.name.clone(),
+                };
+                page.run(&label, self.run_state(path, &run.name), path, &run.name);
+            }
+        }
+        if page.rows() == before {
+            page.line(Line::from("Ask the leader to add commands.").dim());
+        }
+    }
+
     /// A list of the `[GITHUB]` tab, fetched on the same schedule.
     fn list_of(&mut self, project: &Path, kind: Kind) -> &List {
         let page = (project.to_path_buf(), kind);
@@ -263,6 +285,8 @@ impl App {
             MouseEventKind::Down(_) => match details::at(&self.details.hits, pos) {
                 Some(Click::Proposal(i)) => self.show_proposal(i),
                 Some(Click::Worker(id)) => self.open_owner(&id),
+                Some(Click::Run(project, name)) => self.toggle_run(&project, &name),
+                Some(Click::ShowRun(project, name)) => self.show_run(&project, &name),
                 Some(Click::Report) => {
                     let s = self.sessions.get(self.active);
                     let report = s.and_then(|s| Some(Report::new(&s.name, s.report.as_ref()?)));

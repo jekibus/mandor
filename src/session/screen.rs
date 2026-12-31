@@ -123,6 +123,19 @@ impl Screen {
         viewport_to_point(self.term.grid().display_offset(), point)
     }
 
+    /// The last output as plain text, at most this many bytes. Wrapped lines are joined again.
+    pub fn tail(&self, most: usize) -> String {
+        let end = Point::new(self.term.bottommost_line(), self.term.last_column());
+        let start = Point::new(self.term.topmost_line(), Column(0));
+        let text = self.term.bounds_to_string(start, end);
+        let text = text.trim_end();
+        let mut from = text.len().saturating_sub(most);
+        while !text.is_char_boundary(from) {
+            from += 1;
+        }
+        text[from..].trim_start_matches('\n').to_string()
+    }
+
     /// Nothing has been drawn yet.
     pub fn blank(&self) -> bool {
         let mut cells = self.term.renderable_content().display_iter;

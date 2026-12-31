@@ -124,6 +124,11 @@
 - [x] Notifications on the Mac from `mandor remote`, while its window is open
 - [x] Images and PDFs clicked in `mandor remote` open on the Mac. Copies there are deleted after a day
 - [x] `[SHARE]`: Mandor on another computer opens chosen sites through this one, for example behind a VPN. Off by default
+- [x] Commands of a project (`mandor run`): approved once or every time, started by leaders or with RUN in `[DETAILS]`, output in a tab
+- [ ] Leaders: call an API on `localhost`, only on ports the user approved
+- [ ] Leaders: read a database with an account that can only read
+- [ ] Try a worker's result before the commit: run its code on another port, approved every time
+- [ ] Remove or change a RUN command with a button, without the leader
 - [ ] Browser for leaders on Linux without setting up Playwright MCP by hand
 - [x] `[FILE]` lists images and PDFs in `screenshots/` and `backup/`, also when git ignores those folders
 - [x] `[TERMINAL]` on the start screen, so that a new computer can be set up without a separate SSH
