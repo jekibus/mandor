@@ -15,6 +15,7 @@ use crate::details::Report;
 use crate::editor::ask::Ask;
 use crate::form::Form;
 use crate::gitops::popup::GitPopup;
+use crate::inbox::batch::Batch;
 use crate::inbox::{InboxPopup, all};
 use crate::limits;
 use crate::manager::Manager;
@@ -30,6 +31,8 @@ pub enum Popup {
     Inbox(InboxPopup),
     /// Everything that is waiting, with details.
     All(all::List),
+    /// Several proposals to approve at once.
+    Batch(Batch),
     Workers(Manager),
     /// The worker to delete, and its state when asked.
     DeleteWorker(Box<(Worker, State)>, Buttons),
@@ -99,6 +102,7 @@ impl App {
         let busy = !self.git.running.is_empty();
         let (accounts, costs) = (self.accounts(), self.costs());
         let waiting = self.waiting_entries();
+        let several = self.batch().len() > 1;
         let unsaved = match self.popups.last() {
             Some(Popup::Delete(name, _)) => self.count_unsaved(&format!("leader {name}")),
             Some(Popup::DeleteWorker(asked, _)) => {
@@ -116,7 +120,8 @@ impl App {
                 Popup::CloseSession(_, buttons) => {
                     *buttons = view::confirm(f, &closing.0, &closing.1, "[Y CLOSE]");
                 }
-                Popup::All(list) => list.draw(f, &waiting),
+                Popup::All(list) => list.draw(f, &waiting, several),
+                Popup::Batch(batch) => batch.draw(f),
                 Popup::Report(report) => report.draw(f),
                 Popup::Search(search) => search.draw(f, &entries),
                 Popup::Form(form) => form.draw(f, middle, &self.limits),
@@ -216,6 +221,10 @@ impl App {
                 let outcome = list.on_key(k);
                 self.listed(outcome);
             }
+            (Some(Popup::Batch(batch)), _) => {
+                let answer = batch.on_key(k);
+                self.batch_answered(answer);
+            }
             (Some(Popup::Workers(manager)), _) => {
                 let outcome = manager.on_key(k);
                 self.managed(outcome);
@@ -271,6 +280,10 @@ impl App {
             Some(Popup::All(list)) => {
                 let outcome = list.on_mouse(m);
                 self.listed(outcome);
+            }
+            Some(Popup::Batch(batch)) => {
+                let answer = batch.on_mouse(m);
+                self.batch_answered(answer);
             }
             Some(Popup::Workers(manager)) => {
                 let outcome = manager.on_mouse(m);

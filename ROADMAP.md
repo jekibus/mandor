@@ -133,6 +133,7 @@
 - [x] RUN lists running commands first, shows at most 6 before `[MORE]`, and ignores clicks for 1 second after lines moved
 - [x] Closing a leader stops the commands it runs, with everything they started, and names them in the question
 - [x] Leaders may propose a deploy with `run set --ask` if the user asked and the project allows it. `run list` names shared servers and their address
+- [x] `[APPROVE ALL]` in the Inbox list for commits, checks, and commands. Pushes, PRs, issues, new workers, and command starts stay one by one
 - [x] `[DEL]` on a leader also deletes its Claude conversations in all accounts
 - [x] `mandor remote share` adds sites, `share off <site>` removes one
 - [ ] Try a worker's result before the commit: run its code on another port, approved every time

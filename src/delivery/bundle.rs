@@ -50,7 +50,7 @@ pub struct Bundle {
 }
 
 /// Start of the line above each commit.
-pub const COMMIT: &str = "━━ Commit ";
+const COMMIT: &str = "━━ Commit ";
 
 pub fn parse(text: &str) -> Result<Plan> {
     let plan: Plan = serde_json::from_str(text).context("the plan is not valid JSON")?;

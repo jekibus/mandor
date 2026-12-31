@@ -119,6 +119,7 @@ impl App {
             all::Outcome::Stay => {}
             all::Outcome::Close => self.close_popup(),
             all::Outcome::Open(i) => self.pick(i),
+            all::Outcome::ApproveAll => self.ask_batch(),
         }
     }
 

@@ -10,7 +10,7 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 
 pub use self::branch::{switch, unsent};
-pub use self::bundle::{Bundle, COMMIT, Plan, parse, prepare_bundle};
+pub use self::bundle::{Bundle, Plan, parse, prepare_bundle};
 pub use self::remote::{create_pr, pr_status, prepare_push, prepare_sync, push, sync};
 use crate::store::Worker;
 use crate::worker::git;

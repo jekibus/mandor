@@ -11,6 +11,7 @@ use crate::text::clip;
 
 const CLOSE: &str = "[ESC CLOSE]";
 const OPEN: &str = "[ENTER OPEN]";
+const ALL: &str = "[A APPROVE ALL]";
 /// The longest name written in full.
 const NAME: usize = 24;
 
@@ -29,6 +30,7 @@ pub enum Outcome {
     Stay,
     Close,
     Open(usize),
+    ApproveAll,
 }
 
 #[derive(Default)]
@@ -42,10 +44,12 @@ pub struct List {
     hits: Vec<(usize, Rect)>,
     open: Rect,
     close: Rect,
+    all: Rect,
 }
 
 impl List {
-    pub fn draw(&mut self, f: &mut Frame, entries: &[Entry]) {
+    /// `several`: more than one can be approved together.
+    pub fn draw(&mut self, f: &mut Frame, entries: &[Entry], several: bool) {
         let area = f.area();
         // The borders, an empty line, and the buttons.
         let height = (entries.len() as u16 + 4).min(area.height * 9 / 10);
@@ -89,8 +93,15 @@ impl List {
         self.open = button(CLOSE.len() as u16 + 2, OPEN);
         f.render_widget(Paragraph::new(CLOSE), self.close);
         f.render_widget(Paragraph::new(OPEN).light_green().bold(), self.open);
+        // Not above the button that approves in the next popup, because of double clicks.
+        let mut from = (CLOSE.len() + OPEN.len() + 5) as u16;
+        self.all = Rect::ZERO;
+        if several {
+            self.all = button(from, ALL);
+            f.render_widget(Paragraph::new(ALL).green().bold(), self.all);
+            from += ALL.len() as u16 + 3;
+        }
         if end > 0 {
-            let from = (CLOSE.len() + OPEN.len() + 5) as u16;
             let note = Paragraph::new("scroll for more").dim();
             f.render_widget(note, button(from, "scroll for more"));
         }
@@ -106,6 +117,7 @@ impl List {
         match k.code {
             KeyCode::Esc | KeyCode::F(6) => return Outcome::Close,
             KeyCode::Enter => return Outcome::Open(self.selected),
+            KeyCode::Char('a' | 'A') if !self.all.is_empty() => return Outcome::ApproveAll,
             KeyCode::Up => self.select(self.selected.saturating_sub(1)),
             KeyCode::Down => self.select(self.selected + 1),
             KeyCode::PageUp => self.first = self.first.saturating_sub(self.room),
@@ -124,6 +136,7 @@ impl List {
             MouseEventKind::Down(_) if self.open.contains(pos) => {
                 return Outcome::Open(self.selected);
             }
+            MouseEventKind::Down(_) if self.all.contains(pos) => return Outcome::ApproveAll,
             MouseEventKind::Down(_) => {
                 let hit = self.hits.iter().find(|(_, r)| r.contains(pos));
                 return hit.map_or(Outcome::Stay, |(i, _)| Outcome::Open(*i));
@@ -173,11 +186,12 @@ mod tests {
         let mut term = Terminal::new(TestBackend::new(80, 20)).unwrap();
         let mut list = List::default();
         let mut screen = |list: &mut List| {
-            term.draw(|f| list.draw(f, &entries)).unwrap();
+            term.draw(|f| list.draw(f, &entries, true)).unwrap();
             term.backend().to_string()
         };
         let text = screen(&mut list);
         assert!(text.contains("session-0 ") && !text.contains("session-29"));
+        assert!(text.contains("[A APPROVE ALL]"));
         assert!(text.contains("scroll for more") && text.contains("…  1m ago"));
         // The keyboard selection is always visible, and does not go past the end.
         (0..40).for_each(|_| {

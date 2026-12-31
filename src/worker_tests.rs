@@ -1,5 +1,6 @@
 //! Tests the worker flow: the leader's proposal, the Inbox, news, and stopping workers.
 
+mod batch;
 mod branch;
 mod check;
 mod continue_pr;

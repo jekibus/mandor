@@ -2,6 +2,7 @@
 
 mod accounts;
 pub mod all;
+pub mod batch;
 pub mod list;
 
 use crossterm::event::{KeyCode, KeyEvent, MouseEvent, MouseEventKind};
@@ -13,7 +14,6 @@ use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
 use crate::app::{Accounts, Proposal};
 use crate::bases::Bases;
-use crate::delivery::COMMIT;
 
 #[derive(Clone, PartialEq)]
 pub enum Choice {
@@ -43,6 +43,9 @@ pub struct InboxPopup {
     buttons: Vec<(Choice, Rect)>,
 }
 
+/// Start of the line above each commit, and above each of several proposals.
+const PART: &str = "━━ ";
+
 /// Colours for warnings that start with "!!", and for diffs. A commit message can also have lines
 /// that start with "-", so diff colours only start at the first changed file.
 fn paint(text: &str) -> Text<'static> {
@@ -50,7 +53,7 @@ fn paint(text: &str) -> Text<'static> {
     let line = |line: &str| {
         if line.starts_with("diff --git ") {
             diff = true;
-        } else if line.starts_with(COMMIT) {
+        } else if line.starts_with(PART) {
             diff = false;
         }
         let style = match line.as_bytes() {
@@ -97,6 +100,22 @@ fn head(p: &Proposal) -> String {
     )
 }
 
+/// Long texts can be scrolled, so that all of it can be read before approving. The hint is in the
+/// line below `area`.
+fn body(f: &mut Frame, text: &str, area: Rect, scroll: &mut u16) {
+    let lines = text
+        .lines()
+        .map(|l| l.chars().count() as u16 / area.width.max(1) + 1);
+    let total: u16 = lines.fold(0, u16::saturating_add);
+    *scroll = (*scroll).min(total.saturating_sub(area.height));
+    let shown = Paragraph::new(paint(text)).wrap(Wrap { trim: false });
+    f.render_widget(shown.scroll((*scroll, 0)), area);
+    if total > area.height {
+        let hint = Rect::new(area.x, area.bottom(), area.width, 1).intersection(f.area());
+        f.render_widget(Paragraph::new("scroll to read everything").dim(), hint);
+    }
+}
+
 impl InboxPopup {
     pub fn draw(&mut self, f: &mut Frame, p: &Proposal, accounts: &Accounts, count: usize) {
         let (title, text) = (p.title(), p.shown());
@@ -129,19 +148,7 @@ impl InboxPopup {
             self.draw_accounts(f, accounts, &p.worker.account, part(5, Self::ACCOUNTS));
         }
         let room = inner.height.saturating_sub(top + 2);
-        let body = text.as_str();
-        let text = Paragraph::new(paint(body)).wrap(Wrap { trim: false });
-        // Long tasks can be scrolled, so that all of it can be read before approving.
-        let lines = body
-            .lines()
-            .map(|l| l.chars().count() as u16 / width.max(1) + 1);
-        let total: u16 = lines.fold(0, u16::saturating_add);
-        self.scroll = self.scroll.min(total.saturating_sub(room));
-        f.render_widget(text.scroll((self.scroll, 0)), part(top, room));
-        if total > room {
-            let hint = Paragraph::new("scroll to read everything").dim();
-            f.render_widget(hint, part(top + room, 1));
-        }
+        body(f, &text, part(top, room), &mut self.scroll);
 
         let mut left = x;
         for (choice, label) in BUTTONS {

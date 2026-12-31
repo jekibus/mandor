@@ -184,7 +184,7 @@ impl App {
         }
     }
 
-    fn carry_out(&mut self, p: Proposal) {
+    pub(super) fn carry_out(&mut self, p: Proposal) {
         let title = p.title();
         let quiet = p.about_leader();
         let sends = matches!(p.step, Step::Deliver(_) | Step::Push(_) | Step::Pr(_));

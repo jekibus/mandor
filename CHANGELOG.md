@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.8 - 2026-12-31
+
+### Added
+- `[APPROVE ALL]` in the Inbox list approves commits and new commands together, after showing all.
+
 ## 0.2.7 - 2026-12-31
 
 ### Changed
