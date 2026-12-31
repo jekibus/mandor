@@ -6,18 +6,16 @@ pub mod bridge;
 pub mod news;
 pub mod picture;
 pub mod popup;
+mod show;
 
 use std::fs;
-use std::io::stdout;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use crossterm::cursor::MoveTo;
-use crossterm::execute;
 use serde::{Deserialize, Serialize};
 
 use crate::terminal;
@@ -28,10 +26,6 @@ const INSTALL: &str =
     "curl -fsSL https://raw.githubusercontent.com/jekibus/mandor/main/install.sh | sh";
 /// SSH itself failed, or the connection was lost.
 const LOST: i32 = 255;
-/// Room for the last lines from Windows, such as wrong passwords and an error.
-const LAST_LINES: u16 = 8;
-/// Mandor is shown by then, so its end takes one line.
-const STARTED: Duration = Duration::from_secs(45);
 const RETRY: Duration = Duration::from_secs(5);
 /// Terminal apps that run a `.command` file in a new window.
 const WINDOWS: [&str; 3] = [
@@ -214,28 +208,28 @@ pub fn open(base: &Path, address: Option<&str>) -> Result<i32> {
     };
     bridge::follow(shared, move |sites| back.share(sites), run);
     picture::keep_clean(base.to_path_buf());
+    if remote.windows == Some(true) {
+        show::restore_when_stopped()?;
+    }
     loop {
         let mut ssh = remote.ssh();
         ssh.args(["-t", "--", &remote.address, &remote.command("mandor")]);
-        let since = Instant::now();
-        let code = ssh.status().context("cannot run ssh")?.code();
-        // The other side cannot always clean up this terminal, for example when it was switched off.
-        terminal::restore(true);
-        match code {
-            Some(LOST) => {}
-            code => {
-                if remote.windows == Some(true) {
-                    // Windows draws its last lines at the top, and leaves the cursor anywhere.
-                    // The exit code is always 0 there, but an error comes before Mandor is shown.
-                    let row = if since.elapsed() < STARTED {
-                        LAST_LINES
-                    } else {
-                        1
-                    };
-                    execute!(stdout(), MoveTo(0, row))?;
-                }
-                return Ok(code.unwrap_or(1));
+        let code = match remote.windows {
+            Some(true) => {
+                let (code, words) = show::run(ssh, &remote.address)?;
+                words.iter().for_each(|line| println!("{line}"));
+                code
             }
+            _ => {
+                let code = ssh.status().context("cannot run ssh")?.code();
+                // The other side cannot always clean up this terminal, for example when it was
+                // switched off.
+                terminal::restore(true);
+                code
+            }
+        };
+        if code != Some(LOST) {
+            return Ok(code.unwrap_or(1));
         }
         // Also while that computer is still starting.
         println!(
