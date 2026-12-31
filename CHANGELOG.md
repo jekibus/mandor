@@ -4,7 +4,7 @@
 
 ### Added
 - Mandor works on Ubuntu, also inside Windows (WSL 2). Notifications are still only on a Mac.
-- Install or update Mandor with one command, without building it yourself. See the README.
+- On Linux, one command installs or updates Mandor. See the README.
 - `mandor --version` shows which version you have.
 
 ### Changed

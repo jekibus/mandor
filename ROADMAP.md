@@ -114,7 +114,7 @@
 - [x] Mandor runs in the background: `[D DETACH]`, and a closed window or lost SSH stops nothing. `mandor` comes back to it
 - [x] Linux: worker sandbox, check before a commit with `bwrap`, and login files of `gh`, Claude, and SSH hidden from leaders and workers
 - [x] Linux: leaders reach Mandor through a mailbox in their own folder, because `allowUnixSockets` is ignored there
-- [x] GitHub Actions: tests on every push, and a release for Linux and macOS on a version tag. `install.sh` installs it
+- [x] GitHub Actions: tests on every push, and a release for Linux on a version tag. `install.sh` installs it. macOS is tested and built locally
 - [ ] Linux: try a real leader and worker with a login, in "auto" permission mode
 - [ ] Linux: save disk space for `node_modules`, because `ext4` cannot share file contents
 - [ ] Encrypted vault for logins and code on a shared computer, `mandor lock` from afar, and automatic lock when idle

@@ -14,13 +14,11 @@ jobs:
 
   build:
     needs: test
-    strategy:
-      matrix:
-        include:
-          # musl: one file that runs on any Linux.
-          - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl, name: linux-x86_64 }
-          - { os: macos-15, target: aarch64-apple-darwin, name: macos-arm64 }
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
+    env:
+      # One file that runs on any Linux.
+      TARGET: x86_64-unknown-linux-musl
+      FILE: mandor-linux-x86_64
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,18 +26,17 @@ jobs:
           persist-credentials: false
       - name: The tag must match the version in Cargo.toml
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -qy musl-tools
+      - run: sudo apt-get update -q && sudo apt-get install -qy musl-tools
       - run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-          rustup target add ${{ matrix.target }}
-          cargo build --locked --release --target ${{ matrix.target }}
-          tar -czf mandor-${{ matrix.name }}.tar.gz -C target/${{ matrix.target }}/release mandor
+          rustup target add $TARGET
+          cargo build --locked --release --target $TARGET
+          tar -czf $FILE.tar.gz -C target/$TARGET/release mandor
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mandor-${{ matrix.name }}
-          path: mandor-${{ matrix.name }}.tar.gz
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}.tar.gz
 
   publish:
     needs: build

@@ -47,11 +47,16 @@ CLAUDE_CONFIG_DIR=~/.claude-me claude
 Then install and start Mandor:
 
 ```sh
+# Linux (Intel or AMD)
 curl -fsSL https://raw.githubusercontent.com/jekibus/mandor/main/install.sh | sh
+
+# macOS, with Rust from https://rustup.rs
+cargo install --git https://github.com/jekibus/mandor
+
 mandor
 ```
 
-Run the same command again to update. It needs no administrator rights, and puts `mandor` in `~/.local/bin`. There are releases for Linux (Intel and AMD) and Macs with Apple silicon. Elsewhere, build it with [Rust](https://rustup.rs): `cargo install --git https://github.com/jekibus/mandor`.
+Run the same command again to update. On Linux it needs no administrator rights or Rust, and puts `mandor` in `~/.local/bin`.
 
 Ubuntu 24.04 and newer may refuse the sandbox with "setting up uid map: Permission denied" (not in WSL). Claude Code [describes the fix](https://code.claude.com/docs/en/sandbox-troubleshooting).
 
@@ -86,7 +91,7 @@ cargo clippy --all-targets
 cargo test
 ```
 
-Every push is tested on Ubuntu and macOS. To release, set the version in `Cargo.toml` and `CHANGELOG.md`, then push a tag such as `v0.1.3`.
+Every push is tested on Ubuntu. Run the tests on a Mac yourself before a release. To release, set the version in `Cargo.toml` and `CHANGELOG.md`, then push a tag such as `v0.1.3`.
 
 See [REQUIREMENTS.md](REQUIREMENTS.md) for the design and its reasons, [ROADMAP.md](ROADMAP.md) for what is next, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
