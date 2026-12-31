@@ -236,7 +236,10 @@ impl App {
         let list = self.github.lists.get(&self.github.page);
         let all = list.into_iter().flat_map(|l| l.items());
         let entry = |i: &Item| Entry {
-            text: format!("#{} {}", i.number, i.title),
+            text: match i.who.is_empty() {
+                true => format!("#{} {}", i.number, i.title),
+                false => format!("#{} {} ({})", i.number, i.title, i.who.join(", ")),
+            },
             target: Target::Item(i.number),
         };
         all.map(entry).collect()

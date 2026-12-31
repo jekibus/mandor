@@ -183,6 +183,7 @@ mod tests {
             title: "text".into(),
             status: None,
             branch: None,
+            who: Vec::new(),
         };
         list.finish(Ok(vec![issue(1), issue(2)]));
         list.toggle(1);
@@ -211,6 +212,7 @@ mod tests {
                 _ => None,
             },
             branch: None,
+            who: Vec::new(),
         };
         let mut list = List {
             items: Some((0..35).map(issue).collect()),

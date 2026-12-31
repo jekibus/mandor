@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5 - 2026-12-31
+
+### Added
+- Issues show who they are assigned to, next to the status. `[FIND]` finds issues by that name too.
+
 ## 0.2.4 - 2026-12-31
 
 ### Changed

@@ -158,6 +158,7 @@ fn parse(text: &str) -> Result<Vec<Item>> {
             title: pr.title,
             status: Some((parts.join(" · "), tone)),
             branch: (!pr.is_cross_repository).then_some(pr.head_ref_name),
+            who: Vec::new(),
         }
     };
     Ok(prs.into_iter().map(item).collect())

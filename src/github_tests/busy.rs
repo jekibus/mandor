@@ -15,6 +15,7 @@ fn many(ui: &mut Ui) {
                 _ => ("Todo".into(), Tone::Plain),
             }),
             branch: None,
+            who: Vec::new(),
         };
         Ok((1..=9).rev().map(issue).collect())
     };

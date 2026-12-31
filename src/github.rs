@@ -53,6 +53,8 @@ pub struct Item {
     pub status: Option<(String, Tone)>,
     /// The branch of a PR, unless it is from another repository.
     pub branch: Option<String>,
+    /// Logins an issue is assigned to, the user first.
+    pub who: Vec<String>,
 }
 
 /// How to reach GitHub. Replaced in tests.

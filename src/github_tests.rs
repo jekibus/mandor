@@ -27,6 +27,7 @@ fn list(project: &Path, kind: Kind) -> Result<Vec<Item>> {
         title: title.into(),
         status: None,
         branch: None,
+        who: Vec::new(),
     };
     let pr = |number, title| Item {
         status: Some(("CI passed · approved".into(), Tone::Good)),
@@ -37,6 +38,7 @@ fn list(project: &Path, kind: Kind) -> Result<Vec<Item>> {
         (true, Kind::Issues) => vec![
             Item {
                 status: Some(("WIP".into(), Tone::Wait)),
+                who: vec!["jana".into(), "bo".into()],
                 ..item(12, "Importing customer data fails in the report")
             },
             item(7, "Colour"),
@@ -123,10 +125,18 @@ fn picks_issues_and_asks_leader_for_plan() {
     ui.shows("Check at least one item");
     ui.click("[ESC CLOSE]");
 
+    ui.shows("WIP · jana +1");
     ui.click("[ ] #12");
     ui.shows("[x] #12");
-    // Through the search.
+    // Through the search, also by who works on it.
     ui.click("[FIND]");
+    ui.app.handle(Event::Paste("bo".into()));
+    // The search waits a moment for more text.
+    wait("filtered", || !ui.screen().contains("│ #7 Colour"));
+    ui.shows("(jana, bo)");
+    ui.app.handle(Event::Key(KeyCode::Backspace.into()));
+    ui.app.handle(Event::Key(KeyCode::Backspace.into()));
+    ui.shows("│ #7 Colour");
     ui.click(" #7 Colour");
     ui.shows("[x] #7");
     ui.click("[PLAN 2]");
@@ -153,6 +163,7 @@ fn limits_issues_and_filters_by_status() {
                 _ => Some(("Backlog".into(), Tone::Plain)),
             },
             branch: None,
+            who: Vec::new(),
         };
         Ok((1..=25).rev().map(issue).collect())
     };
@@ -293,7 +304,7 @@ fn issues_in_progress_cannot_be_checked() {
     let reply = ask(&mut ui, &new("one", &shop));
     assert!(reply.ok, "{}", reply.text);
     ui.shows(" ●  #7 Colour");
-    ui.shows("WIP · worker one");
+    ui.shows("WIP · jana +1 · worker one");
     ui.shows("[PLAN]");
 
     ui.click("●  #12");

@@ -201,9 +201,13 @@ pub fn draw(
         f.render_widget(text.wrap(Wrap { trim: true }), room);
     }
     let rows = match kind {
-        // Only needed for a board status or a mark.
+        // Only needed for a board status, a name, or a mark.
         Kind::Issues
-            if list.marks.is_empty() && list.items().iter().all(|i| i.status.is_none()) =>
+            if list.marks.is_empty()
+                && list
+                    .items()
+                    .iter()
+                    .all(|i| i.status.is_none() && i.who.is_empty()) =>
         {
             2
         }
