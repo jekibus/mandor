@@ -55,7 +55,7 @@ The core of the app (sessions, worktrees, GitHub, permissions) is separate from 
 The start screen shows the new leader form in the center, and old leaders in the left column. Click an old leader to resume it. Mandor never resumes a session automatically.
 
 - Once a session is open, old leaders stay in the left column, below the sessions. If there are many, the list can be scrolled.
-- The `[DEL]` button below the name deletes a leader after a confirmation. A folder with content is moved to `~/.mandor/trash`. Claude conversations and project folders are not touched.
+- The `[DEL]` button below the name deletes a leader after a confirmation. A folder with content is moved to `~/.mandor/trash`. Its Claude conversations are deleted in all accounts, as for a worker, and the confirmation says so. Project folders and project memory are not touched. `[CLOSE]` keeps everything.
 - A session that exits normally (`/exit`) is closed right away, and its leader returns to the list of old leaders.
 - **Everything is in English**: all text in the app, the instructions for leaders and workers, documents, code comments, and commit messages. Leaders answer in the language of the user's request. Commits, PRs, and content of the user's projects use the language of that project, because each project can differ.
 - **Buttons** are written in capitals in square brackets, as short as possible, without a background colour: `[DEL]`. The shortcut comes first: `[Y APPROVE]`.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.7 - 2026-12-31
+
+### Changed
+- Deleting a leader with `[DEL]` also deletes its Claude conversations, in all accounts.
+
 ## 0.2.6 - 2026-12-31
 
 ### Added

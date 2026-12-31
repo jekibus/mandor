@@ -85,13 +85,18 @@ impl Store {
         Ok(spec)
     }
 
-    /// Remove from the list. A folder with content is moved to `trash`, not deleted.
-    pub fn delete_leader(&mut self, name: &str) -> Result<()> {
+    /// Remove from the list, with its Claude conversations in all accounts. A folder with content
+    /// is moved to `trash`, not deleted. Returns conversations that could not be deleted.
+    pub fn delete_leader(&mut self, name: &str) -> Result<Vec<PathBuf>> {
         let count = self.workers(name).len();
         if count > 0 {
             bail!("{name} still has workers: {count}. Delete them first in F7 WORKER.");
         }
         let dir = self.leader_dir(name);
+        let leader = self.config.leaders.iter().find(|l| l.name == name);
+        let id = leader.context("unknown leader")?.session_id.clone();
+        // Looked up while the folder still exists.
+        let traces = claude::traces(&self.home, &dir, &id);
         // `remove_dir` only succeeds for an empty folder.
         if fs::remove_dir(&dir).is_err() && dir.exists() {
             let trash = self.base.join("trash");
@@ -109,7 +114,9 @@ impl Store {
         for planned in self.config.planned.values_mut() {
             planned.retain(|_, leader| leader != name);
         }
-        self.save()
+        self.save()?;
+        // Last, so that a leader that is still in the list keeps its conversations.
+        Ok(claude::erase(&traces).into_iter().cloned().collect())
     }
 
     pub fn leader_dir(&self, name: &str) -> PathBuf {

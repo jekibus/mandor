@@ -84,6 +84,23 @@ fn deletes_leader_after_asking() {
     }
     fs::write(base.join("leaders/filled/notes.md"), "important").unwrap();
     fs::create_dir_all(base.join("trash/filled")).unwrap();
+    // Conversations of two leaders, one of them also in another account.
+    let talk = |account: &str, leader: &str, id: &str| {
+        let cwd = base.join("leaders").join(leader);
+        let name = cwd.to_string_lossy();
+        let name = name.replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+        let dir = home.join(account).join("projects").join(name);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join(id).with_extension("jsonl");
+        fs::write(&file, format!("{{\"cwd\":{cwd:?}}}\n")).unwrap();
+        file
+    };
+    let gone = [
+        talk(".claude-job", "filled", "a"),
+        talk(".claude-job", "filled", "b"),
+        talk(".claude-sc", "filled", "a"),
+    ];
+    let kept = talk(".claude-job", "opened", "c");
 
     let mut ui = Ui::empty(&home);
     ui.app.close_popup();
@@ -91,10 +108,12 @@ fn deletes_leader_after_asking() {
     ui.app.handle(Event::Paste("my task".into()));
     ui.click_below("○  empty", "[DEL]");
     ui.shows("Delete empty?");
+    ui.shows("Its Claude conversations are deleted too.");
     ui.click("[ESC CANCEL]");
     // The form content is not lost.
     ui.shows("my task");
     assert!(base.join("leaders/empty").exists());
+    assert!(gone.iter().all(|file| file.exists()));
     ui.click_below("○  empty", "[DEL]");
     ui.click("[Y DEL]");
     ui.hides("○  empty");
@@ -109,6 +128,8 @@ fn deletes_leader_after_asking() {
     ui.hides("filled");
     let note = fs::read_to_string(base.join("trash/filled-2/notes.md")).unwrap();
     assert_eq!(note, "important");
+    assert!(gone.iter().all(|file| !file.exists()));
+    assert!(kept.exists());
     let left = Store::load(&home, &base).unwrap().leaders();
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].name, "opened");

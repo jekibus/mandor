@@ -1,5 +1,7 @@
 //! Carries out the user's choice in a popup.
 
+use anyhow::anyhow;
+
 use super::Popup;
 use crate::app::App;
 use crate::form;
@@ -42,7 +44,13 @@ impl App {
                 let result = self.store.delete_leader(&name);
                 self.close_popup();
                 match result {
-                    Ok(()) => self.forget_drafts(&format!("leader {name}")),
+                    Ok(left) => {
+                        self.forget_drafts(&format!("leader {name}"));
+                        if let Some(path) = left.first() {
+                            let path = path.display();
+                            self.notice(&anyhow!("{name} is deleted, but this is left: {path}"));
+                        }
+                    }
                     Err(e) => self.notice(&e),
                 }
             }

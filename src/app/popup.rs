@@ -156,7 +156,9 @@ impl App {
                     *buttons = view::choose(f, " Quit Mandor? ", &text, "[Y QUIT]", other);
                 }
                 Popup::Delete(name, buttons) => {
-                    let mut text = "The conversation in Claude is not deleted.".to_string();
+                    let mut text = String::from(
+                        "Its Claude conversations are deleted too.\nThis cannot be undone.",
+                    );
                     if unsaved > 0 {
                         text += &format!("\nUnsaved files that will be LOST: {unsaved}.");
                     }
