@@ -51,7 +51,7 @@ fn new_leader_with_mouse_only() {
     ui.click("[x] ~/dev/beta");
     ui.click("[+]");
     ui.click("[NEW]");
-    ui.shows(".mandor/leaders/alfa");
+    ui.shows("leaders/alfa");
     let screen = ui.screen().replace(['"', '\n', ' ', '│'], "");
     assert!(
         screen.contains("dev/alfa") && !screen.contains("dev/beta"),

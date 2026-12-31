@@ -19,10 +19,12 @@ pub enum Action {
     Alerts,
     /// Keep the Mac awake while Claude works.
     Awake,
+    /// Mandor on another computer.
+    Remote,
     Quit,
 }
 
-const BUTTONS: [(Action, &str, &str); 10] = [
+const BUTTONS: [(Action, &str, &str); 11] = [
     (Action::Leader, "F1", "LEADER"),
     (Action::Left, "F2", "LEFT"),
     (Action::Right, "F3", "RIGHT"),
@@ -33,6 +35,7 @@ const BUTTONS: [(Action, &str, &str); 10] = [
     (Action::Alerts, "F8", "NOTIF"),
     // Without a key, because the other keys belong to Claude Code.
     (Action::Awake, "", "AWAKE"),
+    (Action::Remote, "", "REMOTE"),
     (Action::Quit, "^Q", "QUIT"),
 ];
 
@@ -51,9 +54,9 @@ pub fn from_key(k: &KeyEvent) -> Option<Action> {
     }
 }
 
-/// Both use programs of macOS.
+/// These use programs of macOS.
 fn works_here(action: Action) -> bool {
-    let mac_only = matches!(action, Action::Alerts | Action::Awake);
+    let mac_only = matches!(action, Action::Alerts | Action::Awake | Action::Remote);
     !mac_only || cfg!(any(target_os = "macos", test))
 }
 
@@ -69,7 +72,10 @@ fn buttons(area: Rect) -> Vec<(Action, Rect, String)> {
         |key, label| format!("[{}]", short(key, label)),
         |key, label| short(key, label).to_string(),
     ];
-    let all: Vec<_> = BUTTONS.into_iter().filter(|b| works_here(b.0)).collect();
+    // On a very narrow screen there is only room for what is needed all the time.
+    let room = |action| action != Action::Remote || area.width >= 32;
+    let mut all = BUTTONS.to_vec();
+    all.retain(|b| works_here(b.0) && room(b.0));
     let texts = styles.map(|style| {
         let texts = all.iter().map(|(_, key, label)| style(key, label));
         texts.collect::<Vec<_>>()

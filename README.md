@@ -69,6 +69,17 @@ mandor me work     # Claude sessions for ~/.claude-me and ~/.claude-work
 mandor job sh:zsh  # one Claude session and one shell
 ```
 
+## Mandor on another computer
+
+Install Mandor there too (Ubuntu, or Ubuntu in WSL on Windows), and make sure `ssh` reaches it. Then:
+
+```sh
+mandor remote ana@192.168.1.20   # the first time
+mandor remote                    # after that
+```
+
+This window shows Mandor from there, next to the one with your local Mandor. Work there goes on when you close it or lose the connection, and it connects again by itself. `[REMOTE]` in the bottom row opens it in a new window (Terminal, iTerm, and Ghostty), or stops everything there and locks its vault.
+
 ## A shared computer (Linux)
 
 If others can get into the computer, keep your logins and projects in an encrypted vault. Install the helper as root once, then create the vault:
@@ -82,7 +93,7 @@ mandor vault create
 From then on `mandor` asks for the password, and everything in Mandor uses the vault as its home folder (`/vault/<you>`). So log in to Claude Code and `gh` in a terminal inside Mandor, for example `mandor sh:bash`. Accounts and projects from before stay outside.
 
 - `mandor lock` stops all sessions and locks the vault, also over SSH.
-- It also locks when you quit, and after 1 hour in which nothing works and no terminal shows Mandor. `MANDOR_LOCK_MINUTES=30 mandor` sets another limit.
+- It also locks when you quit, and after 1 hour in which nothing works and you type or click nothing, even if a window still shows Mandor. `MANDOR_LOCK_MINUTES=30 mandor` sets another limit.
 - Without the password nobody can open it, you included. Push your work.
 - While it is open, an administrator of the computer can still get in.
 

@@ -15,7 +15,7 @@ use crate::session::{Session, Size, Spec};
 use crate::store::Store;
 use crate::tests::{sh_spec, temp_dir};
 
-/// The app drawn on a fake 104x20 screen and used with only a mouse.
+/// The app drawn on a fake 114x20 screen and used with only a mouse.
 pub struct Ui {
     pub app: App,
     term: Terminal<TestBackend>,
@@ -58,14 +58,14 @@ impl Ui {
             Session::spawn(&spec, size, || {})
         };
         Self {
-            app: App::new(store, Box::new(spawner), Rect::new(0, 0, 104, 20)),
-            term: Terminal::new(TestBackend::new(104, 20)).unwrap(),
+            app: App::new(store, Box::new(spawner), Rect::new(0, 0, 114, 20)),
+            term: Terminal::new(TestBackend::new(114, 20)).unwrap(),
         }
     }
 
     /// Another height, for columns with much content.
     pub fn tall(&mut self, rows: u16) {
-        self.size(104, rows);
+        self.size(114, rows);
     }
 
     pub fn size(&mut self, columns: u16, rows: u16) {

@@ -135,7 +135,8 @@ impl Idle {
         }
     }
 
-    /// `true` once, when it is time. `used`: a terminal shows Mandor, or something works.
+    /// `true` once, when it is time. `used`: the user did something, or something works. An open
+    /// window does not count, because it may stay open all night.
     pub fn over(&mut self, used: bool, now: Instant) -> bool {
         if used {
             self.since = None;

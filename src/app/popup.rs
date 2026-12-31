@@ -18,6 +18,7 @@ use crate::gitops::popup::GitPopup;
 use crate::inbox::{InboxPopup, all};
 use crate::limits;
 use crate::manager::Manager;
+use crate::remote::popup::RemotePopup;
 use crate::search::{Kind, Search};
 use crate::store::Worker;
 use crate::view::{self, Buttons};
@@ -47,6 +48,8 @@ pub enum Popup {
     Limits(limits::Hits),
     /// The last report of a session.
     Report(Report),
+    /// Mandor on another computer.
+    Remote(RemotePopup),
     /// An error message.
     Notice(String, Buttons),
 }
@@ -163,6 +166,7 @@ impl App {
                     let text = "A program is still running in it and will be stopped.";
                     *buttons = view::confirm(f, " Close this terminal? ", text, "[Y CLOSE]");
                 }
+                Popup::Remote(popup) => popup.draw(f),
                 Popup::Merge(popup) => popup.draw(f),
                 Popup::Ask(ask) => ask.draw(f),
                 Popup::Git(popup) => popup.draw(f),
@@ -218,6 +222,10 @@ impl App {
                 if let Some(session) = hits.switch_key(k.code) {
                     self.ask_switch(session);
                 }
+            }
+            (Some(Popup::Remote(popup)), _) => {
+                let choice = popup.on_key(k);
+                self.remote_chosen(choice);
             }
             (Some(Popup::Quit(_)), _) if k.code == KeyCode::Enter => self.quit = true,
             (Some(Popup::Quit(_)), _) if matches!(k.code, KeyCode::Char('d' | 'D')) => {
@@ -277,6 +285,10 @@ impl App {
             Some(Popup::Git(popup)) => {
                 let answer = popup.on_mouse(m);
                 self.git_answered(answer);
+            }
+            Some(Popup::Remote(popup)) => {
+                let choice = popup.on_mouse(m);
+                self.remote_chosen(choice);
             }
             Some(Popup::Ask(ask)) => {
                 let choice = ask.click(pos).filter(|_| down);

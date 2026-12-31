@@ -1,0 +1,240 @@
+//! Mandor on another computer, over SSH. It runs there by itself; this only shows it in a terminal
+//! here, next to the local one.
+
+pub mod popup;
+
+use std::fs;
+use std::io::{Write, stdout};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail};
+use crossterm::cursor::MoveTo;
+use crossterm::execute;
+use serde::{Deserialize, Serialize};
+
+use crate::terminal;
+
+/// Set for the Mandor on the other side, so that it knows how the user opened it.
+pub const REMOTE: &str = "MANDOR_REMOTE";
+const INSTALL: &str =
+    "curl -fsSL https://raw.githubusercontent.com/jekibus/mandor/main/install.sh | sh";
+/// SSH itself failed, or the connection was lost.
+const LOST: i32 = 255;
+/// Longer than SSH needs to give up on a first connection.
+const CONNECTED: Duration = Duration::from_secs(20);
+/// Room for the last lines from Windows, such as wrong passwords and an error.
+const LAST_LINES: u16 = 8;
+const RETRY: Duration = Duration::from_secs(5);
+/// Terminal apps that run a `.command` file in a new window.
+const WINDOWS: [&str; 3] = [
+    "com.apple.Terminal",
+    "com.googlecode.iterm2",
+    "com.mitchellh.ghostty",
+];
+
+/// Kept in its own file, because the terminal command changes it while Mandor runs.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Remote {
+    /// As for `ssh`: `user@computer`, or a name from `~/.ssh/config`.
+    pub address: String,
+    /// Mandor is in WSL on a Windows computer. Unknown until the first connection.
+    windows: Option<bool>,
+}
+
+fn file(base: &Path) -> PathBuf {
+    base.join("remote.json")
+}
+
+impl Remote {
+    pub fn load(base: &Path) -> Self {
+        let text = fs::read_to_string(file(base)).unwrap_or_default();
+        serde_json::from_str(&text).unwrap_or_default()
+    }
+
+    fn save(&self, base: &Path) -> Result<()> {
+        fs::create_dir_all(base)?;
+        Ok(fs::write(file(base), serde_json::to_vec_pretty(self)?)?)
+    }
+
+    /// Keep another address. What was known about the old computer is forgotten.
+    pub fn set(base: &Path, address: &str) -> Result<Self> {
+        let address = address.trim();
+        let odd = |c: char| c.is_whitespace() || c.is_control();
+        // With a dash it would be an option of ssh.
+        if address.is_empty() || address.starts_with('-') || address.contains(odd) {
+            bail!("type an SSH address, for example ana@192.168.1.20");
+        }
+        let old = Self::load(base);
+        if old.address == address {
+            return Ok(old);
+        }
+        let new = Self {
+            address: address.into(),
+            windows: None,
+        };
+        new.save(base)?;
+        Ok(new)
+    }
+
+    fn ssh(&self) -> Command {
+        let mut ssh = Command::new("ssh");
+        // Notice a lost connection, for example after sleep, in about 15 seconds.
+        for option in [
+            "ConnectTimeout=10",
+            "ServerAliveInterval=5",
+            "ServerAliveCountMax=3",
+            "LogLevel=ERROR",
+        ] {
+            ssh.args(["-o", option]);
+        }
+        ssh
+    }
+
+    /// Find out which kind of computer it is, once.
+    fn know(&mut self, base: &Path, ask: bool) -> Result<()> {
+        if self.windows.is_some() {
+            return Ok(());
+        }
+        let mut ssh = self.ssh();
+        if !ask {
+            ssh.args(["-o", "BatchMode=yes"]).stdin(Stdio::null());
+        }
+        // Only a Windows shell replaces one of the two.
+        ssh.args(["--", &self.address, "echo %OS%$env:OS"]);
+        // Errors and questions of ssh go to the terminal, if there is one.
+        ssh.stderr(if ask {
+            Stdio::inherit()
+        } else {
+            Stdio::piped()
+        });
+        let out = ssh.output().context("cannot run ssh")?;
+        if !out.status.success() {
+            let why = String::from_utf8_lossy(&out.stderr);
+            bail!("cannot connect to {}. {}", self.address, why.trim());
+        }
+        self.windows = Some(String::from_utf8_lossy(&out.stdout).contains("Windows_NT"));
+        let mut ssh = self.ssh();
+        ssh.args(["--", &self.address, &self.command("mandor --version")]);
+        let out = ssh.stdin(Stdio::null()).output()?;
+        if !out.status.success() {
+            bail!("Mandor does not run there yet. Install it there with:\n{INSTALL}");
+        }
+        self.save(base)
+    }
+
+    /// Through a login shell, because `mandor` and `claude` are often only in its `PATH`.
+    fn command(&self, mandor: &str) -> String {
+        let run = format!("env {REMOTE}=1 bash -lc \"{mandor}\"");
+        match self.windows {
+            Some(true) => format!("wsl --cd ~ {run}"),
+            _ => run,
+        }
+    }
+}
+
+/// `mandor remote [address]`: show it in this terminal, and connect again when the connection is
+/// lost. Returns the exit code.
+pub fn open(base: &Path, address: Option<&str>) -> Result<i32> {
+    let mut remote = match address {
+        Some(address) => Remote::set(base, address)?,
+        None => Remote::load(base),
+    };
+    if remote.address.is_empty() {
+        bail!("which computer? The first time: mandor remote <user>@<computer>");
+    }
+    remote.know(base, true)?;
+    let mut connected = false;
+    loop {
+        let start = Instant::now();
+        let mut ssh = remote.ssh();
+        ssh.args(["-t", "--", &remote.address, &remote.command("mandor")]);
+        let code = ssh.status().context("cannot run ssh")?.code();
+        connected |= start.elapsed() > CONNECTED;
+        match code {
+            Some(LOST) if connected => {}
+            code => {
+                if remote.windows == Some(true) {
+                    // Windows draws its last lines at the top, and leaves the cursor anywhere.
+                    execute!(stdout(), MoveTo(0, LAST_LINES))?;
+                }
+                return Ok(code.unwrap_or(1));
+            }
+        }
+        // The other side could not clean up this terminal.
+        terminal::restore(true);
+        let mut out = stdout();
+        writeln!(
+            out,
+            "Lost the connection to {}. Work there goes on.\nConnecting again, Ctrl+C to stop.",
+            remote.address
+        )?;
+        sleep(RETRY);
+    }
+}
+
+/// Stop everything there and lock its vault. Returns what it said.
+pub fn lock(base: &Path) -> Result<String> {
+    let mut remote = Remote::load(base);
+    remote.know(base, false)?;
+    let mut ssh = remote.ssh();
+    ssh.args(["-o", "BatchMode=yes", "--", &remote.address]);
+    ssh.arg(remote.command("mandor lock")).stdin(Stdio::null());
+    let out = ssh.output().context("cannot run ssh")?;
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_string();
+    if !out.status.success() {
+        bail!("{} was not locked. {}", remote.address, text(&out.stderr));
+    }
+    Ok(text(&out.stdout))
+}
+
+/// Show it in a new terminal window, so that both can be used side by side. macOS only.
+pub fn window(base: &Path, app: Option<&str>) -> Result<()> {
+    let Some(app) = app.filter(|app| WINDOWS.contains(app)) else {
+        bail!("open a new terminal window yourself, and type there: mandor remote");
+    };
+    let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', r"'\''"));
+    let program = quote(&std::env::current_exe()?);
+    let script = base.join("run/remote.command");
+    let text = format!(
+        "#!/bin/sh\nexport MANDOR_HOME={}\nexec {program} remote\n",
+        quote(base)
+    );
+    fs::write(&script, text)?;
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o700))?;
+    let mut open = Command::new("/usr/bin/open");
+    let out = open.args(["-b", app]).arg(script).output()?;
+    if !out.status.success() {
+        bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_the_address_and_what_is_known() {
+        let base = crate::tests::temp_dir();
+        for bad in ["", "-oProxyCommand=x", "a b", "a\nb"] {
+            assert!(Remote::set(&base, bad).is_err(), "{bad}");
+        }
+        let mut remote = Remote::set(&base, " ana@pc ").unwrap();
+        assert_eq!(remote.address, "ana@pc");
+        remote.windows = Some(true);
+        remote.save(&base).unwrap();
+        assert_eq!(Remote::set(&base, "ana@pc").unwrap(), remote);
+        assert_eq!(Remote::load(&base), remote);
+        assert!(remote.command("mandor").starts_with("wsl --cd ~ env "));
+        let other = Remote::set(&base, "server").unwrap();
+        assert_eq!(other.windows, None);
+        assert_eq!(
+            other.command("mandor lock"),
+            "env MANDOR_REMOTE=1 bash -lc \"mandor lock\""
+        );
+    }
+}

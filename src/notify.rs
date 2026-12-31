@@ -143,7 +143,7 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
 }
 
 /// ID of the terminal app Mandor runs in, set by macOS.
-fn terminal() -> Option<String> {
+pub fn terminal() -> Option<String> {
     let id = std::env::var("__CFBundleIdentifier").ok()?;
     let safe = |c: char| c.is_ascii_alphanumeric() || ".-_".contains(c);
     (!id.is_empty() && !id.starts_with('-') && id.chars().all(safe)).then_some(id)

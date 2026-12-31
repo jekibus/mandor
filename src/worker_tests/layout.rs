@@ -228,7 +228,7 @@ fn working_sessions_stand_out() {
 #[test]
 fn bottom_row_sums_up_all_sessions() {
     let (mut ui, home) = setup();
-    ui.size(170, 24);
+    ui.size(180, 24);
     propose(&mut ui, "one");
     approve(&mut ui);
     ui.shows("●  one job");
@@ -250,7 +250,7 @@ fn bottom_row_sums_up_all_sessions() {
     ui.click("1 needs answer");
     ui.shows("[WORKER]");
     // The buttons matter more on a narrow screen.
-    ui.size(112, 24);
+    ui.size(122, 24);
     ui.hides("stopped by an error");
     ui.shows("[AWAKE]");
     drop(ui);
@@ -258,7 +258,7 @@ fn bottom_row_sums_up_all_sessions() {
     // Mandor is opened again: the news is still there, and opens the worker.
     let mut ui = crate::ui_tests::Ui::empty(&home);
     ui.app.close_popup();
-    ui.size(170, 24);
+    ui.size(180, 24);
     ui.click("○  alfa");
     ui.shows("1 waiting · one stopped by an error");
     ui.click("one stopped by an error");

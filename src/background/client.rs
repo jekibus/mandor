@@ -15,12 +15,13 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use crossterm::terminal::{
-    EnterAlternateScreen, enable_raw_mode, size, supports_keyboard_enhancement,
+    EnterAlternateScreen, SetTitle, enable_raw_mode, size, supports_keyboard_enhancement,
 };
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM, SIGWINCH};
 
 use super::wire::Frame;
 use super::{HOST, INSIDE, is_inside, socket};
+use crate::remote::REMOTE;
 use crate::session::lock;
 use crate::terminal;
 
@@ -46,11 +47,15 @@ pub fn run(base: &Path, args: &[String], guard: Option<File>) -> Result<i32> {
 
     enable_raw_mode()?;
     let enhanced = supports_keyboard_enhancement().unwrap_or(false);
-    let shown = crossterm::execute!(stdout(), EnterAlternateScreen)
+    // On another computer, seen from there.
+    let from_afar = std::env::var_os(REMOTE).is_some();
+    let title = if from_afar { "MANDOR REMOTE" } else { "MANDOR" };
+    let shown = crossterm::execute!(stdout(), EnterAlternateScreen, SetTitle(title))
         .and_then(|()| terminal::prepare(enhanced))
         .map_err(Into::into)
         .and_then(|()| show(stream));
     terminal::restore(enhanced);
+    let _ = crossterm::execute!(stdout(), SetTitle(""));
     // Mouse moves that arrived meanwhile would otherwise be typed into the shell.
     unsafe { libc::tcflush(libc::STDIN_FILENO, libc::TCIFLUSH) };
 
@@ -58,8 +63,9 @@ pub fn run(base: &Path, args: &[String], guard: Option<File>) -> Result<i32> {
         Some(Frame::Ended(code, text)) => (code, String::from_utf8_lossy(&text).into_owned()),
         Some(Frame::Moved) => (0, "Mandor was opened in another terminal.\n".into()),
         Some(_) => {
-            let text = "Mandor keeps working in the background. Type mandor to come back.\n";
-            (0, text.into())
+            let command = if from_afar { "mandor remote" } else { "mandor" };
+            let text = "Mandor keeps working in the background. Type";
+            (0, format!("{text} {command} to come back.\n"))
         }
         None => (
             1,

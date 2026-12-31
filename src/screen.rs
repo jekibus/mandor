@@ -61,7 +61,11 @@ pub fn run(home: &Path, base: &Path, args: &[String]) -> Result<()> {
     } else {
         eprintln!("mandor: these processes have not stopped: {left:?}");
     }
-    result.unwrap_or_else(|_| bail!("mandor stopped because of an internal error"))
+    let unused = result.unwrap_or_else(|_| bail!("mandor stopped because of an internal error"))?;
+    if unused {
+        eprintln!("Mandor stopped and locked the vault, because nobody used it for a while.");
+    }
+    Ok(())
 }
 
 /// Sessions requested through arguments, without the popup.
@@ -89,7 +93,7 @@ fn start(
     specs: &[Spec],
     tracker: &Arc<Mutex<Tracker>>,
     mut signals: Signals,
-) -> Result<()> {
+) -> Result<bool> {
     let (tx, rx) = channel();
     let signal_tx = tx.clone();
     let signal_tracker = tracker.clone();
@@ -196,34 +200,50 @@ fn start(
     event_loop(term, app, &rx, &pending)
 }
 
+/// Keys, clicks, and pasted text. The mouse also reports when it only moves.
+fn by_user(event: &Event) -> bool {
+    use crossterm::event::MouseEventKind::Moved;
+    match event {
+        Event::Key(_) | Event::Paste(_) => true,
+        Event::Mouse(m) => m.kind != Moved,
+        _ => false,
+    }
+}
+
+/// `true` if it ended because nobody used it.
 fn event_loop(
     term: &mut DefaultTerminal,
     mut app: App,
     rx: &Receiver<Msg>,
     pending: &AtomicBool,
-) -> Result<()> {
+) -> Result<bool> {
     let mut dirty = true;
     let mut last = Instant::now() - TICK;
     let mut idle = vault::inside().then(vault::Idle::new);
-    let mut watched = true;
+    let mut touched = true;
+    let mut unused = false;
     while !app.quit {
         if (dirty && last.elapsed() >= FRAME) || last.elapsed() >= TICK {
             pending.store(false, Ordering::Release);
             term.draw(|f| app.draw(f))?;
             last = Instant::now();
             dirty = false;
-            let used = || watched || app.in_use();
-            if idle.as_mut().is_some_and(|idle| idle.over(used(), last)) {
+            let used = std::mem::take(&mut touched) || (idle.is_some() && app.in_use());
+            if idle.as_mut().is_some_and(|idle| idle.over(used, last)) {
                 vault::close_later(true);
+                unused = true;
             }
         }
         let wait = if dirty { FRAME } else { TICK };
         match rx.recv_timeout(wait.saturating_sub(last.elapsed())) {
-            Ok(Msg::Input(event)) => dirty |= app.handle(event),
+            Ok(Msg::Input(event)) => {
+                touched |= by_user(&event);
+                dirty |= app.handle(event);
+            }
             Ok(Msg::Wake) => dirty = true,
             Ok(Msg::Watched(here)) => {
                 app.watched(here);
-                watched = here;
+                touched |= here;
                 if here {
                     // `clear` would ask the terminal for its cursor and wait for the answer.
                     term.resize(Rect::from((Default::default(), term.size()?)))?;
@@ -239,5 +259,5 @@ fn event_loop(
         }
     }
     app.flush();
-    Ok(())
+    Ok(unused)
 }

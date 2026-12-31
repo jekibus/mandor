@@ -36,6 +36,7 @@ mod notifier;
 mod notify;
 mod panel;
 mod process;
+mod remote;
 mod screen;
 mod search;
 mod secrets;
@@ -67,6 +68,7 @@ Usage: mandor [account | sh:command]...
   mandor             open Mandor, or come back to it if it still runs
   mandor me work     open sessions for ~/.claude-me and ~/.claude-work
   mandor job sh:zsh  one Claude session and one shell
+  mandor remote      Mandor on another computer. The first time: mandor remote <user>@<computer>
 
 On Linux, for a shared computer:
   mandor vault       an encrypted home for logins and projects
@@ -100,6 +102,11 @@ fn main() -> Result<()> {
         Some(vault::LOCK) => return vault::close(true),
         Some(vault::LOCK_UNUSED) => return vault::close(false),
         _ => {}
+    }
+    if args.first().is_some_and(|a| a == "remote") {
+        let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+        let base = std::env::var_os("MANDOR_HOME").map_or(home.join(".mandor"), PathBuf::from);
+        std::process::exit(remote::open(&base, args.get(1).map(String::as_str))?);
     }
     let background = [background::HOST, background::SCREEN];
     let new = !args

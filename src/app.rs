@@ -24,6 +24,7 @@ mod merge;
 mod mouse;
 mod new_issue;
 mod popup;
+mod remote;
 mod rows;
 mod start;
 mod summary;
@@ -205,6 +206,7 @@ impl App {
             (!self.waiting().is_empty(), Action::Inbox),
             (!self.store.muted(), Action::Alerts),
             (self.store.awake(), Action::Awake),
+            (shown(|p| matches!(p, Popup::Remote(_))), Action::Remote),
             (shown(|p| matches!(p, Popup::Workers(_))), Action::Workers),
         ];
         states.into_iter().filter(|s| s.0).map(|s| s.1).collect()
@@ -228,6 +230,7 @@ impl App {
             Action::Workers => self.open_manager(),
             Action::Alerts => self.toggle_alerts(),
             Action::Awake => self.toggle_awake(),
+            Action::Remote => self.open_remote(),
             Action::Quit
                 if self.count_terminals() > 0
                     || !self.git.running.is_empty()
@@ -249,6 +252,7 @@ impl App {
                 Some(Popup::Form(form)) => form.paste(&text),
                 Some(Popup::Ask(ask)) => ask.paste(&text),
                 Some(Popup::Git(popup)) => popup.paste(&text),
+                Some(Popup::Remote(popup)) => popup.paste(&text),
                 Some(_) => {}
                 None => self.center_paste(&text),
             },

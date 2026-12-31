@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5 - 2026-12-31
+
+### Added
+- `mandor remote` shows Mandor from another computer, in its own window next to the local one.
+- If the connection is lost, it connects again by itself. Work there goes on.
+- On a Mac: `[REMOTE]` opens that window, or stops everything there and locks the vault.
+
+### Changed
+- The vault also locks after 1 hour without you, when a window with Mandor is still open.
+
 ## 0.1.4 - 2026-12-31
 
 ### Added
