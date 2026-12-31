@@ -144,6 +144,7 @@
 - [x] `[APPROVE ALL]` in the Inbox list for commits, checks, commands, and changes on GitHub. Pushes, PRs, releases, new workers, and command starts stay one by one
 - [x] `[DEL]` on a leader also deletes its Claude conversations in all accounts
 - [x] `mandor remote share` adds sites, `share off <site>` removes one
+- [ ] `mandor remote`: no empty lines above the prompt after a normal quit. Keep the room for errors only
 - [ ] Try a worker's result before the commit: run its code on another port, approved every time
 - [ ] Remove or change a RUN command with a button, without the leader
 - [x] Images and PDFs: show `OPENING` until the Mac says that the file is open
@@ -154,3 +155,12 @@
 - [x] `[OVERWRITE]` and `[RELOAD]` when the edited file was also changed by Claude
 - [ ] Editor: multi-cursor, autocomplete, find in file, and automatic formatting
 - [x] README and MIT license for the public repo
+
+## Next release (0.3.3)
+Published only when all of it is done. For 2 to 4 the user sees the design first.
+1. No empty lines after quitting `mandor remote`
+2. Try a worker's result on another port before the commit
+3. Leaders read a database with an account that can only read
+4. Leaders call an API on `localhost`, only on approved ports
+5. Split the changes in one file over several commits
+6. Stash, delete branch, and rebase from the git menu
