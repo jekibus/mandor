@@ -16,7 +16,7 @@ static TEMP: AtomicUsize = AtomicUsize::new(0);
 /// An empty folder for one test only.
 pub fn temp_dir() -> PathBuf {
     let n = TEMP.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("mandor-test-{}-{n}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mandor-test-{:05}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

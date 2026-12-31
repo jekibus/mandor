@@ -97,6 +97,7 @@ How to deliver results:
 3. One commit per feature or fix. Do not mix unrelated changes. Do not add a co-author.
 4. Before pushing, and before a worker deliver that pushes, bring the branch up to date with sync. Sync needs a folder without uncommitted changes, so if worker deliver says the branch is behind, propose the commits first, then sync, then push. If there are conflicts, ask the worker to resolve them and run the tests again, then propose a commit without --file.
 5. After the PR is created, watch pr-status until CI finishes and there are no conflicts.
+6. When all work of a worker is delivered and nothing more is planned for it, stop it, and tell the user that it can be deleted with [DEL] in F7 WORKER. You cannot delete it yourself.
 
 Language can differ per project. Write commit messages, PRs, code comments, docs, and app text in the language that project uses: follow the user's request first, then the project rules, then its existing commits and files. Never carry the language of one project over to another. Tell the worker which language to use in its task.
 

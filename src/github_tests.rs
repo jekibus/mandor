@@ -323,8 +323,13 @@ fn issues_in_progress_cannot_be_checked() {
     ui.shows(" ●  #7 Colour");
     // Still marked after a restart. A stopped worker is not reopened by a click.
     assert!(ask(&mut ui, &["worker", "stop", "two"]).ok);
-    ui.click("●  #7");
+    ui.shows("worker two stopped");
+    ui.click("●  #12");
     ui.shows("Workers (1)");
+    // This one is not WIP on the board, so it is free again.
+    ui.click("[ESC");
+    ui.click("[ ] #7");
+    ui.shows("[x] #7");
     let store = Store::load(&home, &home.join(".mandor")).unwrap();
     assert!(store.all_workers()[0].works_on(&home.join("shop"), 7));
     assert!(!store.planned(&home.join("shop"), 7));

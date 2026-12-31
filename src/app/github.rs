@@ -180,11 +180,23 @@ impl App {
         self.current().toggle(number);
     }
 
-    /// Workers for this issue, including those still waiting for approval, of all leaders.
+    /// Workers for this issue, of all leaders, with those that are open or proposed first. Once a
+    /// worker stopped, only the board knows whether the work goes on.
     fn issue_owners(&self, project: &Path, number: u64) -> Vec<&Worker> {
+        let list = self.github.lists.get(&(project.into(), Kind::Issues));
+        let goes_on = list.is_none_or(|l| l.in_progress(number));
         let saved = self.store.all_workers().iter();
         let all = saved.chain(self.proposed());
-        all.filter(|w| w.works_on(project, number)).collect()
+        let mut all: Vec<_> = all.filter(|w| w.works_on(project, number)).collect();
+        all.retain(|w| goes_on || self.is_active(w));
+        all.sort_by_key(|w| !self.is_active(w));
+        all
+    }
+
+    /// Open, or waiting for approval.
+    fn is_active(&self, worker: &Worker) -> bool {
+        let id = &worker.session_id;
+        self.session_of(worker).is_some() || self.proposed().any(|p| p.session_id == *id)
     }
 
     fn marks(&self, (project, kind): &Page) -> HashMap<u64, Mark> {
@@ -194,8 +206,14 @@ impl App {
             let number = item.number;
             let owners = self.issue_owners(project, number);
             let mark = match owners.first() {
-                Some(w) if owners.len() == 1 => Mark::Worker(w.name.clone()),
-                Some(w) => Mark::Worker(format!("{} +{}", w.name, owners.len() - 1)),
+                Some(w) => {
+                    let more = match owners.len() {
+                        1 => String::new(),
+                        count => format!(" +{}", count - 1),
+                    };
+                    let state = if self.is_active(w) { "" } else { " stopped" };
+                    Mark::Worker(format!("{}{more}{state}", w.name))
+                }
                 None if self.store.planned(project, number) => Mark::Planned,
                 None => return None,
             };

@@ -84,6 +84,21 @@ impl List {
         self.items().iter().filter(|i| self.locked(i)).collect()
     }
 
+    /// Whether the board says that this issue is in progress. Without a board nobody knows, so then
+    /// it is.
+    pub fn in_progress(&self, number: u64) -> bool {
+        let item = self.items().iter().find(|i| i.number == number);
+        match item.map(|i| &i.status) {
+            Some(Some((text, _))) => {
+                let text = text.to_lowercase();
+                ["wip", "progress", "doing"]
+                    .iter()
+                    .any(|n| text.contains(n))
+            }
+            _ => !self.items().iter().any(|i| i.status.is_some()),
+        }
+    }
+
     /// The other issues to show, and how many more match. Checked ones are always shown, so that
     /// nothing hidden is sent to the leader.
     pub fn page(&self) -> (Vec<&Item>, usize) {

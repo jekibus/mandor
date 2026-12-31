@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2 - 2026-12-31
+
+### Changed
+- Leaders tell you when a finished worker can be deleted.
+
+### Fixed
+- IN PROGRESS no longer lists issues of a stopped worker, unless they are still WIP on the board.
+
 ## 0.3.1 - 2026-12-31
 
 ### Added

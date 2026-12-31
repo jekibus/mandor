@@ -63,6 +63,7 @@
 - [x] `issue images`: leaders see the pictures of an issue or PR
 - [ ] PR reviews with comments on single lines
 - [ ] Try `pr rerun` on real failed CI, and a real `--reviewer`
+- [x] `IN PROGRESS` leaves out issues of a stopped worker that are not WIP on the board, so that finished ones can be checked again
 - [ ] Closed issues and PRs in the right column
 - [x] `[GIT]` and `[FILE]` tabs in the right column: changes, file tree, coloured file contents, and diffs below the terminal
 - [x] Images and PDFs open in their Mac app with `open`. Other binary files do not, because `open` can start programs
