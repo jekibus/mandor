@@ -27,6 +27,8 @@ pub enum Click {
     Report,
     /// Start or stop this command of this project.
     Run(PathBuf, String),
+    /// Show all commands, or only some of them.
+    Runs,
     /// Open its tab.
     ShowRun(PathBuf, String),
 }
@@ -71,10 +73,6 @@ impl Page {
         }
     }
 
-    pub fn rows(&self) -> usize {
-        self.rows.len()
-    }
-
     pub fn line(&mut self, line: impl Into<Line<'static>>) {
         self.rows.push(line.into().into());
     }
@@ -92,6 +90,15 @@ impl Page {
             self.line("");
         }
         self.line(Line::styled(text.to_string(), Style::new().dim()));
+    }
+
+    /// The title of a part that can show more or less.
+    pub fn fold(&mut self, text: &str, button: &'static str) {
+        self.title(text);
+        if let Some(row) = self.rows.last_mut() {
+            row.button = Some(button);
+            row.click = Some(Click::Runs);
+        }
     }
 
     /// `text` with a button behind it. The whole line can be clicked.

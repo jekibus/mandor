@@ -2,6 +2,7 @@
 
 use anyhow::Result;
 
+use super::center::key;
 use super::{App, Popup};
 use crate::files::Mode;
 use crate::search::{self, Entry, Kind, Target};
@@ -175,7 +176,8 @@ impl App {
     pub(super) fn reopen(&mut self, i: usize) {
         let name = self.sessions[i].leader.clone();
         let worker = self.sessions[i].worker.clone();
-        self.close_session(i);
+        // Its commands keep running, because it comes right back.
+        self.remove_session(i);
         if let Some(worker) = worker.and_then(|id| self.store.worker_by_id(&id).cloned()) {
             match self.open_worker(&worker) {
                 Ok(()) => self.active = self.sessions.len() - 1,
@@ -187,8 +189,14 @@ impl App {
         }
     }
 
-    /// Close a stopped session. Its leader returns to the list of old leaders.
+    /// Close a stopped session and the commands it runs. Its leader returns to the list of old
+    /// leaders.
     pub(super) fn close_session(&mut self, i: usize) {
+        self.stop_runs_of(&key(&self.sessions[i]));
+        self.remove_session(i);
+    }
+
+    fn remove_session(&mut self, i: usize) {
         let session = self.sessions.remove(i);
         if let Some(id) = &session.worker {
             self.mark_closed(id, true);

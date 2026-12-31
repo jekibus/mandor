@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4 - 2026-12-31
+
+### Changed
+- Closing a leader also stops the commands it runs, such as a dev server. It says which ones first.
+- RUN in `[DETAILS]` lists running commands first, and long lists end with `[MORE]`.
+
 ## 0.2.3 - 2026-12-31
 
 ### Added

@@ -129,6 +129,8 @@
 - [x] Commands of a project (`mandor run`): approved once or every time, started by leaders or with RUN in `[DETAILS]`, output in a tab
 - [ ] Leaders: call an API on `localhost`, only on ports the user approved
 - [ ] Leaders: read a database with an account that can only read
+- [x] RUN lists running commands first, shows at most 6 before `[MORE]`, and ignores clicks for 1 second after lines moved
+- [x] Closing a leader stops the commands it runs, with everything they started, and names them in the question
 - [ ] Try a worker's result before the commit: run its code on another port, approved every time
 - [ ] Remove or change a RUN command with a button, without the leader
 - [x] Images and PDFs: show `OPENING` until the Mac says that the file is open

@@ -1,5 +1,6 @@
 //! Runs the approved commands of a project in their own tabs, for leaders and with the RUN buttons.
 
+mod list;
 mod propose;
 
 use std::path::{Path, PathBuf};
@@ -7,6 +8,7 @@ use std::sync::mpsc::Sender;
 
 use anyhow::{Context, Result, anyhow, bail};
 
+pub(super) use self::list::RunList;
 use super::center::{key, parts};
 use super::inbox::Step;
 use super::jobs::respond;
@@ -228,6 +230,24 @@ impl App {
                 then(app, result);
             },
         );
+    }
+
+    /// Commands that still run in the tabs of this session.
+    pub(super) fn runs_of(&self, key: &str) -> Vec<(u64, String)> {
+        let terms = self.center.desks.get(key).into_iter();
+        let terms = terms.flat_map(|desk| desk.terms());
+        let runs = terms.filter(|t| t.run.is_some() && t.session.alive());
+        runs.map(|t| (t.id, t.name.clone())).collect()
+    }
+
+    pub(super) fn stop_runs_of(&mut self, key: &str) {
+        for (id, _) in self.runs_of(key) {
+            self.end_run(id, |app, result| {
+                if let Err(e) = result {
+                    app.notice(&e);
+                }
+            });
+        }
     }
 
     /// Tell leaders about commands that ended by themselves.

@@ -44,6 +44,11 @@ impl App {
         if s.worker.is_some() {
             lines.push("Open it again with [F7 WORKER].".into());
         }
+        let runs = self.runs_of(wanted);
+        if !runs.is_empty() {
+            let names: Vec<_> = runs.into_iter().map(|(_, name)| name).collect();
+            lines.push(format!("Its commands that stop too: {}.", names.join(", ")));
+        }
         let terminals = self.terminals_of(wanted);
         if terminals > 0 {
             lines.push(format!("Its terminals that keep running: {terminals}."));

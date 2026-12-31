@@ -113,8 +113,10 @@ impl App {
         }
     }
 
+    /// Without the commands of a leader, which stop with it.
     pub(super) fn terminals_of(&self, key: &str) -> usize {
-        self.center.desks.get(key).map_or(0, alive)
+        let all = self.center.desks.get(key).map_or(0, alive);
+        all.saturating_sub(self.runs_of(key).len())
     }
 
     pub(super) fn count_terminals(&self) -> usize {

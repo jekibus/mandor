@@ -2,6 +2,8 @@
 
 use std::fs;
 
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+
 use super::{approve, ask, setup, wait};
 use crate::store::Store;
 use crate::ui_tests::Ui;
@@ -135,4 +137,77 @@ fn service_with_buttons() {
     // The name opens its output.
     ui.click_in("[START]", "dev");
     ui.shows("ready");
+}
+
+#[test]
+fn closing_the_leader_stops_its_commands() {
+    let (mut ui, home) = setup();
+    let command = "sleep 300 & echo $! > .env.pid; echo ready; wait";
+    set(&mut ui, "dev", command, &["--service"]);
+    approve(&mut ui);
+    news(&mut ui);
+    assert!(run(&mut ui, "start", "dev").ok);
+    wait("ready", || {
+        run(&mut ui, "log", "dev").text.contains("ready")
+    });
+    let pid = fs::read_to_string(home.join("shop/.env.pid")).unwrap();
+    let pid: i32 = pid.trim().parse().unwrap();
+    let alive = || unsafe { libc::kill(pid, 0) } == 0;
+    // Claude had a problem and comes right back, so it keeps running.
+    let interrupt = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    ui.app.handle(Event::Key(interrupt));
+    ui.click_when("[ENTER REOPEN");
+    ui.shows("●  alfa job");
+    assert!(list(&mut ui).contains("[running]") && alive());
+    // A terminal of the user is not part of it.
+    ui.click("[+]");
+    ui.click("[TERMINAL]");
+    ui.shows("[TERM 1 x]");
+    ui.click_below("●  alfa", "[CLOSE]");
+    ui.shows("Its commands that stop too: dev.");
+    ui.shows("Its terminals that keep running: 1.");
+    assert!(alive());
+    ui.click("[Y CLOSE]");
+    ui.shows("○  alfa");
+    wait("its child stopped too", || {
+        ui.screen();
+        !alive()
+    });
+    ui.click("○  alfa");
+    ui.shows("●  alfa job");
+    ui.shows("[TERM 1 x]");
+    assert!(!list(&mut ui).contains("[running]"));
+}
+
+#[test]
+fn running_commands_come_first() {
+    let (mut ui, _) = setup();
+    for i in 1..8 {
+        set(&mut ui, &format!("job{i}"), "sleep 300", &["--service"]);
+        approve(&mut ui);
+        news(&mut ui);
+    }
+    ui.size(150, 50);
+    ui.click_when("[DETAILS]");
+    ui.shows("RUN 6 of 7");
+    ui.hides("job7");
+    ui.click_in("RUN 6 of 7", "[MORE]");
+    ui.shows("○ job7");
+    let row = |ui: &mut Ui, text: &str| ui.screen().lines().position(|l| l.contains(text));
+    let first = row(&mut ui, "○ job1");
+    let (seven, six) = (row(&mut ui, "○ job7"), row(&mut ui, "○ job6"));
+    ui.click_in("○ job7", "[START]");
+    wait("on top", || row(&mut ui, "● job7   ") == first);
+    // Another command is now where the user clicked, and a second click does not start it.
+    assert_eq!(row(&mut ui, "○ job6"), seven);
+    ui.click_in("○ job6", "[START]");
+    ui.shows("○ job6");
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    ui.shows("○ job6");
+    ui.click("[LESS]");
+    ui.shows("● job7   ");
+    ui.hides("job6");
+    ui.click_in("● job7   ", "[STOP]");
+    wait("back in its order", || row(&mut ui, "○ job6") == six);
+    ui.hides("○ job7   ");
 }
