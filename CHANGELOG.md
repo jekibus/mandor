@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.5 - unreleased
+## 0.3.5 - 2026-12-31
 
 ### Added
 - `[RENAME]` in `[DETAILS]` gives a leader another name, also while it works.

@@ -170,7 +170,7 @@
 - [x] `run set --worker`: a command that is only for one worker is removed together with it
 - [x] Every stopped worker stays below its leader with `[OPEN]` and `[DEL]`; at most 3, the rest behind `[MORE]`
 
-## Next release
+## Released in 0.3.5
 - [x] `mandor remote` to Windows runs on its own screen, so its empty lines never reach the terminal. Last words and errors are printed after it
 - [x] `[RENAME]` in `[DETAILS]`: another name for a leader. Its folder keeps the old one, because Claude finds conversations by folder
 
