@@ -72,6 +72,7 @@ impl App {
                 _ => bail!("unknown command"),
             };
             Ok(Proposal {
+                leader: String::new(),
                 at: crate::text::now(),
                 worker: w,
                 step,

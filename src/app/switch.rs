@@ -102,7 +102,7 @@ impl App {
         };
         w.account = new;
         let who = match leader {
-            true => format!("Leader {}", w.leader),
+            true => format!("Leader {}", self.store.leader_title(&w.leader)),
             false => format!("Worker {}", w.name),
         };
         let mut text = match stopped {
@@ -125,6 +125,7 @@ Its first choice is Exit, so do not just press Enter. It may ask to trust the fo
         }
         text += &format!("\nThe old conversation stays on {old}.");
         let proposal = Proposal {
+            leader: String::new(),
             at: crate::text::now(),
             worker: w,
             step: Step::Switch { stopped },

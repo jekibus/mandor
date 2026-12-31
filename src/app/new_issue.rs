@@ -46,6 +46,7 @@ impl App {
             bail!("an issue with this title is already waiting for the user's approval");
         }
         self.add_proposal(Proposal {
+            leader: String::new(),
             at: crate::text::now(),
             // Does not belong to any worker.
             worker: Worker {

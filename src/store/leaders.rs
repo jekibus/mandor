@@ -11,10 +11,36 @@ use crate::claude;
 use crate::session::Spec;
 use crate::text::{folder_name, now};
 
+/// The longest name the user can give.
+const TITLE: usize = 40;
+
 impl Store {
     pub fn leader_account(&self, name: &str) -> Option<String> {
         let mut all = self.config.leaders.iter();
         all.find(|l| l.name == name).map(|l| l.account.clone())
+    }
+
+    /// The name the user sees for this leader.
+    pub fn leader_title(&self, name: &str) -> String {
+        let found = self.config.leaders.iter().find(|l| l.name == name);
+        found.map_or(name, Leader::title).to_string()
+    }
+
+    /// Only for the user. Its folder keeps the old name, because Claude finds a conversation by its
+    /// folder. An empty title brings back the first name.
+    pub fn rename_leader(&mut self, name: &str, title: &str) -> Result<()> {
+        let title = title.trim();
+        if title.chars().count() > TITLE {
+            bail!("at most {TITLE} letters");
+        }
+        let mut others = self.config.leaders.iter().filter(|l| l.name != name);
+        if others.any(|l| l.title() == title || l.name == title) {
+            bail!("another leader has this name");
+        }
+        let found = self.config.leaders.iter_mut().find(|l| l.name == name);
+        let leader = found.context("unknown leader")?;
+        leader.title = (!title.is_empty() && title != name).then(|| title.to_string());
+        self.save()
     }
 
     /// Save the new account for a worker, or for its leader if the worker name is empty.
@@ -50,6 +76,7 @@ impl Store {
         let projects = choices.projects.iter().filter(|p| p.enabled);
         let leader = Leader {
             name: self.create_leader_dir(name)?,
+            title: None,
             account: choices.leader_account.clone(),
             session_id: uuid::Uuid::new_v4().to_string(),
             projects: projects.cloned().collect(),
@@ -90,6 +117,7 @@ impl Store {
     pub fn delete_leader(&mut self, name: &str) -> Result<Vec<PathBuf>> {
         let count = self.workers(name).len();
         if count > 0 {
+            let name = self.leader_title(name);
             bail!("{name} still has workers: {count}. Delete them first in F7 WORKER.");
         }
         let dir = self.leader_dir(name);
@@ -141,7 +169,8 @@ impl Store {
                 1 => wanted.clone(),
                 n => format!("{wanted}-{n}"),
             };
-            if self.config.leaders.iter().any(|l| l.name == name) {
+            let mut all = self.config.leaders.iter();
+            if all.any(|l| l.name == name || l.title() == name) {
                 continue;
             }
             match fs::create_dir(self.leader_dir(&name)) {

@@ -74,12 +74,17 @@ impl App {
         let (who, leader, plan) = match asked {
             Some(q) => {
                 let worker = self.store.worker_by_id(&q.worker);
-                let who = worker.map_or(&q.leader, |w| &w.name);
+                let title = || self.store.leader_title(&q.leader);
+                let who = worker.map_or_else(title, |w| w.name.clone());
                 (who, &q.leader, q.input["plan"].as_str()?)
             }
             None => {
                 let plan = self.phone.plans.iter().find(|p| p.id == id)?;
-                (&plan.leader, &plan.leader, plan.text.as_str())
+                (
+                    self.store.leader_title(&plan.leader),
+                    &plan.leader,
+                    plan.text.as_str(),
+                )
             }
         };
         let projects = self.store.projects(leader);
@@ -158,7 +163,7 @@ impl App {
         for leader in lost {
             let text = lang.fill(
                 "{} did not get your answer. Look at the computer.",
-                &[&leader],
+                &[&self.store.leader_title(&leader)],
             );
             self.phone.say(&self.store.projects(&leader), &text);
         }

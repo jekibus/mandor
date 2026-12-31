@@ -77,16 +77,16 @@ fn head(p: &Proposal) -> String {
     let w = &p.worker;
     let project = w.project.display();
     if p.about_leader() {
-        return format!("Leader   {}", w.leader);
+        return format!("Leader   {}", p.leader);
     }
     // A proposal for a project, not from a worker.
     if w.name.is_empty() {
-        return format!("Project  {project}\nLeader   {}", w.leader);
+        return format!("Project  {project}\nLeader   {}", p.leader);
     }
     if p.creates_git() {
         return format!(
             "Project  {project}\nWorker   {}\nLeader   {}",
-            w.name, w.leader
+            w.name, p.leader
         );
     }
     let base = match p.bases() {
@@ -98,7 +98,7 @@ fn head(p: &Proposal) -> String {
         w.name,
         w.account,
         w.branch_label(),
-        w.leader
+        p.leader
     )
 }
 

@@ -30,6 +30,8 @@ pub enum Click {
     Run(PathBuf, String),
     /// Remove this command.
     DeleteRun(PathBuf, String),
+    /// Give this leader another name.
+    Rename,
     /// Show all commands, or only some of them.
     Runs,
     /// Open its tab.
@@ -83,6 +85,17 @@ impl Page {
         let style = style.into();
         for text in wrap(text, self.width) {
             self.line(Line::styled(text, style));
+        }
+    }
+
+    /// The name of a leader, with a button on its first line.
+    pub fn name(&mut self, text: &str, button: &'static str, click: Click) {
+        let first = self.rows.len();
+        for text in wrap(text, self.width.saturating_sub(button.len() + 1)) {
+            self.line(Line::styled(text, Style::new().bold()));
+        }
+        if let Some(row) = self.rows.get_mut(first) {
+            row.buttons = vec![(button, Some(click))];
         }
     }
 

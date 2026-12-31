@@ -98,6 +98,7 @@ Inbox to create it. If they agree, Mandor proposes worker {name} by itself, so d
                     ),
                 };
                 app.add_proposal(Proposal {
+                    leader: String::new(),
                     at: crate::text::now(),
                     worker,
                     step,
@@ -169,7 +170,7 @@ Inbox to create it. If they agree, Mandor proposes worker {name} by itself, so d
             Some(w) => bail!(
                 "worker {} of leader {} already has branch {branch}, use `worker send` instead",
                 w.name,
-                w.leader
+                self.store.leader_title(&w.leader)
             ),
             None => Ok(()),
         }
@@ -197,6 +198,7 @@ Inbox to create it. If they agree, Mandor proposes worker {name} by itself, so d
                 let text = format!("Worker {} is waiting for the user's approval.", worker.name);
                 let note = note(&head);
                 app.add_proposal(Proposal {
+                    leader: String::new(),
                     at: crate::text::now(),
                     worker: Worker {
                         base: Some(head.base),

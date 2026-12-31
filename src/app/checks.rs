@@ -227,6 +227,7 @@ there, and has no internet.\n\nCurrent check: {old}"
             None => format!("!! Stop checking commits in this project.\n\nCurrent check: {old}"),
         };
         self.add_proposal(Proposal {
+            leader: String::new(),
             at: crate::text::now(),
             // Does not belong to any worker.
             worker: Worker {

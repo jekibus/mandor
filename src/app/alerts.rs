@@ -12,12 +12,9 @@ impl App {
     pub(super) fn add_proposal(&mut self, p: Proposal) {
         let kind = Kind::Proposal(p.title());
         let w = &p.worker;
-        let who = if w.name.is_empty() {
-            &w.leader
-        } else {
-            &w.name
-        };
-        self.alerts.add(kind, &w.leader, who, Place::Inbox);
+        let leader = self.store.leader_title(&w.leader);
+        let who = if w.name.is_empty() { &leader } else { &w.name };
+        self.alerts.add(kind, &leader, who, Place::Inbox);
         self.inbox.push(p);
     }
 
@@ -150,20 +147,21 @@ impl App {
             s.heard(event);
         }
         let place = Place::Leader(leader.into());
+        let title = &self.store.leader_title(leader);
         match event {
             "Stop" => {
-                self.finished(leader, place.clone());
+                self.finished(title, place.clone());
                 self.phone_finished(leader);
-                self.alerts.add(Kind::Done, leader, leader, place);
+                self.alerts.add(Kind::Done, title, title, place);
             }
             "StopFailure" => {
-                self.add_news(format!("{leader} stopped by an error"), true, place.clone());
+                self.add_news(format!("{title} stopped by an error"), true, place.clone());
                 let account = self.store.leader_account(leader).unwrap_or_default();
                 if !self.failed(leader_as_worker(leader), &account, text) {
-                    self.alerts.add(Kind::Question, leader, leader, place);
+                    self.alerts.add(Kind::Question, title, title, place);
                 }
             }
-            "Notification" => self.alerts.add(Kind::Question, leader, leader, place),
+            "Notification" => self.alerts.add(Kind::Question, title, title, place),
             _ => {}
         }
     }

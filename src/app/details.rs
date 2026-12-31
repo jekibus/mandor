@@ -96,7 +96,10 @@ impl App {
     fn about_session(&self, page: &mut Page) {
         let s = &self.sessions[self.active];
         let status = Status::of(s);
-        page.text(&s.name, Style::new().bold());
+        match s.leader {
+            Some(_) => page.name(&s.name, "[RENAME]", Click::Rename),
+            None => page.text(&s.name, Style::new().bold()),
+        }
         page.text(&status.text(page.width), status.style());
         page.text(&s.info().title, Style::new());
     }
@@ -268,6 +271,7 @@ impl App {
                 Some(Click::Worker(id)) => self.open_owner(&id),
                 // Swallowed, because the lines just moved under the mouse.
                 Some(Click::Run(..) | Click::ShowRun(..)) if !self.details.runs.settled() => {}
+                Some(Click::Rename) => self.ask_rename(),
                 Some(Click::Runs) => self.details.runs.toggle(),
                 Some(Click::Run(project, name)) => self.toggle_run(&project, &name),
                 Some(Click::DeleteRun(project, name)) => self.ask_delete_run(&project, &name),

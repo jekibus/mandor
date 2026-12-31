@@ -280,15 +280,15 @@ starting, or its screen has a question or unsent text from the user."
                 };
                 if !offered {
                     let place = Place::Worker(id.into());
-                    let (leader, name) = (&worker.leader, &worker.name);
-                    self.alerts.add(Kind::Question, leader, name, place);
+                    let leader = &self.store.leader_title(&worker.leader);
+                    self.alerts.add(Kind::Question, leader, &worker.name, place);
                 }
                 self.tell(&worker, format!("Stopped by an error: {text}{next}"));
             }
             "Notification" => {
-                let (leader, name) = (&worker.leader, &worker.name);
+                let leader = &self.store.leader_title(&worker.leader);
                 let place = Place::Worker(id.into());
-                self.alerts.add(Kind::Question, leader, name, place);
+                self.alerts.add(Kind::Question, leader, &worker.name, place);
                 self.tell(&worker, format!("Needs the user's answer: {text}"));
             }
             _ => report.0 = WORKING.into(),

@@ -11,6 +11,7 @@ use ratatui::layout::{Position, Rect};
 use super::App;
 use super::manage::warning;
 use super::merge::MergePopup;
+use super::rename::Rename;
 use crate::bar::Action;
 use crate::cleanup::State;
 use crate::details::Report;
@@ -46,6 +47,7 @@ pub enum Popup {
     DeleteWorker(Box<(Worker, State)>, Buttons),
     /// A command under RUN to remove, and its project.
     DeleteRun(Box<(PathBuf, Run)>, Buttons),
+    Rename(Box<Rename>),
     /// Name of the leader to delete.
     Delete(String, Buttons),
     /// A terminal that is still running something.
@@ -198,12 +200,18 @@ impl App {
                     if unsaved > 0 {
                         text += &format!("\nUnsaved files that will be LOST: {unsaved}.");
                     }
-                    *buttons = view::confirm(f, &format!(" Delete {name}? "), &text, "[Y DEL]");
+                    *buttons = view::confirm(
+                        f,
+                        &format!(" Delete {}? ", self.store.leader_title(name)),
+                        &text,
+                        "[Y DEL]",
+                    );
                 }
                 Popup::CloseTerm(_, buttons) => {
                     let text = "A program is still running in it and will be stopped.";
                     *buttons = view::confirm(f, " Close this terminal? ", text, "[Y CLOSE]");
                 }
+                Popup::Rename(rename) => rename.draw(f),
                 Popup::Remote(popup) => popup.draw(f),
                 Popup::Phone(popup) => popup.draw(f, &phone.0, &phone.1, paused),
                 Popup::Merge(popup) => popup.draw(f),
@@ -241,6 +249,10 @@ impl App {
             (Some(Popup::Ask(ask)), _) => {
                 let choice = ask.on_key(k);
                 self.answered(choice);
+            }
+            (Some(Popup::Rename(rename)), _) => {
+                let choice = rename.on_key(k);
+                self.renamed(choice);
             }
             (Some(Popup::Git(popup)), _) => {
                 let answer = popup.on_key(k);
@@ -348,6 +360,10 @@ impl App {
             Some(Popup::Phone(popup)) => {
                 let choice = popup.on_mouse(m);
                 self.phone_chosen(choice);
+            }
+            Some(Popup::Rename(rename)) => {
+                let choice = rename.click(pos).filter(|_| down);
+                self.renamed(choice);
             }
             Some(Popup::Ask(ask)) => {
                 let choice = ask.click(pos).filter(|_| down);

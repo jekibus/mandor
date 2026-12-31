@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use crossterm::event::{Event, KeyCode};
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 
 use super::{approve, ask, git, propose, setup};
 use crate::store::Store;
@@ -257,4 +257,58 @@ fn deletes_a_stopped_worker_with_its_commands() {
     });
     assert!(list(&mut ui).contains("dev"));
     ui.hides("one job");
+}
+
+#[test]
+fn renames_a_leader_while_it_works() {
+    let (mut ui, home) = setup();
+    ui.size(150, 50);
+    let typed = |ui: &mut Ui, text: &str| {
+        ui.click_when("[RENAME]");
+        ui.app.handle(Event::Key(KeyEvent::new(
+            KeyCode::Char('u'),
+            KeyModifiers::CONTROL,
+        )));
+        ui.app.handle(Event::Paste(text.into()));
+        ui.click("[ENTER SAVE]");
+    };
+    ui.click_when("[DETAILS]");
+    propose(&mut ui, "one");
+    typed(&mut ui, "Cutoff fix");
+    ui.shows("●  Cutoff fix job");
+    // Also in what was already waiting. The leader itself still works under its first name.
+    ui.click("INBOX]");
+    ui.shows("Leader   Cutoff fix");
+    ui.click("[Y APPROVE]");
+    ui.shows("●  one job");
+    assert!(ask(&mut ui, &["worker", "list"]).text.contains("one"));
+    let news = "stopped here";
+    ask(&mut ui, &["hook", "", "StopFailure", news]);
+
+    let mut store = Store::load(&home, &home.join(".mandor")).unwrap();
+    assert_eq!(store.workers("alfa").len(), 1);
+    assert!(store.leader_dir("alfa").is_dir());
+    let spec = store.resume_leader("alfa").unwrap();
+    assert!(spec.cwd.ends_with("leaders/alfa") && spec.name == "Cutoff fix job");
+    // A new leader cannot take its name, and it cannot take that of another.
+    let choices = store.choices().clone();
+    assert_eq!(
+        store
+            .new_leader("Cutoff-fix", choices)
+            .unwrap()
+            .leader
+            .unwrap(),
+        "Cutoff-fix"
+    );
+    assert!(store.rename_leader("alfa", "Cutoff-fix").is_err());
+    assert!(store.rename_leader("alfa", &"x".repeat(41)).is_err());
+
+    // Closed, it keeps the name. Empty brings back the first one.
+    ui.click_below("●  Cutoff fix", "[CLOSE]");
+    ui.shows("Close Cutoff fix job?");
+    ui.click("[Y CLOSE]");
+    ui.click_when("○  Cutoff fix");
+    ui.shows("●  Cutoff fix job");
+    typed(&mut ui, "");
+    ui.shows("●  alfa job");
 }

@@ -34,7 +34,11 @@ pub struct Project {
 /// Leaders that were created, kept so that their conversation can be resumed.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Leader {
+    /// Also the name of its folder, so it never changes.
     pub name: String,
+    /// The name the user gave it later.
+    #[serde(default)]
+    pub title: Option<String>,
     pub account: String,
     pub session_id: String,
     pub projects: Vec<Project>,
@@ -45,6 +49,13 @@ pub struct Leader {
     /// Last opened, in seconds since 1970.
     #[serde(default)]
     pub opened_at: u64,
+}
+
+impl Leader {
+    /// The name the user sees.
+    pub fn title(&self) -> &str {
+        self.title.as_ref().unwrap_or(&self.name)
+    }
 }
 
 /// Choices in the new leader popup.

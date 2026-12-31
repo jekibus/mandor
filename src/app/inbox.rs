@@ -63,6 +63,8 @@ impl Step {
 
 pub struct Proposal {
     pub worker: Worker,
+    /// The name the user sees for its leader. Filled in before it is shown.
+    pub leader: String,
     pub step: Step,
     /// A note from Mandor, always above `text`.
     pub note: String,
@@ -86,7 +88,7 @@ impl Proposal {
     /// Worker name, or the leader if it is not from a worker.
     pub fn owner(&self) -> &str {
         match self.worker.name.as_str() {
-            "" => &self.worker.leader,
+            "" => &self.leader,
             name => name,
         }
     }
@@ -207,7 +209,10 @@ impl App {
         let w = p.worker.clone();
         let long = sends || matches!(p.step, Step::Sync | Step::Issue(_) | Step::Change(_));
         let (owner, place) = match w.name.as_str() {
-            "" => (w.leader.clone(), Place::Leader(w.leader.clone())),
+            "" => (
+                self.store.leader_title(&w.leader),
+                Place::Leader(w.leader.clone()),
+            ),
             name => (name.into(), Place::Worker(w.session_id.clone())),
         };
         self.awake.tasks += usize::from(long);

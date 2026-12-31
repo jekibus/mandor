@@ -152,7 +152,8 @@ impl App {
                     return false;
                 };
                 let worker = self.store.worker_by_id(&q.worker);
-                let who = worker.map_or(q.leader.clone(), |w| w.name.clone());
+                let who =
+                    worker.map_or_else(|| self.store.leader_title(&q.leader), |w| w.name.clone());
                 let view = quiz.view(&key, &who, self.store.language());
                 let about = About::Question(id.clone(), quiz);
                 self.phone.send(key, group, who, about, view);

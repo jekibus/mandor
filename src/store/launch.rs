@@ -29,7 +29,7 @@ impl Store {
     pub(super) fn leader_spec(&self, leader: &Leader, fresh: bool) -> Result<Spec> {
         let mut spec = claude::spec(&self.home, &leader.account)?;
         spec.cwd = self.leader_dir(&leader.name);
-        spec.name = format!("{} {}", leader.name, leader.account);
+        spec.name = format!("{} {}", leader.title(), leader.account);
         spec.leader = Some(leader.name.clone());
         let args = self.conversation(&leader.account, &spec.cwd, &leader.session_id, fresh);
         spec.args = args.to_vec();

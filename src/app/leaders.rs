@@ -37,7 +37,7 @@ impl App {
             target: Target::Session(i),
         });
         let old = self.old_leaders().into_iter().map(|l| Entry {
-            text: format!("○  {} {}  past leader", l.name, l.account),
+            text: format!("○  {} {}  past leader", l.title(), l.account),
             target: Target::Leader(l.name),
         });
         sessions.chain(old).collect()

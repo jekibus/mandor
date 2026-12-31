@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.5 - unreleased
+
+### Added
+- `[RENAME]` in `[DETAILS]` gives a leader another name, also while it works.
+
+### Fixed
+- `mandor remote` leaves your terminal as it was, without empty lines.
+
 ## 0.3.4 - 2026-12-31
 
 ### Added

@@ -144,7 +144,7 @@
 - [x] `[APPROVE ALL]` in the Inbox list for commits, checks, commands, and changes on GitHub. Pushes, PRs, releases, new workers, and command starts stay one by one
 - [x] `[DEL]` on a leader also deletes its Claude conversations in all accounts
 - [x] `mandor remote share` adds sites, `share off <site>` removes one
-- [ ] `mandor remote`: no empty lines above the prompt after a normal quit. Keep the room for errors only
+- [x] `mandor remote`: no empty lines above the prompt after a normal quit
 - [ ] Try a worker's result before the commit: run its code on another port, approved every time
 - [x] Remove a RUN command with `[DEL]`, without the leader
 - [x] Images and PDFs: show `OPENING` until the Mac says that the file is open
@@ -169,6 +169,10 @@
 - [x] RUN is grouped by project, long names are not cut, and tasks have `[RUN]` instead of `[START]`
 - [x] `run set --worker`: a command that is only for one worker is removed together with it
 - [x] Every stopped worker stays below its leader with `[OPEN]` and `[DEL]`; at most 3, the rest behind `[MORE]`
+
+## Next release
+- [x] `mandor remote` to Windows runs on its own screen, so its empty lines never reach the terminal. Last words and errors are printed after it
+- [x] `[RENAME]` in `[DETAILS]`: another name for a leader. Its folder keeps the old one, because Claude finds conversations by folder
 
 ## Later
 For 2 to 4 the user sees the design first.

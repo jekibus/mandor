@@ -23,6 +23,7 @@ impl App {
             bail!("another proposal for this command is still waiting for the user");
         }
         self.add_proposal(Proposal {
+            leader: String::new(),
             at: crate::text::now(),
             worker: owner(leader, project),
             step,

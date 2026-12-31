@@ -28,6 +28,7 @@ mod new_issue;
 mod phone;
 mod popup;
 mod remote;
+mod rename;
 mod rows;
 mod runs;
 mod start;
@@ -176,6 +177,7 @@ impl App {
         self.finish_jobs();
         self.finish_runs();
         self.sessions.iter_mut().for_each(Session::deliver);
+        self.name_leaders();
         self.send_alerts();
         self.update_phone();
         self.keep_awake();
@@ -264,6 +266,7 @@ impl App {
                 Some(Popup::Search(search)) => search.paste(&text),
                 Some(Popup::Form(form)) => form.paste(&text),
                 Some(Popup::Ask(ask)) => ask.paste(&text),
+                Some(Popup::Rename(rename)) => rename.paste(&text),
                 Some(Popup::Git(popup)) => popup.paste(&text),
                 Some(Popup::Remote(popup)) => popup.paste(&text),
                 Some(Popup::Phone(popup)) => popup.paste(&text),

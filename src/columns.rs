@@ -198,7 +198,7 @@ pub fn left(f: &mut Frame, area: Rect, sessions: &[Row], old: &[Leader], first: 
         row(
             f,
             y,
-            Line::from(vec![dot, Span::raw(format!(" {}", clip(&l.name, width)))]),
+            Line::from(vec![dot, Span::raw(format!(" {}", clip(l.title(), width)))]),
         );
         let time = ago(now().saturating_sub(l.opened_at));
         detail(
