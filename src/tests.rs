@@ -224,3 +224,45 @@ fn cleans_up_after_a_crash() {
     wait("all stopped", || !alive(pid) && !s.alive());
     assert_eq!(std::fs::read_dir(&run).unwrap().count(), 0);
 }
+
+#[test]
+fn selected_text_keeps_a_wrapped_line_whole() {
+    let size = Size { rows: 5, cols: 10 };
+    let script = "printf 'see https://a.example/login now\\r\\nnext'; sleep 5";
+    let s = Session::spawn(&sh_spec(script, Vec::new()), size, || {}).unwrap();
+    let area = ratatui::layout::Rect::new(3, 1, 10, 5);
+    let mouse = |kind, column, row| {
+        let modifiers = crossterm::event::KeyModifiers::NONE;
+        let event = crossterm::event::MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers,
+        };
+        crate::forward::mouse(&s, event, area)
+    };
+    wait("text", || {
+        !s.screen().dialog().is_empty() && s.screen().dialog().len() == 5
+    });
+    let select = |from: (u16, u16), to: (u16, u16)| {
+        s.screen().select_from(from.0, from.1);
+        s.screen().select_to(to.0, to.1);
+        s.screen().selected()
+    };
+    let url = Some("https://a.example/login".to_string());
+    assert_eq!(select((0, 4), (2, 6)), url);
+    // Backwards, and with the mouse.
+    assert_eq!(select((2, 6), (0, 4)), url);
+    use crossterm::event::{
+        MouseButton::Left,
+        MouseEventKind::{Down, Drag, Up},
+    };
+    assert!(mouse(Down(Left), 7, 1));
+    assert!(s.screen().term.selection.is_none());
+    assert!(mouse(Drag(Left), 9, 3));
+    assert!(mouse(Up(Left), 9, 3));
+    assert_eq!(s.screen().term.selection_to_string(), url);
+    // A click alone copies nothing.
+    mouse(Down(Left), 7, 1);
+    assert_eq!(s.screen().selected(), None);
+}

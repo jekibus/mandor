@@ -125,6 +125,7 @@ impl Session {
         let screen = Arc::new(Mutex::new(Screen {
             term: Term::new(config, &size, listener),
             parser: Processor::new(),
+            anchor: None,
         }));
 
         // Written through its own thread: a busy program does not freeze the display.
@@ -150,7 +151,7 @@ impl Session {
                     Ok(0) => break,
                     Ok(n) => {
                         let mut guard = lock(&out_screen);
-                        let Screen { term, parser } = &mut *guard;
+                        let Screen { term, parser, .. } = &mut *guard;
                         parser.advance(term, &buf[..n]);
                         drop(guard);
                         lock(&out_info).last_output = Instant::now();
@@ -299,7 +300,7 @@ impl Session {
     /// Show updates that are held back if the program does not end its synchronized update.
     pub fn flush_stale_sync(&self) {
         let mut guard = self.screen();
-        let Screen { term, parser } = &mut *guard;
+        let Screen { term, parser, .. } = &mut *guard;
         let deadline = parser.sync_timeout().sync_timeout();
         if deadline.is_some_and(|t| t <= Instant::now()) {
             parser.stop_sync(term);

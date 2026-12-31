@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.6 - 2026-12-31
+
+### Added
+- `[TERMINAL]` on the start screen opens a shell, also when there is no account or project yet.
+- Select text with the mouse in a terminal to copy it. A long wrapped link stays whole.
+- `mandor remote`: text copied there goes to your clipboard, and its notifications to your Mac.
+
+### Changed
+- `mandor remote` keeps trying while the other computer is off or still starting.
+
+### Fixed
+- The vault asks for the password again after Ubuntu was switched off while it was open.
+- `mandor remote` no longer leaves a frozen screen when the other side is switched off.
+
 ## 0.1.5 - 2026-12-31
 
 ### Added

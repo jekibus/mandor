@@ -78,7 +78,9 @@ mandor remote ana@192.168.1.20   # the first time
 mandor remote                    # after that
 ```
 
-This window shows Mandor from there, next to the one with your local Mandor. Work there goes on when you close it or lose the connection, and it connects again by itself. `[REMOTE]` in the bottom row opens it in a new window (Terminal, iTerm, and Ghostty), or stops everything there and locks its vault.
+On a new computer, click `[TERMINAL]` on the start screen to install programs and log in. No separate `ssh` is needed. Text you copy there goes to the clipboard here, and notifications come to this Mac, as long as the window is open.
+
+This window shows Mandor from there, next to the one with your local Mandor. Work there goes on when you close it or lose the connection, and it connects again by itself, also after that computer restarts. `[REMOTE]` in the bottom row opens it in a new window (Terminal, iTerm, and Ghostty), or stops everything there and locks its vault.
 
 ## A shared computer (Linux)
 
@@ -86,7 +88,7 @@ If others can get into the computer, keep your logins and projects in an encrypt
 
 ```sh
 sudo apt install cryptsetup-bin
-sudo ~/.local/bin/mandor vault install "$USER"
+sudo ~/.local/bin/mandor vault install "$USER"   # again after an update that changes it
 mandor vault create
 ```
 

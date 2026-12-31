@@ -76,6 +76,16 @@ fn account() -> Option<(String, PathBuf)> {
     }
 }
 
+/// Mandor's data folder, also while the vault is locked.
+pub fn base() -> Result<PathBuf> {
+    if let Some(base) = std::env::var_os("MANDOR_HOME") {
+        return Ok(base.into());
+    }
+    let home = || std::env::var_os("HOME").map(PathBuf::from);
+    let home = Vault::find().map(|vault| vault.dir).or_else(home);
+    Ok(home.context("HOME is not set")?.join(".mandor"))
+}
+
 /// Mandor runs in the vault, so it is locked again when Mandor ends.
 pub fn inside() -> bool {
     std::env::var_os(OUTSIDE).is_some()

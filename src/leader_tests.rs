@@ -144,3 +144,21 @@ fn same_name_gets_a_number() {
     assert_eq!(names, ["alfa job", "alfa-2 job", "alfa-3 job"]);
     assert!(store.new_leader("..", choices).is_err());
 }
+
+/// A new computer has no account yet. Everything can be set up from the terminal.
+#[test]
+fn terminal_opens_without_an_account() {
+    let home = temp_dir();
+    let mut ui = Ui::empty(&home);
+    ui.app.close_popup();
+    ui.shows("None yet. In a terminal:");
+    ui.click("[NEW]");
+    ui.shows("No accounts yet.");
+    ui.click_in("[NEW]", "[TERMINAL]");
+    ui.shows("●  terminal");
+    std::fs::create_dir_all(home.join(".claude-job")).unwrap();
+    ui.click("NEW]");
+    ui.shows("(•) job");
+    ui.click_in("[CANCEL]", "[TERMINAL]");
+    ui.shows("●  terminal 2");
+}

@@ -17,6 +17,7 @@ use signal_hook::iterator::Signals;
 
 use crate::app::App;
 use crate::process::{MARKER, Tracker, clean_old};
+use crate::remote::news;
 use crate::session::{Session, Size, Spec, lock};
 use crate::store::Store;
 use crate::{awake, background, claude, command, files, ipc, single, vault, worker};
@@ -125,6 +126,7 @@ fn start(
     let handle = move |request, reply| {
         let _ = request_tx.send(Msg::Request(request, reply));
     };
+    news::serve(base)?;
     let server = ipc::serve(base, handle.clone())?;
     store.link = Some(worker::Link::new(&server.path)?);
     let socket = server.path.to_string_lossy().to_string();

@@ -25,11 +25,14 @@ enum Item {
     More,
     Cancel,
     Start,
+    Terminal,
 }
 
 pub enum Outcome {
     Stay,
     Close,
+    /// A plain terminal, for example to log in to the first account.
+    Terminal,
     /// Leader name and its choices.
     Start(String, Choices),
 }
@@ -67,13 +70,18 @@ impl Form {
             p.worker_accounts.retain(|a| accounts.contains(a));
         }
         let ready = choices.projects.iter().any(|p| p.enabled);
+        let focus = match ready {
+            _ if accounts.is_empty() => Item::Terminal,
+            true => Item::Start,
+            false => Item::Add,
+        };
         Self {
             choices,
             typed: String::new(),
             accounts,
             home: home.to_path_buf(),
             items: Vec::new(),
-            focus: if ready { Item::Start } else { Item::Add },
+            focus,
             first: 0,
             shown: 0,
             browser: None,
@@ -120,6 +128,7 @@ impl Form {
             Item::More => c.max_workers = (c.max_workers + 1).min(MAX_WORKERS),
             Item::Cancel => return Outcome::Close,
             Item::Start => return self.start(),
+            Item::Terminal => return Outcome::Terminal,
         }
         Outcome::Stay
     }
@@ -129,7 +138,7 @@ impl Form {
         let enabled: Vec<&Project> = projects.filter(|p| p.enabled).collect();
         let short = |p: &Project| short_path(&p.path, &self.home, 40);
         if self.accounts.is_empty() {
-            self.error = "No accounts yet: no ~/.claude-<name> folder found.".into();
+            self.error = "No accounts yet. Log in to one in a terminal first.".into();
         } else if enabled.is_empty() {
             self.error = "Check at least one project.".into();
         } else if let Some(p) = enabled.iter().find(|p| !p.path.is_dir()) {

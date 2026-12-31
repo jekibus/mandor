@@ -29,7 +29,7 @@
 - [x] Find text in files in the same popup, and open it right at the line
 - [ ] Find projects
 - [x] Fullscreen mode for Claude sessions
-- [ ] Copy text over SSH and in shell sessions
+- [x] Copy text over SSH (`mandor remote`) and in shell sessions, by selecting it with the mouse
 
 ## 2. GitHub and files
 - [x] List of open issues in the right column, pick some and send `[PLAN]` to the leader
@@ -120,7 +120,8 @@
 - [x] Encrypted vault for logins and code on a shared computer (Linux), `mandor lock` from afar, and automatic lock when idle
 - [ ] Vault: change the password, make it larger than 100 GB, and delete it
 - [x] `mandor remote` and `[REMOTE]`: Mandor on another computer in its own window, connects again by itself, and can be locked from here
-- [ ] Notifications when Mandor runs over SSH
+- [x] Notifications on the Mac from `mandor remote`, while its window is open
+- [x] `[TERMINAL]` on the start screen, so that a new computer can be set up without a separate SSH
 - [x] Create and edit files in tabs, like Zed. Unsaved ones are marked `●` and survive closing the session
 - [x] `[OVERWRITE]` and `[RELOAD]` when the edited file was also changed by Claude
 - [ ] Editor: multi-cursor, autocomplete, find in file, and automatic formatting

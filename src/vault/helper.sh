@@ -17,7 +17,9 @@ name=mandor-vault-$user
 dir=/vault/$user
 
 unlock() {
-  [ -e "/dev/mapper/$name" ] || cryptsetup open --type luks2 --allow-discards "$image" "$name"
+  # Not mounted, so this key was left behind, for example when WSL was switched off. Ask again.
+  if [ -e "/dev/mapper/$name" ]; then cryptsetup close "$name"; fi
+  cryptsetup open --type luks2 --allow-discards "$image" "$name"
 }
 
 mounted() {

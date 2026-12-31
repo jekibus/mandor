@@ -2,16 +2,20 @@
 
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
+use std::thread;
 use std::time::Instant;
 
 use alacritty_terminal::event::{Event as TermEvent, EventListener};
 use alacritty_terminal::grid::Dimensions;
-use alacritty_terminal::term::Term;
+use alacritty_terminal::index::{Column, Point, Side};
+use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::term::{Term, viewport_to_point};
 use alacritty_terminal::vte::ansi::Processor;
 use portable_pty::PtySize;
 
 use super::lock;
+use crate::editor::clipboard;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Size {
@@ -59,6 +63,10 @@ impl EventListener for Listener {
         match event {
             TermEvent::PtyWrite(text) => drop(self.input.send(text.into_bytes())),
             TermEvent::Title(title) => lock(&self.info).title = title,
+            // From programs such as Claude Code. Copying waits for another program, reading does not.
+            TermEvent::ClipboardStore(_, text) => {
+                drop(thread::spawn(move || clipboard::copy(&text)))
+            }
             TermEvent::ResetTitle => lock(&self.info).title.clear(),
             _ => {}
         }
@@ -67,6 +75,8 @@ impl EventListener for Listener {
 
 pub struct Screen {
     pub term: Term<Listener>,
+    /// Where the user started to select text.
+    pub(super) anchor: Option<Point>,
     pub(super) parser: Processor,
 }
 
@@ -81,6 +91,38 @@ pub enum Input {
 }
 
 impl Screen {
+    /// Start to select text here. What was selected before no longer is.
+    pub fn select_from(&mut self, row: u16, column: u16) {
+        self.anchor = Some(self.point(row, column));
+        self.term.selection = None;
+    }
+
+    /// Select up to and including this place.
+    pub fn select_to(&mut self, row: u16, column: u16) {
+        let Some(from) = self.anchor else {
+            return;
+        };
+        let to = self.point(row, column);
+        let (first, last) = match to < from {
+            true => (Side::Right, Side::Left),
+            false => (Side::Left, Side::Right),
+        };
+        let mut selection = Selection::new(SelectionType::Simple, from, first);
+        selection.update(to, last);
+        self.term.selection = Some(selection);
+    }
+
+    /// The selected text, once the button is let go. A line that was only wrapped stays one line.
+    pub fn selected(&mut self) -> Option<String> {
+        self.anchor.take()?;
+        self.term.selection_to_string().filter(|t| !t.is_empty())
+    }
+
+    fn point(&self, row: u16, column: u16) -> Point {
+        let point = Point::new(row.into(), Column(column.into()));
+        viewport_to_point(self.term.grid().display_offset(), point)
+    }
+
     /// Nothing has been drawn yet.
     pub fn blank(&self) -> bool {
         let mut cells = self.term.renderable_content().display_iter;

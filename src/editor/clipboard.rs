@@ -43,10 +43,17 @@ mod system {
     }
 }
 
+/// Goes to the clipboard of the computer that shows this Mandor, if there is one.
 /// Tests must not touch the user's clipboard.
 #[cfg(any(not(target_os = "macos"), test))]
 mod system {
-    pub fn copy(_: &str) {}
+    use crate::remote::news::{News, tell};
+
+    pub fn copy(text: &str) {
+        if cfg!(not(test)) {
+            tell(&News::Copy(text.into()));
+        }
+    }
 
     pub fn paste() -> Option<String> {
         None

@@ -14,6 +14,7 @@ const WIDTH: u16 = 74;
 const MIN_WIDTH: u16 = 50;
 /// Popup height apart from the project list.
 const CHROME: u16 = 16;
+const LOGIN: &str = "None yet. In a terminal: CLAUDE_CONFIG_DIR=~/.claude-<name> claude";
 const TRUST: &str = "Claude will trust these projects: their settings may run commands.";
 
 impl Form {
@@ -67,6 +68,9 @@ impl Form {
         y += 2;
         label(f, x, y, "Leader account, limit used");
         y += 1;
+        if self.accounts.is_empty() {
+            label(f, x, y, LOGIN);
+        }
         let mut at = x;
         for (i, (name, used)) in limits.choices(&self.accounts).iter().enumerate() {
             let used = used.map_or(String::new(), |used| format!(" {used}%"));
@@ -147,7 +151,8 @@ impl Form {
         if !self.home_screen {
             at = self.item(f, inner, x, y, Item::Cancel, "[CANCEL]") + 2;
         }
-        self.item(f, inner, at, y, Item::Start, "[NEW]");
+        at = self.item(f, inner, at, y, Item::Start, "[NEW]") + 2;
+        self.item(f, inner, at, y, Item::Terminal, "[TERMINAL]");
     }
 
     /// Draw one part and record its position. Returns the column after it.

@@ -56,7 +56,7 @@ pub fn from_key(k: &KeyEvent) -> Option<Action> {
 
 /// These use programs of macOS.
 fn works_here(action: Action) -> bool {
-    let mac_only = matches!(action, Action::Alerts | Action::Awake | Action::Remote);
+    let mac_only = matches!(action, Action::Awake | Action::Remote);
     !mac_only || cfg!(any(target_os = "macos", test))
 }
 

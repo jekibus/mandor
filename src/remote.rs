@@ -1,15 +1,16 @@
 //! Mandor on another computer, over SSH. It runs there by itself; this only shows it in a terminal
 //! here, next to the local one.
 
+pub mod news;
 pub mod popup;
 
 use std::fs;
-use std::io::{Write, stdout};
+use std::io::stdout;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use crossterm::cursor::MoveTo;
@@ -24,8 +25,6 @@ const INSTALL: &str =
     "curl -fsSL https://raw.githubusercontent.com/jekibus/mandor/main/install.sh | sh";
 /// SSH itself failed, or the connection was lost.
 const LOST: i32 = 255;
-/// Longer than SSH needs to give up on a first connection.
-const CONNECTED: Duration = Duration::from_secs(20);
 /// Room for the last lines from Windows, such as wrong passwords and an error.
 const LAST_LINES: u16 = 8;
 const RETRY: Duration = Duration::from_secs(5);
@@ -147,15 +146,22 @@ pub fn open(base: &Path, address: Option<&str>) -> Result<i32> {
         bail!("which computer? The first time: mandor remote <user>@<computer>");
     }
     remote.know(base, true)?;
-    let mut connected = false;
+    // The first connection may have asked for something. This one must not.
+    let quiet = remote.clone();
+    news::follow(base.to_path_buf(), move || {
+        let mut ssh = quiet.ssh();
+        ssh.args(["-o", "BatchMode=yes", "--", &quiet.address]);
+        ssh.arg(quiet.command(&format!("mandor {}", news::NEWS)));
+        ssh
+    });
     loop {
-        let start = Instant::now();
         let mut ssh = remote.ssh();
         ssh.args(["-t", "--", &remote.address, &remote.command("mandor")]);
         let code = ssh.status().context("cannot run ssh")?.code();
-        connected |= start.elapsed() > CONNECTED;
+        // The other side cannot always clean up this terminal, for example when it was switched off.
+        terminal::restore(true);
         match code {
-            Some(LOST) if connected => {}
+            Some(LOST) => {}
             code => {
                 if remote.windows == Some(true) {
                     // Windows draws its last lines at the top, and leaves the cursor anywhere.
@@ -164,14 +170,11 @@ pub fn open(base: &Path, address: Option<&str>) -> Result<i32> {
                 return Ok(code.unwrap_or(1));
             }
         }
-        // The other side could not clean up this terminal.
-        terminal::restore(true);
-        let mut out = stdout();
-        writeln!(
-            out,
-            "Lost the connection to {}. Work there goes on.\nConnecting again, Ctrl+C to stop.",
+        // Also while that computer is still starting.
+        println!(
+            "No connection to {}. Trying again, Ctrl+C to stop.",
             remote.address
-        )?;
+        );
         sleep(RETRY);
     }
 }

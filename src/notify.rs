@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::notifier;
+use crate::remote::news;
 
 /// News close together is combined into one notification.
 const GATHER: Duration = Duration::from_millis(if cfg!(test) { 200 } else { 3000 });
@@ -160,10 +161,12 @@ pub fn terminal_in_front() -> bool {
     info.is_some_and(|text| text.contains(&format!("\"{own}\"")))
 }
 
-/// macOS only. Through `Mandor.app`, or directly if that app cannot be created.
+/// On macOS through `Mandor.app`, or directly if that app cannot be created. Elsewhere on the
+/// computer that shows this Mandor, if there is one.
 pub fn send(base: &Path, note: &Note) {
     if !cfg!(target_os = "macos") {
-        return;
+        let (title, body) = (note.title.clone(), note.body.clone());
+        return news::tell(&news::News::Note { title, body });
     }
     if terminal().is_some_and(|id| notifier::send(base, &id, note).is_ok()) {
         return;

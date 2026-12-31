@@ -80,7 +80,7 @@ where
     T: alacritty_terminal::event::EventListener,
 {
     let content = term.renderable_content();
-    let offset = content.display_offset;
+    let (offset, selected) = (content.display_offset, content.selection);
     let buf = f.buffer_mut();
     for cell in content.display_iter {
         let Some(p) = point_to_viewport(offset, cell.point) else {
@@ -91,7 +91,11 @@ where
             continue;
         }
         let out = &mut buf[pos];
-        out.set_style(style(cell.fg, cell.bg, cell.flags));
+        let mut style = style(cell.fg, cell.bg, cell.flags);
+        if selected.is_some_and(|range| range.contains(cell.point)) {
+            style = style.add_modifier(Modifier::REVERSED);
+        }
+        out.set_style(style);
         let spacer = Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
         if cell.flags.intersects(spacer) || cell.c.is_control() {
             out.set_symbol(" ");

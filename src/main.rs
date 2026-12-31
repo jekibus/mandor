@@ -62,6 +62,8 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 
+use crate::remote::news::NEWS;
+
 const USAGE: &str = "\
 Usage: mandor [account | sh:command]...
 
@@ -100,6 +102,7 @@ fn main() -> Result<()> {
         }
         Some("vault") => return vault::setup(&args[1..]),
         Some(vault::LOCK) => return vault::close(true),
+        Some(NEWS) => return remote::news::relay(&vault::base()?),
         Some(vault::LOCK_UNUSED) => return vault::close(false),
         _ => {}
     }

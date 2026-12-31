@@ -1,12 +1,37 @@
 //! Plain terminal tabs, running in the session's folder with the user's full rights.
 
+use anyhow::Result;
+
 use super::center::parts;
 use super::{App, Popup, size_of};
 use crate::desk::{BOTTOM, Tab, Term};
 use crate::session::Spec;
 use crate::view::Buttons;
 
+fn shell() -> String {
+    std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into())
+}
+
 impl App {
+    /// A session with only a shell, which needs no account or project.
+    pub(super) fn open_shell(&mut self) -> Result<()> {
+        let names = (1..).map(|n| match n {
+            1 => "terminal".to_string(),
+            n => format!("terminal {n}"),
+        });
+        let mut free = names.filter(|name| self.sessions.iter().all(|s| s.name != *name));
+        self.open(&Spec {
+            name: free.next().unwrap_or_default(),
+            program: shell(),
+            args: vec!["-l".into()],
+            env: Vec::new(),
+            cwd: self.store.home().to_path_buf(),
+            leader: None,
+            worker: None,
+            tab_of: None,
+        })
+    }
+
     /// Open in this row. Until the view is split, always below Claude.
     pub(super) fn open_terminal(&mut self, pane: usize) {
         let place = self.place().map(|p| p.dir);
@@ -23,7 +48,7 @@ impl App {
         // No leader or worker, so their commands do not work here.
         let spec = Spec {
             name: name.clone(),
-            program: std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into()),
+            program: shell(),
             args: vec!["-l".into()],
             env: Vec::new(),
             cwd,
