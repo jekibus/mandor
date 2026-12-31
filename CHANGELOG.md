@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 - 2026-12-31
+
+### Changed
+- `[FILE]` also lists images and PDFs in the project's `backup` folder when git ignores it.
+
 ## 0.1.7 - 2026-12-31
 
 ### Added

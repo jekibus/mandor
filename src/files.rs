@@ -139,8 +139,9 @@ pub fn status(place: &Place) -> Result<Status> {
     })
 }
 
-/// Agents save screenshots in this folder. It is listed even if git ignores it.
-const SCREENSHOTS: &str = "screenshots";
+/// Images and PDFs in these folders are listed even if git ignores them, because agents save
+/// screenshots there.
+const SHOTS: [&str; 2] = ["screenshots", "backup"];
 
 /// All files except those ignored by git, such as `node_modules` and `.env`.
 pub fn list(place: &Place) -> Result<Vec<String>> {
@@ -156,7 +157,7 @@ pub fn list(place: &Place) -> Result<Vec<String>> {
     let gone: BTreeSet<_> = names(&gone).collect();
     let shots = git(
         &place.dir,
-        &["ls-files", "--others", "-z", "--", SCREENSHOTS],
+        &[&["ls-files", "--others", "-z", "--"], &SHOTS[..]].concat(),
     )?;
     let shots = names(&shots).filter(|name| opens_outside(name, false));
     let all = names(&all).filter(|n| !gone.contains(n));
@@ -250,7 +251,7 @@ mod tests {
             crate::worker::git(&dir, &[&user[..], args].concat()).unwrap()
         };
         run(&["init", "-q", "-b", "dev"]);
-        fs::write(dir.join(".gitignore"), "secret\nscreenshots\n").unwrap();
+        fs::write(dir.join(".gitignore"), "secret\nscreenshots\nbackup\n").unwrap();
         fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
         fs::write(dir.join("remove.txt"), "x\n").unwrap();
         run(&["add", "."]);
@@ -262,8 +263,9 @@ mod tests {
         fs::write(dir.join("new [1].txt"), "b\nc\n").unwrap();
         fs::write(dir.join("secret"), "x").unwrap();
         fs::create_dir(dir.join("screenshots")).unwrap();
-        for name in ["a.png", "notes"] {
-            fs::write(dir.join("screenshots").join(name), "x").unwrap();
+        fs::create_dir_all(dir.join("backup/topic")).unwrap();
+        for name in ["screenshots/a.png", "backup/topic/b.png", "backup/notes"] {
+            fs::write(dir.join(name), "x").unwrap();
         }
 
         let mut place = Place {
@@ -290,7 +292,13 @@ mod tests {
         assert_eq!(diff(&place, "a.txt").unwrap(), "");
         assert_eq!(
             list(&place).unwrap(),
-            [".gitignore", "a.txt", "new [1].txt", "screenshots/a.png"]
+            [
+                ".gitignore",
+                "a.txt",
+                "backup/topic/b.png",
+                "new [1].txt",
+                "screenshots/a.png"
+            ]
         );
     }
 

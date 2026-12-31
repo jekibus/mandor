@@ -118,7 +118,7 @@ For the selected project: the number and list of PRs, open issues, closed issues
 - `[DIFF]` and `[FULL]` switch between the file content and the diff.
 - Files are shown in the center column, below the terminal. Typing still goes to Claude until the file panel is clicked. After that the file can be typed in directly, and in a diff the buttons show their shortcuts (`[D FULL]`, `[ESC CLOSE]`). Click the terminal to go back.
 - The `[GIT]` tab compares a worker's worktree with its base branch, including uncommitted changes. For a leader: the uncommitted changes in the project folder.
-- Refreshed every 3 seconds while visible, less often for large repos. Files ignored by git are not listed, except images and PDFs in `screenshots/`, where agents can save them without a commit. Symlinks out of the folder, binary files, and files over 1 MB are not shown. Images and PDFs open in their Mac app with `open`, from `[FILE]`, `[GIT]`, and FIND. Nothing else does, because `open` can start programs and workers can create files. SVGs open in Preview, because a browser would run their scripts; their changes in `[GIT]` are shown as text.
+- Refreshed every 3 seconds while visible, less often for large repos. Files ignored by git are not listed, except images and PDFs in `screenshots/` and `backup/`, where agents can save them without a commit. Symlinks out of the folder, binary files, and files over 1 MB are not shown. Images and PDFs open in their Mac app with `open`, from `[FILE]`, `[GIT]`, and FIND. Nothing else does, because `open` can start programs and workers can create files. SVGs open in Preview, because a browser would run their scripts; their changes in `[GIT]` are shown as text.
 
 ### Editor rules
 
