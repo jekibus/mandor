@@ -7,8 +7,9 @@ use crate::remote::{self, Remote};
 
 impl App {
     pub(super) fn open_remote(&mut self) {
-        let address = Remote::load(self.store.base()).address;
-        self.popups.push(Popup::Remote(RemotePopup::new(address)));
+        let known = Remote::load(self.store.base());
+        let popup = RemotePopup::new(known.address, known.sites.join(" "), known.share);
+        self.popups.push(Popup::Remote(popup));
     }
 
     pub(super) fn remote_chosen(&mut self, choice: Option<Choice>) {
@@ -19,8 +20,19 @@ impl App {
         if choice == Choice::Close {
             return self.close_popup();
         }
-        if let Err(e) = Remote::set(&base, &popup.address) {
-            popup.note = format!("{e:#}");
+        let share = popup.shared != (choice == Choice::Share);
+        let saved = Remote::set(&base, &popup.address)
+            // Another computer starts without the sites of the old one, unless they are shared again.
+            .and_then(|known| match choice {
+                Choice::Share => Remote::share(&base, &popup.sites, share),
+                _ => Ok(known),
+            });
+        match saved {
+            Ok(known) => popup.shared = known.share,
+            Err(e) => return popup.note = format!("{e:#}"),
+        }
+        if choice == Choice::Share {
+            popup.note.clear();
             return;
         }
         popup.busy = true;

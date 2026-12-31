@@ -62,6 +62,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 
+use crate::remote::bridge::{self, BRIDGE};
 use crate::remote::news::NEWS;
 use crate::remote::picture::{self, PICTURE};
 
@@ -72,6 +73,7 @@ Usage: mandor [account | sh:command]...
   mandor me work     open sessions for ~/.claude-me and ~/.claude-work
   mandor job sh:zsh  one Claude session and one shell
   mandor remote      Mandor on another computer. The first time: mandor remote <user>@<computer>
+  mandor remote share <host:port>...   let it open these sites through this computer, or: off
 
 On Linux, for a shared computer:
   mandor vault       an encrypted home for logins and projects
@@ -104,6 +106,7 @@ fn main() -> Result<()> {
         Some("vault") => return vault::setup(&args[1..]),
         Some(vault::LOCK) => return vault::close(true),
         Some(NEWS) => return remote::news::relay(&vault::base()?),
+        Some(BRIDGE) => return bridge::listen(),
         Some(PICTURE) => return picture::give(),
         Some(vault::LOCK_UNUSED) => return vault::close(false),
         _ => {}
@@ -111,6 +114,9 @@ fn main() -> Result<()> {
     if args.first().is_some_and(|a| a == "remote") {
         let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
         let base = std::env::var_os("MANDOR_HOME").map_or(home.join(".mandor"), PathBuf::from);
+        if args.get(1).is_some_and(|a| a == "share") {
+            return remote::share(&base, &args[2..]);
+        }
         std::process::exit(remote::open(&base, args.get(1).map(String::as_str))?);
     }
     let background = [background::HOST, background::SCREEN];

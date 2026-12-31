@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.9 - 2026-12-31
+
+### Added
+- `[SHARE]` in `[REMOTE]`: the other computer can open sites that only this one reaches, as by VPN.
+- The same from a terminal: `mandor remote share 192.168.1.5:8000`, and `mandor remote share off`.
+- Only programs in the vault there can use those sites, not other people on that computer.
+
 ## 0.1.8 - 2026-12-31
 
 ### Changed

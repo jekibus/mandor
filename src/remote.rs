@@ -1,6 +1,7 @@
 //! Mandor on another computer, over SSH. It runs there by itself; this only shows it in a terminal
 //! here, next to the local one.
 
+pub mod bridge;
 pub mod news;
 pub mod picture;
 pub mod popup;
@@ -43,6 +44,11 @@ pub struct Remote {
     pub address: String,
     /// Mandor is in WSL on a Windows computer. Unknown until the first connection.
     windows: Option<bool>,
+    /// Sites it may open through this computer, as `host:port`.
+    #[serde(default)]
+    pub sites: Vec<String>,
+    #[serde(default)]
+    pub share: bool,
 }
 
 fn file(base: &Path) -> PathBuf {
@@ -74,10 +80,26 @@ impl Remote {
         }
         let new = Self {
             address: address.into(),
-            windows: None,
+            ..Self::default()
         };
         new.save(base)?;
         Ok(new)
+    }
+
+    /// Let it open these sites through this computer, or stop that. A running `mandor remote`
+    /// notices the change.
+    pub fn share(base: &Path, sites: &str, on: bool) -> Result<Self> {
+        let sites = bridge::parse(sites)?;
+        if on && sites.is_empty() {
+            bail!("which site? For example 192.168.1.5:8000");
+        }
+        let mut remote = Self::load(base);
+        if remote.address.is_empty() {
+            bail!("first set up the other computer: mandor remote <user>@<computer>");
+        }
+        (remote.sites, remote.share) = (sites, on);
+        remote.save(base)?;
+        Ok(remote)
     }
 
     fn ssh(&self) -> Command {
@@ -149,12 +171,20 @@ pub fn open(base: &Path, address: Option<&str>) -> Result<i32> {
     remote.know(base, true)?;
     // The first connection may have asked for something. This one must not.
     let quiet = remote.clone();
-    news::follow(base.to_path_buf(), move |what| {
+    let run = move |what: &str| {
         let mut ssh = quiet.ssh();
         ssh.args(["-o", "BatchMode=yes", "--", &quiet.address]);
         ssh.arg(quiet.command(&format!("mandor {what}")));
         ssh
-    });
+    };
+    news::follow(base.to_path_buf(), run.clone());
+    let (home, address) = (base.to_path_buf(), remote.address.clone());
+    let shared = move || {
+        let now = Remote::load(&home);
+        let on = now.share && now.address == address;
+        if on { now.sites } else { Vec::new() }
+    };
+    bridge::follow(shared, run);
     picture::keep_clean(base.to_path_buf());
     loop {
         let mut ssh = remote.ssh();
@@ -179,6 +209,26 @@ pub fn open(base: &Path, address: Option<&str>) -> Result<i32> {
         );
         sleep(RETRY);
     }
+}
+
+/// `mandor remote share <site>...` or `mandor remote share off`.
+pub fn share(base: &Path, sites: &[String]) -> Result<()> {
+    if sites == ["off"] {
+        let sites = Remote::load(base).sites.join(" ");
+        Remote::share(base, &sites, false)?;
+        println!("Not shared any more.");
+        return Ok(());
+    }
+    let remote = Remote::share(base, &sites.join(" "), true)?;
+    println!(
+        "Shared with {} while mandor remote is open:",
+        remote.address
+    );
+    for site in &remote.sites {
+        println!("  {site}  there on 127.0.0.1:{}", bridge::port(site));
+    }
+    println!("Stop with: mandor remote share off");
+    Ok(())
 }
 
 /// Stop everything there and lock its vault. Returns what it said.

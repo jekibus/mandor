@@ -19,7 +19,7 @@ pub use self::setup::run as setup;
 
 const HELPER: &str = "/usr/local/sbin/mandor-vault";
 /// The home outside the vault. Only set while Mandor runs in the vault.
-const OUTSIDE: &str = "MANDOR_VAULT";
+pub const OUTSIDE: &str = "MANDOR_VAULT";
 
 struct Vault {
     /// The normal home.
@@ -84,6 +84,12 @@ pub fn base() -> Result<PathBuf> {
     let home = || std::env::var_os("HOME").map(PathBuf::from);
     let home = Vault::find().map(|vault| vault.dir).or_else(home);
     Ok(home.context("HOME is not set")?.join(".mandor"))
+}
+
+/// This user has a vault, open or not.
+#[cfg(target_os = "linux")]
+pub fn exists() -> bool {
+    Vault::find().is_some()
 }
 
 /// Mandor runs in the vault, so it is locked again when Mandor ends.

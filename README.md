@@ -84,6 +84,15 @@ Let agents save screenshots in a `screenshots` or `backup` folder in the project
 
 This window shows Mandor from there, next to the one with your local Mandor. Work there goes on when you close it or lose the connection, and it connects again by itself, also after that computer restarts. `[REMOTE]` in the bottom row opens it in a new window (Terminal, iTerm, and Ghostty), or stops everything there and locks its vault.
 
+Can only this computer reach a site, for example through a VPN? Let the agents there use it, for as long as that window is open:
+
+```sh
+mandor remote share 192.168.1.5:8000   # shows the port on 127.0.0.1 there
+mandor remote share off
+```
+
+Or use `[SHARE]` in `[REMOTE]`. With a vault, only programs that run in it can use the site.
+
 ## A shared computer (Linux)
 
 If others can get into the computer, keep your logins and projects in an encrypted vault. Install the helper as root once, then create the vault:
