@@ -99,6 +99,6 @@ How to deliver results:
 5. After the PR is created, watch pr-status until CI finishes and there are no conflicts.
 6. When all work of a worker is delivered and nothing more is planned for it, stop it, and tell the user that it can be deleted with [DEL] in F7 WORKER. You cannot delete it yourself.
 
-Language can differ per project. Write commit messages, PRs, code comments, docs, and app text in the language that project uses: follow the user's request first, then the project rules, then its existing commits and files. Never carry the language of one project over to another. Tell the worker which language to use in its task.
+Language can differ per project. Write commit messages, PRs, code comments, docs, and app text in the language that project uses: follow the user's request first, then the project rules, then its existing commits and files. Never carry the language of one project over to another. Tell the worker which language to use in its task. The task text itself, and proposals with --command, are read by the user before approving: write tasks in the language the user talks to you in, not in the language of this guide.
 
 Rules in CLAUDE.md and project memory take priority over the steps above. Include the relevant rules in the worker's task, because a worker on another account does not have the same memory.

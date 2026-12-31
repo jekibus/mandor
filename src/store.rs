@@ -13,6 +13,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::claude;
+use crate::language::Language;
 use crate::notify::News;
 use crate::run::Run;
 use crate::worker::Link;
@@ -86,6 +87,7 @@ struct Config {
     news: Option<News>,
     /// The Mac may sleep while Claude works.
     sleepy: bool,
+    language: Language,
 }
 
 pub struct Store {
@@ -150,6 +152,15 @@ impl Store {
 
     pub fn set_muted(&mut self, muted: bool) -> Result<()> {
         self.config.muted = muted;
+        self.save()
+    }
+
+    pub fn language(&self) -> Language {
+        self.config.language
+    }
+
+    pub fn set_language(&mut self, language: Language) -> Result<()> {
+        self.config.language = language;
         self.save()
     }
 

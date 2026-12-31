@@ -87,11 +87,11 @@ impl Store {
         let readable = [&memories[..], &[worktrees, images]].concat();
         let mut settings =
             worker::leader_settings(&locked, &readable, &self.secrets(), &link.socket);
-        settings["hooks"] = link.hooks();
+        settings["hooks"] = link.hooks(true);
         let personal = statusline::personal(&claude::config_dir(&self.home, &leader.account));
         settings["statusLine"] = link.status_line(personal);
         let settings = settings.to_string();
-        let guide = command::guide(&link.program, &memories);
+        let guide = command::guide(&link.program, &memories) + &self.language().guide();
         let args = [
             "--settings",
             &settings,
@@ -118,12 +118,13 @@ impl Store {
         let mut settings = worker::settings(&repo, &w.worktree, &self.secrets());
         spec.worker = Some(w.session_id.clone());
         if let Some(link) = &self.link {
-            settings["hooks"] = link.hooks();
+            settings["hooks"] = link.hooks(false);
             // The only personal setting a worker gets. It changes nothing about its limits.
             let personal = statusline::personal(&claude::config_dir(&self.home, &w.account));
             settings["statusLine"] = link.status_line(personal);
         }
         let settings = settings.to_string();
+        let guide = command::WORKER_GUIDE.to_string() + &self.language().guide();
         let args = [
             &flag,
             &id,
@@ -137,7 +138,7 @@ impl Store {
             "--permission-mode",
             "auto",
             "--append-system-prompt",
-            command::WORKER_GUIDE,
+            &guide,
         ];
         spec.args = args.map(String::from).to_vec();
         Ok(spec)

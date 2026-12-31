@@ -152,7 +152,8 @@ impl Form {
             at = self.item(f, inner, x, y, Item::Cancel, "[CANCEL]") + 2;
         }
         at = self.item(f, inner, at, y, Item::Start, "[NEW]") + 2;
-        self.item(f, inner, at, y, Item::Terminal, "[TERMINAL]");
+        at = self.item(f, inner, at, y, Item::Terminal, "[TERMINAL]") + 2;
+        self.item(f, inner, at, y, Item::Language, self.language.button());
     }
 
     /// Draw one part and record its position. Returns the column after it.

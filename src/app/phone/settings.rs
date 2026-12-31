@@ -97,9 +97,17 @@ impl App {
             Choice::Buttons(project) => {
                 if let Some(group) = self.phone.config.groups.get_mut(&project) {
                     group.buttons = !group.buttons;
+                    group.commands = false;
                 }
                 self.save_phone();
             }
+            Choice::Commands(project) => {
+                if let Some(group) = self.phone.config.groups.get_mut(&project) {
+                    group.commands = !group.commands;
+                }
+                self.save_phone();
+            }
+            Choice::Pause => self.phone.paused = !self.phone.paused,
             Choice::Off(project) => {
                 self.phone.config.groups.remove(&project);
                 self.save_phone();
@@ -165,6 +173,7 @@ impl App {
             title,
             owner,
             buttons: false,
+            commands: false,
         };
         self.add_group(project, group);
     }
@@ -177,6 +186,7 @@ impl App {
         }
         let group = Group {
             buttons: false,
+            commands: false,
             ..group
         };
         let text = format!(

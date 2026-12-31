@@ -106,6 +106,7 @@ impl App {
         let (accounts, costs) = (self.accounts(), self.costs());
         let waiting = self.waiting_entries();
         let several = self.batch().len() > 1;
+        let alone = !several && self.inbox.len() > 1;
         let unsaved = match self.popups.last() {
             Some(Popup::Delete(name, _)) => self.count_unsaved(&format!("leader {name}")),
             Some(Popup::DeleteWorker(asked, _)) => {
@@ -122,16 +123,20 @@ impl App {
             true => (self.phone_config().clone(), self.phone_projects()),
             false => Default::default(),
         };
+        let (paused, language) = (self.phone.paused, self.store.language());
         for popup in &mut self.popups {
             match popup {
                 Popup::CloseSession(_, buttons) => {
                     *buttons = view::confirm(f, &closing.0, &closing.1, "[Y CLOSE]");
                 }
-                Popup::All(list) => list.draw(f, &waiting, several),
+                Popup::All(list) => list.draw(f, &waiting, several, alone),
                 Popup::Batch(batch) => batch.draw(f),
                 Popup::Report(report) => report.draw(f),
                 Popup::Search(search) => search.draw(f, &entries),
-                Popup::Form(form) => form.draw(f, middle, &self.limits),
+                Popup::Form(form) => {
+                    form.language = language;
+                    form.draw(f, middle, &self.limits);
+                }
                 Popup::Inbox(popup) => {
                     if let Some(p) = self.inbox.first() {
                         popup.draw(f, p, &accounts, self.inbox.len());
@@ -181,11 +186,13 @@ impl App {
                     *buttons = view::confirm(f, " Close this terminal? ", text, "[Y CLOSE]");
                 }
                 Popup::Remote(popup) => popup.draw(f),
-                Popup::Phone(popup) => popup.draw(f, &phone.0, &phone.1),
+                Popup::Phone(popup) => popup.draw(f, &phone.0, &phone.1, paused),
                 Popup::Merge(popup) => popup.draw(f),
                 Popup::Ask(ask) => ask.draw(f),
                 Popup::Git(popup) => popup.draw(f),
-                Popup::Limits(buttons) => *buttons = limits::popup(f, &self.limits, &costs),
+                Popup::Limits(buttons) => {
+                    *buttons = limits::popup(f, &self.limits, &costs, language)
+                }
                 Popup::Notice(text, buttons) => *buttons = view::confirm(f, " Failed ", text, ""),
             }
         }
@@ -304,6 +311,8 @@ impl App {
             Some(Popup::Limits(hits)) if down => {
                 if let Some(session) = hits.switch_at(pos) {
                     self.ask_switch(session);
+                } else if hits.language.contains(pos) {
+                    self.next_language();
                 } else if hits.close.contains(pos) {
                     self.close_popup();
                 }

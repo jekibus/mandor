@@ -12,6 +12,7 @@ use crate::text::clip;
 const CLOSE: &str = "[ESC CLOSE]";
 const OPEN: &str = "[ENTER OPEN]";
 const ALL: &str = "[A APPROVE ALL]";
+const ALONE: &str = "No APPROVE ALL: it needs two that fit. New workers, runs, pushes, and PRs are decided one by one.";
 /// The longest name written in full.
 const NAME: usize = 24;
 
@@ -48,11 +49,13 @@ pub struct List {
 }
 
 impl List {
-    /// `several`: more than one can be approved together.
-    pub fn draw(&mut self, f: &mut Frame, entries: &[Entry], several: bool) {
+    /// `several`: more than one can be approved together. `alone`: there are several proposals, but
+    /// they must be decided one by one.
+    pub fn draw(&mut self, f: &mut Frame, entries: &[Entry], several: bool, alone: bool) {
         let area = f.area();
-        // The borders, an empty line, and the buttons.
-        let height = (entries.len() as u16 + 4).min(area.height * 9 / 10);
+        // The borders, an empty line, the buttons, and why one button is missing.
+        let extra = u16::from(alone);
+        let height = (entries.len() as u16 + 4 + extra).min(area.height * 9 / 10);
         let area = area.centered(Constraint::Max(110), Constraint::Length(height));
         f.render_widget(Clear, area);
         let block = Block::bordered().title(format!(" Inbox: {} waiting ", entries.len()));
@@ -67,7 +70,11 @@ impl List {
             widest(|e| e.kind.len()),
             widest(|e| e.name.chars().count()).min(NAME),
         );
-        let bottom = inner.bottom().saturating_sub(1);
+        let bottom = inner.bottom().saturating_sub(1 + extra);
+        if alone {
+            let place = row(bottom + 1).intersection(inner);
+            f.render_widget(Paragraph::new(ALONE).dim(), place);
+        }
         self.room = usize::from(bottom.saturating_sub(inner.y + 1));
         if std::mem::take(&mut self.follow) {
             self.first = self
@@ -186,7 +193,7 @@ mod tests {
         let mut term = Terminal::new(TestBackend::new(80, 20)).unwrap();
         let mut list = List::default();
         let mut screen = |list: &mut List| {
-            term.draw(|f| list.draw(f, &entries, true)).unwrap();
+            term.draw(|f| list.draw(f, &entries, true, false)).unwrap();
             term.backend().to_string()
         };
         let text = screen(&mut list);

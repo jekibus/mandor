@@ -5,13 +5,12 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use super::super::App;
-use super::super::inbox::{Proposal, Step};
 use super::super::waiting::Waiting;
 use super::{About, key};
 use crate::inbox::batch::page;
-use crate::phone::popup::name;
+use crate::language::Language;
+use crate::phone::Group;
 use crate::phone::quiz::Quiz;
-use crate::phone::{Group, View, clip, without_code};
 
 /// One thing that waits, and the projects it belongs to.
 struct Item {
@@ -24,43 +23,8 @@ enum What {
     Proposal(usize),
     /// The ID of its question, if it can be answered on the phone.
     Question(Option<String>),
+    Plan(String),
     Finished,
-}
-
-impl Proposal {
-    /// Only what stays on this computer and can be undone. The rest needs a look at the details.
-    pub(super) fn fits_phone(&self) -> bool {
-        match &self.step {
-            Step::New(_) | Step::Continue | Step::Commit(_) => true,
-            Step::Deliver(bundle) => bundle.push.is_none() && bundle.pr.is_none(),
-            _ => false,
-        }
-    }
-
-    fn phone_view(&self, key: &str) -> View {
-        let project = name(&self.worker.project);
-        let mut text = format!("{} · {}\n{project}\n", self.title(), self.owner());
-        let mut buttons = vec![("REJECT".to_string(), format!("{key}:no"))];
-        if self.fits_phone() {
-            buttons.insert(0, ("APPROVE".into(), format!("{key}:yes")));
-            if self.starts_worker() {
-                let base = self.bases().map(|b| b.selected.as_str());
-                let base = base.or(self.worker.base.as_deref()).unwrap_or("?");
-                let (branch, account) = (self.worker.branch_label(), &self.worker.account);
-                text += &format!("Branch {branch} from {base}, account {account}\n");
-            }
-            for line in self.note.lines().filter(|l| !l.trim().is_empty()) {
-                text += &format!("{line}\n");
-            }
-            text += &format!("\n{}", without_code(&self.text));
-        } else {
-            text += &format!("{}\n\nApprove it on the computer.", clip(self.label(), 300));
-        }
-        View {
-            text,
-            buttons: vec![buttons],
-        }
-    }
 }
 
 impl App {
@@ -75,7 +39,17 @@ impl App {
             items.push(Item {
                 id: q.id.clone(),
                 projects: projects(&q.leader, &q.worker),
-                what: What::Question(Some(q.id.clone())),
+                what: match q.input["plan"].is_string() {
+                    true => What::Plan(q.id.clone()),
+                    false => What::Question(Some(q.id.clone())),
+                },
+            });
+        }
+        for plan in self.phone.plans.iter().filter(|p| p.ready) {
+            items.push(Item {
+                id: plan.id.clone(),
+                projects: self.store.projects(&plan.leader),
+                what: What::Plan(plan.id.clone()),
             });
         }
         for waiting in self.waiting() {
@@ -96,13 +70,9 @@ impl App {
                 }
                 Waiting::Proposal(i) => {
                     let p = &self.inbox[i];
-                    let own = !p.worker.project.as_os_str().is_empty() && !p.about_leader();
                     Item {
                         id: page(p),
-                        projects: match own {
-                            true => vec![p.worker.project.clone()],
-                            false => self.store.projects(&p.worker.leader),
-                        },
+                        projects: self.projects_of(p),
                         what: What::Proposal(i),
                     }
                 }
@@ -134,15 +104,9 @@ impl App {
         }
         self.phone.since = None;
         self.phone.finished.clear();
-        // By group: kinds of proposals, questions, and finished leaders that are only counted.
-        let mut counts: Vec<(Group, Vec<&'static str>, usize, usize)> = Vec::new();
+        let mut counts: Vec<(Group, Counts)> = Vec::new();
         for item in items {
-            let groups: Vec<_> = self
-                .phone
-                .groups(&item.projects)
-                .into_iter()
-                .cloned()
-                .collect();
+            let groups = self.phone.groups(&item.projects);
             let main = groups.iter().find(|g| g.buttons).cloned();
             let main = main.filter(|group| self.send_item(&item, group));
             self.phone.told.insert(item.id);
@@ -150,18 +114,20 @@ impl App {
             for group in groups.into_iter().filter(|g| Some(g.chat) != main) {
                 let i = counts.iter().position(|c| c.0.chat == group.chat);
                 let i = i.unwrap_or_else(|| {
-                    counts.push((group, Vec::new(), 0, 0));
+                    counts.push((group, Counts::default()));
                     counts.len() - 1
                 });
+                let count = &mut counts[i].1;
                 match item.what {
-                    What::Proposal(n) => counts[i].1.push(self.inbox[n].title()),
-                    What::Question(_) => counts[i].2 += 1,
-                    What::Finished => counts[i].3 += 1,
+                    What::Proposal(n) => count.kinds.push(self.inbox[n].title()),
+                    What::Question(_) => count.questions += 1,
+                    What::Plan(_) => count.plans += 1,
+                    What::Finished => count.finished += 1,
                 }
             }
         }
-        for (group, kinds, questions, finished) in counts {
-            let text = summary(&kinds, questions, finished);
+        for (group, count) in counts {
+            let text = count.text(self.store.language(), group.buttons);
             self.phone.note(&group, text);
         }
     }
@@ -172,7 +138,10 @@ impl App {
         match &item.what {
             What::Proposal(i) => {
                 let p = &self.inbox[*i];
-                let (about, view) = (About::Proposal(item.id.clone()), p.phone_view(&key));
+                let (about, view) = (
+                    About::Proposal(item.id.clone()),
+                    self.phone_view(p, &key, group),
+                );
                 let who = p.owner().into();
                 self.phone.send(key, group, who, about, view);
                 true
@@ -184,9 +153,17 @@ impl App {
                 };
                 let worker = self.store.worker_by_id(&q.worker);
                 let who = worker.map_or(q.leader.clone(), |w| w.name.clone());
-                let view = quiz.view(&key, &who);
+                let view = quiz.view(&key, &who, self.store.language());
                 let about = About::Question(id.clone(), quiz);
                 self.phone.send(key, group, who, about, view);
+                true
+            }
+            What::Plan(id) => {
+                let Some(view) = self.plan_view(id, &key) else {
+                    return false;
+                };
+                let about = About::Plan(id.clone());
+                self.phone.send(key, group, String::new(), about, view);
                 true
             }
             _ => false,
@@ -200,46 +177,72 @@ impl App {
             .into_iter()
             .flat_map(|i| i.projects)
             .collect();
-        let text =
-            format!("The vault locks in {minutes} minutes, and something still waits for you.");
+        let text = self.store.language().fill(
+            "The vault locks in {} minutes, and something still waits for you.",
+            &[&minutes.to_string()],
+        );
         self.phone.say(&projects, &text);
     }
 
     /// Something that was approved did not work. The details are on the screen.
-    pub(in crate::app) fn phone_problem(&mut self, project: PathBuf, title: &str) {
+    pub(in crate::app) fn phone_problem(&mut self, project: PathBuf, title: &'static str) {
         if self.away() {
-            self.phone.say(
-                &[project],
-                &format!("{title} failed. Look at it on the computer."),
-            );
+            let lang = self.store.language();
+            let title = lang.say(title);
+            let text = lang.fill("{} failed. Look at it on the computer.", &[title]);
+            self.phone.say(&[project], &text);
         }
     }
 
     pub(in crate::app) fn phone_finished(&mut self, leader: &str) {
-        if self.phone.connected() {
+        // Its plan is sent instead.
+        if !self.plan_ready(leader) && self.phone.connected() {
             self.phone.finished.push(self.store.projects(leader));
         }
     }
 }
 
-fn summary(kinds: &[&str], questions: usize, finished: usize) -> String {
-    let count = |n: usize, what: &str| match n {
-        1 => format!("1 {what}"),
-        n => format!("{n} {what}s"),
-    };
-    let mut lines = Vec::new();
-    if !kinds.is_empty() {
-        let mut each = kinds.to_vec();
-        each.sort_unstable();
-        each.dedup();
-        let (all, each) = (count(kinds.len(), "approval"), each.join(", "));
-        lines.push(format!("{all} waiting: {each}"));
+/// What a group only gets as numbers.
+#[derive(Default)]
+struct Counts {
+    kinds: Vec<&'static str>,
+    questions: usize,
+    plans: usize,
+    finished: usize,
+}
+
+impl Counts {
+    /// `buttons`: they are on, but these cannot be decided on the phone.
+    fn text(&self, lang: Language, buttons: bool) -> String {
+        let mut lines = Vec::new();
+        let mut add = |n: usize, one: &'static str, more: &'static str| match n {
+            0 => {}
+            1 => lines.push(one.to_string()),
+            n => lines.push(lang.fill(more, &[&n.to_string()])),
+        };
+        let one = lang.say("1 approval waiting");
+        add(self.kinds.len(), one, lang.say("{} approvals waiting"));
+        let one = lang.say("1 question waiting");
+        add(self.questions, one, lang.say("{} questions waiting"));
+        let one = lang.say("1 plan waiting");
+        add(self.plans, one, lang.say("{} plans waiting"));
+        let one = lang.say("1 leader finished");
+        add(self.finished, one, lang.say("{} leaders finished"));
+        if !self.kinds.is_empty() {
+            let mut each: Vec<_> = self.kinds.iter().map(|kind| lang.say(kind)).collect();
+            each.sort_unstable();
+            each.dedup();
+            lines[0] += &format!(": {}", each.join(", "));
+        }
+        if self.kinds.len() + self.questions + self.plans > 0 {
+            lines.push(String::new());
+            lines.push(match buttons {
+                true => lang.say("Decide it on the computer.").into(),
+                false => lang
+                    .say("Decide it on the computer, or turn on BUTTONS in [PHONE].")
+                    .into(),
+            });
+        }
+        lines.join("\n")
     }
-    if questions > 0 {
-        lines.push(format!("{} waiting", count(questions, "question")));
-    }
-    if finished > 0 {
-        lines.push(format!("{} finished", count(finished, "leader")));
-    }
-    lines.join("\n")
 }

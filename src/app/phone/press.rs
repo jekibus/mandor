@@ -13,8 +13,6 @@ use crate::phone::api::Update;
 use crate::phone::quiz::Next;
 use crate::session::{Input, Session};
 
-const GONE: &str = "This is not waiting any more.";
-
 impl App {
     /// Listen only while something can come back.
     pub(super) fn poll_phone(&mut self) {
@@ -74,11 +72,22 @@ impl App {
                 let Some(s) = found.filter(|s| from == Some(s.group.owner)) else {
                     return;
                 };
-                if let About::Question(_, quiz) = &mut s.about {
-                    quiz.typed(&text);
-                    s.want = quiz.view(&s.key, &s.who);
-                    self.phone.touched = true;
+                let (key, group) = (s.key.clone(), s.group.clone());
+                match &mut s.about {
+                    About::Question(_, quiz) => {
+                        quiz.typed(&text);
+                        s.want = quiz.view(&s.key, &s.who, self.store.language());
+                    }
+                    About::Plan(id) => {
+                        let id = id.clone();
+                        match self.answer_plan(&id, Some(&text)) {
+                            Ok(()) => self.close_sent(&key, "Sent to Claude."),
+                            Err(why) => self.phone.note(&group, why.into()),
+                        }
+                    }
+                    _ => return,
                 }
+                self.phone.touched = true;
             }
             Update::Press {
                 id,
@@ -98,6 +107,8 @@ impl App {
 
     /// Returns a short answer for the user.
     fn pressed(&mut self, chat: i64, message: i64, from: i64, data: &str) -> &'static str {
+        let lang = self.store.language();
+        let gone = lang.say("This is not waiting any more.");
         let (key, what) = data.split_once(':').unwrap_or_default();
         let found = self
             .phone
@@ -111,34 +122,50 @@ impl App {
                 let body = json!({"chat_id": chat, "message_id": message});
                 self.work(move || api.call("editMessageReplyMarkup", &body), |_, _| {});
             }
-            return GONE;
+            return gone;
         };
         let s = &mut self.phone.sent[i];
         if s.group.owner != from {
-            return "Only the person who connected this group can decide.";
+            return lang.say("Only the person who connected this group can decide.");
         }
         if s.over {
-            return GONE;
+            return gone;
+        }
+        // An older version of the message, or something that was made up.
+        if !s.want.buttons.iter().flatten().any(|b| b.1 == data) {
+            return "";
         }
         self.phone.touched = true;
         match &mut s.about {
-            About::Note => GONE,
+            About::Note => gone,
             About::Proposal(wanted) => {
                 let wanted = wanted.clone();
                 self.decide_from_phone(i, &wanted, what)
             }
+            About::Plan(_) if what == "note" => {
+                lang.say("Reply to this message with what to change.")
+            }
+            About::Plan(id) => {
+                let id = id.clone();
+                match self.answer_plan(&id, None) {
+                    Ok(()) => {
+                        self.phone.sent[i].close(lang.say("Started."));
+                        ""
+                    }
+                    Err(why) => why,
+                }
+            }
             About::Question(id, quiz) => {
                 let next = quiz.press(what);
-                s.want = quiz.view(&s.key, &s.who);
+                s.want = quiz.view(&s.key, &s.who, lang);
                 match next {
                     Next::Stay => "",
-                    Next::Hint(hint) => hint,
+                    Next::Hint(hint) => lang.say(hint),
                     Next::Send => {
                         let (id, answers) = (id.clone(), quiz.answers());
-                        s.want.text = s.want.text.replacen("your answers", "answered", 1);
-                        s.close("Sent to Claude.");
+                        s.close(lang.say("Sent to Claude."));
                         self.answer_question(&id, answers);
-                        "Sent"
+                        ""
                     }
                 }
             }
@@ -146,18 +173,19 @@ impl App {
     }
 
     fn decide_from_phone(&mut self, sent: usize, wanted: &str, what: &str) -> &'static str {
+        let lang = self.store.language();
         let Some(i) = self.inbox.iter().position(|p| page(p) == wanted) else {
-            return GONE;
+            return lang.say("This is not waiting any more.");
         };
         let p = &self.inbox[i];
         // Proposals of one worker build on each other.
         let id = &p.worker.session_id;
         let mut before = self.inbox[..i].iter();
         if !p.worker.name.is_empty() && before.any(|b| &b.worker.session_id == id) {
-            return "Decide the earlier one of this worker first.";
+            return lang.say("Decide the earlier one of this worker first.");
         }
         let approve = match what {
-            "yes" if p.fits_phone() => true,
+            "yes" if self.fits_phone(p) => true,
             "no" => false,
             _ => return "",
         };
@@ -166,7 +194,10 @@ impl App {
             self.popups.retain(|p| !matches!(p, Popup::Inbox(_)));
         }
         let proposal = self.inbox.remove(i);
-        let done = if approve { "Approved." } else { "Rejected." };
+        let done = match approve {
+            true => lang.say("Approved."),
+            false => lang.say("Rejected."),
+        };
         self.phone.sent[sent].close(done);
         match approve {
             true => self.carry_out(proposal),
@@ -205,12 +236,26 @@ impl App {
     }
 
     fn answer_question(&mut self, id: &str, answers: Value) {
+        if let Some(q) = self.phone.questions.iter().find(|q| q.id == id) {
+            let mut input = q.input.clone();
+            input["answers"] = answers;
+            self.reply_to_hook(id, input.to_string());
+        }
+    }
+
+    fn close_sent(&mut self, key: &str, why: &'static str) {
+        let why = self.store.language().say(why);
+        if let Some(s) = self.phone.sent.iter_mut().find(|s| s.key == key) {
+            s.close(why);
+        }
+    }
+
+    /// Claude goes on with this answer to its question.
+    pub(super) fn reply_to_hook(&mut self, id: &str, text: String) {
         let Some(i) = self.phone.questions.iter().position(|q| q.id == id) else {
             return;
         };
-        let mut q = self.phone.questions.remove(i);
-        q.input["answers"] = answers;
-        let text = q.input.to_string();
+        let q = self.phone.questions.remove(i);
         let _ = q.reply.send(Reply { ok: true, text });
         match q.worker.as_str() {
             "" => self.leader_heard(&q.leader, "Answered", ""),

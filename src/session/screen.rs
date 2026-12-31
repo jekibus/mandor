@@ -158,6 +158,15 @@ impl Screen {
         rows.filter(|text| !text.trim().is_empty()).collect()
     }
 
+    /// Typed text goes to a panel next to the chat, such as the one with the plan.
+    pub fn in_panel(&self) -> bool {
+        let mut text = String::new();
+        for cell in self.term.renderable_content().display_iter {
+            text.push(cell.c);
+        }
+        text.contains("esc to go back")
+    }
+
     /// Claude Code has a plan whose panel is closed. The right arrow opens it, but only from an
     /// empty input box: in a dialog or a text it means something else.
     pub fn has_plan(&self) -> bool {

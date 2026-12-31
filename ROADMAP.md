@@ -157,8 +157,18 @@
 - [x] README and MIT license for the public repo
 
 ## Next release (0.3.3)
-Published only when all of it is done. For 2 to 4 the user sees the design first.
-1. No empty lines after quitting `mandor remote`
+Published only after the user approves the release itself.
+- [x] No empty lines after quitting `mandor remote`
+- [x] The phone gets whole tasks and commands, in several messages, and says why something must be decided on the computer
+- [x] Plans on the phone with START and REVISE, also from Claude's plan mode
+- [x] `[COMMANDS ON]` per project: approve new commands on the phone, but never remove their "ask every time"
+- [x] Telegram waits 3 minutes (2 in another window), 10 seconds without a window, 40 seconds after a laptop was closed; `[PAUSE]`
+- [x] `[LANGUAGE]` for answers of Claude and phone messages; tasks for workers in the user's language
+- [x] The Inbox says why `[A APPROVE ALL]` is missing
+
+## Later
+For 2 to 4 the user sees the design first.
+1. All buttons and texts of Mandor in the chosen language, in one release
 2. Try a worker's result on another port before the commit
 3. Leaders read a database with an account that can only read
 4. Leaders call an API on `localhost`, only on approved ports

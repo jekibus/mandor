@@ -28,6 +28,7 @@ mod gitops;
 mod inbox;
 mod input;
 mod ipc;
+mod language;
 #[cfg(test)]
 mod leader_tests;
 mod limits;

@@ -2,6 +2,7 @@
 //! group. Without `buttons`, a group only gets how many things wait and of which kind.
 
 pub mod api;
+pub mod parts;
 pub mod popup;
 pub mod quiz;
 
@@ -28,6 +29,9 @@ pub struct Group {
     /// Also send titles, tasks, and questions, with buttons to decide.
     #[serde(default)]
     pub buttons: bool,
+    /// Also approve new commands there.
+    #[serde(default)]
+    pub commands: bool,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -124,7 +128,7 @@ pub fn without_code(text: &str) -> String {
             true => {}
         }
     }
-    let mut out = clip(kept.join("\n").trim(), 1500);
+    let mut out = kept.join("\n").trim().to_string();
     if files > 0 {
         out += &format!("\n\n{files} files, +{plus} -{minus}");
     }

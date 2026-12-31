@@ -8,11 +8,15 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
 use super::{FULL, HIGH, Limits, Open, Usage, Window, remaining};
+use crate::language::Language;
 use crate::text::{ago, clip, now};
 
 const INFO: &str = "[INFO]";
 const NOTE: &str = "Numbers arrive when an account answers in Mandor. Use outside Mandor shows up \
 after that. Cost is Claude Code's estimate, not a bill.";
+
+const LANGUAGE: &str = "LANGUAGE is for answers of Claude, in sessions opened from now on, and \
+for messages on the phone. AUTO follows your chat.";
 
 /// Height of the limits part. Zero if the left column is too short.
 pub fn height(accounts: usize, room: u16) -> u16 {
@@ -78,6 +82,7 @@ pub fn section(f: &mut Frame, area: Rect, limits: &Limits) {
 #[derive(Default)]
 pub struct Hits {
     pub close: Rect,
+    pub language: Rect,
     /// Session number, and its switch account button.
     switches: Vec<(usize, Rect)>,
 }
@@ -96,7 +101,7 @@ impl Hits {
     }
 }
 
-pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open]) -> Hits {
+pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open], language: Language) -> Hits {
     let mut lines = Vec::new();
     for name in &limits.names {
         let usage = limits.get(name);
@@ -138,7 +143,7 @@ pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open]) -> Hits {
         lines.push(Line::from(format!("{cost:<10}{}", clip(name, 40))));
     }
     let rows = lines.len() as u16;
-    let size = Constraint::Length(rows + 7);
+    let size = Constraint::Length(rows + 9);
     let area = f.area().centered(Constraint::Length(68), size);
     f.render_widget(Clear, area);
     let block = Block::bordered().title(" Limits ");
@@ -169,6 +174,8 @@ pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open]) -> Hits {
     }
     let note = Paragraph::new(NOTE).wrap(Wrap { trim: true }).dim();
     f.render_widget(note, part(rows + 1, 3));
+    let about = Paragraph::new(LANGUAGE).wrap(Wrap { trim: true }).dim();
+    f.render_widget(about, part(rows + 4, 2));
     let close = "[ESC CLOSE]";
     hits.close = Rect {
         y: inner.bottom().saturating_sub(1),
@@ -176,5 +183,12 @@ pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open]) -> Hits {
         ..part(0, 1)
     };
     f.render_widget(Paragraph::new(close), hits.close);
+    let label = language.button();
+    hits.language = Rect {
+        x: hits.close.right() + 2,
+        width: label.len() as u16,
+        ..hits.close
+    };
+    f.render_widget(Paragraph::new(label), hits.language);
     hits
 }

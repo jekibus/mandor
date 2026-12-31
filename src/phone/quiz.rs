@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use super::{View, clip};
+use crate::language::Language;
 
 struct Part {
     question: String,
@@ -72,18 +73,23 @@ impl Quiz {
     }
 
     /// `key` is written in front of what a button sends back. `who` asks.
-    pub fn view(&self, key: &str, who: &str) -> View {
+    pub fn view(&self, key: &str, who: &str, lang: Language) -> View {
         let button = |label: &str, what: &str| (label.to_string(), format!("{key}:{what}"));
         let Some(part) = self.parts.get(self.at) else {
-            let mut text = format!("{who} · your answers\n");
+            let mut text = format!("{who} · {}\n", lang.say("your answers"));
             for part in &self.parts {
                 text += &format!("\n{}\n→ {}\n", part.question, part.answer());
             }
-            let buttons = vec![vec![button("BACK", "back"), button("SEND", "send")]];
+            let buttons = vec![vec![
+                button(lang.say("BACK"), "back"),
+                button(lang.say("SEND"), "send"),
+            ]];
             return View { text, buttons };
         };
         let count = self.parts.len();
-        let mut text = format!("{who} · question {} of {count}", self.at + 1);
+        let place = [(self.at + 1).to_string(), count.to_string()];
+        let place = lang.fill("question {} of {}", &[&place[0], &place[1]]);
+        let mut text = format!("{who} · {place}");
         if !part.header.is_empty() {
             text += &format!(" · {}", part.header);
         }
@@ -92,7 +98,7 @@ impl Quiz {
         for (i, (label, about)) in part.options.iter().enumerate() {
             text += &format!("\n{}. {label}", i + 1);
             if !about.is_empty() {
-                text += &format!("\n{}\n", clip(about, 300));
+                text += &format!("\n{}\n", clip(about, 600));
             }
             let mark = match (part.several, part.picked.contains(&i)) {
                 (true, true) => "☑ ",
@@ -104,18 +110,19 @@ impl Quiz {
             buttons.push(vec![button(&label, &format!("o{}.{i}", self.at))]);
         }
         if let Some(typed) = &part.typed {
-            text += &format!("\nYour own answer: {typed}\n");
+            text += &format!("\n{}\n", lang.fill("Your own answer: {}", &[typed]));
         }
         if part.several {
-            text += "\nPick one or more, then NEXT.";
+            text += "\n";
+            text += lang.say("Pick one or more, then NEXT.");
         }
-        buttons.push(vec![button("TYPE ANSWER", "type")]);
+        buttons.push(vec![button(lang.say("TYPE ANSWER"), "type")]);
         let mut last = Vec::new();
         if self.at > 0 {
-            last.push(button("BACK", "back"));
+            last.push(button(lang.say("BACK"), "back"));
         }
         if part.several || part.done() {
-            last.push(button("NEXT", "next"));
+            last.push(button(lang.say("NEXT"), "next"));
         }
         if !last.is_empty() {
             buttons.push(last);
@@ -192,11 +199,14 @@ mod tests {
         ]});
         let mut quiz = Quiz::new(&input).unwrap();
         assert!(
-            quiz.view("k", "shop")
+            quiz.view("k", "shop", Language::Auto)
                 .text
                 .contains("question 1 of 3 · Base")
         );
-        assert_eq!(quiz.view("k", "shop").buttons[1][0].1, "k:o0.1");
+        assert_eq!(
+            quiz.view("k", "shop", Language::Auto).buttons[1][0].1,
+            "k:o0.1"
+        );
         assert_eq!(quiz.press("send"), Next::Stay);
         quiz.press("o0.1");
         // Pressed twice on a slow connection: not an answer to the next part.
@@ -205,7 +215,11 @@ mod tests {
         for what in ["o1.2", "o1.1", "o1.0", "o1.1"] {
             quiz.press(what);
         }
-        assert!(quiz.view("k", "shop").buttons[0][0].0.starts_with('☑'));
+        assert!(
+            quiz.view("k", "shop", Language::Auto).buttons[0][0]
+                .0
+                .starts_with('☑')
+        );
         quiz.press("next");
         quiz.typed("my own");
         // Going back keeps the answers.
@@ -213,7 +227,11 @@ mod tests {
         quiz.press("back");
         quiz.press("next");
         quiz.press("next");
-        assert!(quiz.view("k", "shop").text.contains("→ \"#1, first\", #3"));
+        assert!(
+            quiz.view("k", "shop", Language::Auto)
+                .text
+                .contains("→ \"#1, first\", #3")
+        );
         let want = json!({"Branch?": "main", "Issues?": "\"#1, first\", #3", "Name?": "my own"});
         assert_eq!(quiz.press("o0.0"), Next::Stay);
         assert_eq!(quiz.press("send"), Next::Send);

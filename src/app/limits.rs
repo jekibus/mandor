@@ -30,6 +30,13 @@ impl App {
         }
     }
 
+    pub(super) fn next_language(&mut self) {
+        let next = self.store.language().next();
+        if let Err(e) = self.store.set_language(next) {
+            self.notice(&e);
+        }
+    }
+
     /// Names of open sessions and their estimated cost.
     pub(super) fn costs(&self) -> Vec<limits::Open> {
         let row = |(i, s): (usize, &crate::session::Session)| {

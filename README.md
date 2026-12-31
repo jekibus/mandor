@@ -98,7 +98,7 @@ Or use `[SHARE]` in `[REMOTE]`. With a vault, only programs that run in it can u
 
 `[PHONE]` in the bottom row connects a Telegram bot. Make one with [@BotFather](https://t.me/BotFather), paste its token, then click `[CONNECT]` next to a project, scan the code, and pick a group. While you are away, that group hears how many approvals and questions wait.
 
-With `[BUTTONS ON]` the group also gets titles, tasks, and questions. You can then approve commits and new workers, reject anything, and answer Claude's questions there. Pushes, PRs, and commands still need the computer. Everybody in the group and Telegram can read these messages, but only you can press the buttons. Use another bot on each computer.
+With `[BUTTONS ON]` the group also gets titles, tasks, plans, and questions. You can then approve commits and new workers, start a plan or send it back, reject anything, and answer Claude's questions there. With `[COMMANDS ON]` you can also approve new commands; turn on two-step verification in Telegram first. Pushes and PRs still need the computer. `[PAUSE]` stops the messages until you leave. Everybody in the group and Telegram can read these messages, but only you can press the buttons. Use another bot on each computer.
 
 ## A shared computer (Linux)
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.3 - not released yet
+
+### Added
+- Plans of a leader arrive in Telegram, with START and REVISE.
+- `[COMMANDS ON]`: approve a new command from your phone, if you allow it for that project.
+- `[PAUSE]` in `[PHONE]`: no messages until you leave Mandor.
+- `[LANGUAGE]` in `[INFO]`: Claude and Telegram use English or Indonesian.
+
+### Changed
+- Telegram waits longer while you look at Mandor, and hurries when your laptop is closed.
+- Telegram shows the whole command, and what to turn on if you cannot decide there.
+- Leaders write tasks for workers in your language.
+- The Inbox says why `[A APPROVE ALL]` is missing.
+
+### Fixed
+- Long tasks were cut off in Telegram without saying so.
+- Empty lines after quitting `mandor remote`.
+
 ## 0.3.2 - 2026-12-31
 
 ### Changed

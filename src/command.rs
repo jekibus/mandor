@@ -20,6 +20,8 @@ pub enum Command {
     /// Worker ID or empty for the leader, the question, and its connection.
     Ask(String, serde_json::Value, String),
     /// It was answered on the screen.
+    /// The leader wrote its plan, for the user to agree with.
+    LeaderPlan(String),
     AskOver(String),
     New(Task),
     List,
@@ -200,6 +202,7 @@ pub fn parse(args: &[String]) -> Result<Command> {
             let input = serde_json::from_str(input).context("invalid question")?;
             Command::Ask(own(worker), input, own(id))
         }
+        ["plan", text] => Command::LeaderPlan(own(text)),
         [ipc::ASK_OVER, id] => Command::AskOver(own(id)),
         ["hook", id, event, text] => Command::Hook(own(id), own(event), own(text)),
         _ => bail!("wrong command or arguments, run `mandor --help` for the current guide"),
@@ -289,9 +292,14 @@ pub fn hook() -> Option<()> {
         return None;
     }
     if event == "PermissionRequest" {
-        let asks = data["tool_name"] == question::TOOL;
+        let asks = [question::TOOL, question::PLAN].contains(&data["tool_name"].as_str()?);
         let ask = || question::ask(Path::new(&socket), leader, id, &data["tool_input"]);
         return asks.then(ask).flatten();
+    }
+    if ["Write", "Edit"].contains(&data["tool_name"].as_str().unwrap_or_default()) {
+        let args = vec!["plan".into(), question::plan(&data["tool_input"])?];
+        let request = Request { leader, args };
+        return ipc::ask(Path::new(&socket), &request).ok().map(drop);
     }
     let message = data["last_assistant_message"].as_str();
     let message = message.or(data["message"].as_str()).unwrap_or_default();

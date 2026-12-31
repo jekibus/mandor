@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use ratatui::layout::Rect;
 
 use crate::folder::{self, Browser};
+use crate::language::Language;
 use crate::store::{Choices, MAX_WORKERS, Project};
 use crate::text::{leader_name, short_path};
 
@@ -26,6 +27,7 @@ enum Item {
     Cancel,
     Start,
     Terminal,
+    Language,
 }
 
 pub enum Outcome {
@@ -33,6 +35,8 @@ pub enum Outcome {
     Close,
     /// A plain terminal, for example to log in to the first account.
     Terminal,
+    /// The next language.
+    Language,
     /// Leader name and its choices.
     Start(String, Choices),
 }
@@ -53,6 +57,7 @@ pub struct Form {
     /// Area of the popup on screen.
     pub area: Rect,
     pub error: String,
+    pub language: Language,
 }
 
 impl Form {
@@ -88,6 +93,7 @@ impl Form {
             home_screen,
             area: Rect::ZERO,
             error: String::new(),
+            language: Language::default(),
         }
     }
 
@@ -129,6 +135,7 @@ impl Form {
             Item::Cancel => return Outcome::Close,
             Item::Start => return self.start(),
             Item::Terminal => return Outcome::Terminal,
+            Item::Language => return Outcome::Language,
         }
         Outcome::Stay
     }

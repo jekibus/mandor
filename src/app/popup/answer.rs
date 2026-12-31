@@ -63,6 +63,7 @@ impl App {
             form::Outcome::Stay => return,
             form::Outcome::Close => return self.close_popup(),
             form::Outcome::Terminal => self.open_shell(),
+            form::Outcome::Language => return self.next_language(),
             form::Outcome::Start(name, choices) => self.start_leader(&name, choices),
         };
         match (result, self.popups.last_mut()) {

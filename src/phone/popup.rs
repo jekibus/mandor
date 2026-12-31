@@ -24,6 +24,10 @@ pub enum Choice {
     Use(PathBuf, PathBuf),
     Test(PathBuf),
     Buttons(PathBuf),
+    /// Approving new commands there.
+    Commands(PathBuf),
+    /// No messages until the user leaves.
+    Pause,
     Off(PathBuf),
     /// Put this text on the clipboard.
     Copy(String),
@@ -45,6 +49,7 @@ pub struct PhonePopup {
     buttons: Vec<(Choice, Rect)>,
 }
 
+const PAUSED: &str = "[PAUSED]";
 const STEPS: &str = "1. In Telegram, open @BotFather and send /newbot.\n\
 2. Copy the token it gives you, and paste it here.\n\n\
 Use another bot on each computer. Keep the token to yourself.";
@@ -85,14 +90,14 @@ impl PhonePopup {
         }
     }
 
-    pub fn draw(&mut self, f: &mut Frame, config: &Config, projects: &[PathBuf]) {
+    pub fn draw(&mut self, f: &mut Frame, config: &Config, projects: &[PathBuf], paused: bool) {
         self.buttons.clear();
         if self.typing {
             self.draw_token(f, config);
         } else if let Some((project, code)) = self.connecting.clone() {
             self.draw_connect(f, config, &project, &code);
         } else {
-            self.draw_list(f, config, projects);
+            self.draw_list(f, config, projects, paused);
         }
     }
 
@@ -125,8 +130,9 @@ impl PhonePopup {
         let place = Rect::new(area.x + x, area.y + y, size, 1).intersection(area);
         let style = match choice {
             Choice::Save | Choice::Connect(_) => Style::new().green().bold(),
+            Choice::Pause if label == PAUSED => Style::new().fg(Color::LightYellow).bold(),
             Choice::Off(_) => Style::new().fg(Color::LightRed),
-            Choice::Buttons(_) if label.ends_with("ON]") => {
+            Choice::Buttons(_) | Choice::Commands(_) if label.ends_with("ON]") => {
                 Style::new().fg(Color::LightCyan).bold()
             }
             _ => Style::new(),
@@ -235,11 +241,16 @@ impl PhonePopup {
         self.put(f, area, x, y, "[COPY COMMAND]", Choice::Copy(command));
     }
 
-    fn draw_list(&mut self, f: &mut Frame, config: &Config, projects: &[PathBuf]) {
+    fn draw_list(&mut self, f: &mut Frame, config: &Config, projects: &[PathBuf], paused: bool) {
         let rows = projects
             .len()
-            .clamp(1, usize::from(f.area().height.saturating_sub(11)).max(1));
-        let area = Self::frame(f, format!(" Phone: @{} ", config.bot), 92, rows as u16 + 9);
+            .clamp(1, usize::from(f.area().height.saturating_sub(13)).max(1));
+        let area = Self::frame(
+            f,
+            format!(" Phone: @{} ", config.bot),
+            102,
+            rows as u16 + 11,
+        );
         let row = |y: u16, height: u16| {
             Rect {
                 y: area.y + y,
@@ -257,31 +268,41 @@ impl PhonePopup {
         }
         for (y, project) in (0..).zip(projects.iter().skip(self.first).take(rows)) {
             let own = |make: fn(PathBuf) -> Choice| make(project.clone());
-            f.render_widget(Paragraph::new(clip(&name(project), 24)), row(y, 1));
-            let place = Rect::new(area.x + 26, area.y + y, 22, 1).intersection(area);
+            f.render_widget(Paragraph::new(clip(&name(project), 20)), row(y, 1));
+            let place = Rect::new(area.x + 22, area.y + y, 16, 1).intersection(area);
             let Some(group) = config.groups.get(project) else {
                 f.render_widget(Paragraph::new("not connected").style(Color::Gray), place);
-                self.put(f, area, 49, y, "[CONNECT]", own(Choice::Connect));
+                self.put(f, area, 39, y, "[CONNECT]", own(Choice::Connect));
                 continue;
             };
-            f.render_widget(Paragraph::new(clip(&group.title, 21)), place);
-            let x = self.put(f, area, 49, y, "[TEST]", own(Choice::Test));
+            f.render_widget(Paragraph::new(clip(&group.title, 15)), place);
+            let x = self.put(f, area, 39, y, "[TEST]", own(Choice::Test));
             let label = if group.buttons {
                 "[BUTTONS ON]"
             } else {
                 "[BUTTONS OFF]"
             };
             let x = self.put(f, area, x, y, label, own(Choice::Buttons));
-            self.put(f, area, x, y, "[REMOVE]", own(Choice::Off));
+            let x = self.put(f, area, x, y, "[REMOVE]", own(Choice::Off));
+            if group.buttons {
+                let label = match group.commands {
+                    true => "[COMMANDS ON]",
+                    false => "[COMMANDS OFF]",
+                };
+                self.put(f, area, x, y, label, own(Choice::Commands));
+            }
         }
         let about = "A group gets how many things wait for you while you are away. With BUTTONS ON it \
 also gets titles, tasks, and questions, and you can decide there. Everybody in the group and \
-Telegram can read them. Only you can press.";
+Telegram can read them. Only you can press. With COMMANDS ON you can also approve new commands there: \
+turn on two-step verification in Telegram first. PAUSE stops all messages until you leave Mandor.";
         let text = Paragraph::new(self.note(about)).wrap(Wrap { trim: true });
-        f.render_widget(text, row(rows as u16 + 1, 4));
+        f.render_widget(text, row(rows as u16 + 1, 6));
         let y = area.height.saturating_sub(1);
         let x = self.put(f, area, 0, y, "[ESC CLOSE]", Choice::Close);
-        self.put(f, area, x, y, "[CHANGE BOT]", Choice::Change);
+        let x = self.put(f, area, x, y, "[CHANGE BOT]", Choice::Change);
+        let pause = if paused { PAUSED } else { "[PAUSE]" };
+        self.put(f, area, x, y, pause, Choice::Pause);
     }
 
     pub fn paste(&mut self, text: &str) {

@@ -1,5 +1,7 @@
 //! Tests the Telegram groups with a fake server, from the bot token to the answers.
 
+mod more;
+
 use std::collections::VecDeque;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -31,7 +33,8 @@ impl Telegram {
         let own = Self::default();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         ui.app.phone.server = format!("http://{}", listener.local_addr().unwrap());
-        for time in [&mut ui.app.phone.pace.gone, &mut ui.app.phone.pace.still] {
+        let pace = &mut ui.app.phone.pace;
+        for time in [&mut pace.gone, &mut pace.still, &mut pace.none] {
             *time = Duration::ZERO;
         }
         ui.app.phone.pace.gather = Duration::from_millis(100);
@@ -152,6 +155,7 @@ fn connected(buttons: bool) -> (Ui, std::path::PathBuf, Telegram) {
         title: "Shop".into(),
         owner: ME,
         buttons,
+        commands: false,
     };
     let config = Config {
         token: TOKEN.into(),
@@ -300,7 +304,8 @@ fn commands_are_not_approved_from_the_phone() {
     assert!(ask(&mut ui, &args).ok);
     let message = telegram.got(&mut ui, "Approve it on the computer.");
     let text = message.1.to_string();
-    assert!(!text.contains("\"APPROVE\"") && !text.contains("secret"));
+    assert!(!text.contains("\"APPROVE\"") && text.contains("echo secret"));
+    assert!(text.contains("turn on COMMANDS"));
     // Also not with a button that was made up.
     let mut forged = message.clone();
     let button = &mut forged.1["reply_markup"]["inline_keyboard"][0][0];

@@ -1,8 +1,10 @@
 //! Tells the user on the phone what waits, while nobody uses Mandor.
 
+mod plan;
 mod press;
 mod settings;
 mod tell;
+mod view;
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -11,13 +13,16 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use self::plan::{Plan, Typing};
 use super::App;
 use crate::inbox::batch::page;
 use crate::ipc::Reply;
 use crate::notify::Place;
 use crate::phone::api::{Api, Failure, SERVER};
+use crate::phone::parts::split;
 use crate::phone::quiz::Quiz;
 use crate::phone::{Config, Group, View};
+use crate::remote::news;
 
 const TRIES: u8 = 5;
 const CHECK: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 500 });
@@ -26,8 +31,10 @@ const CHECK: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 500 })
 pub struct Pace {
     /// The terminal says that the user looks at something else.
     pub gone: Duration,
-    /// It looks used, but a closed laptop does not say that it is closed.
+    /// It looks used, but the user may only be reading, or be gone.
     pub still: Duration,
+    /// No terminal shows Mandor. Not at once, because a lost connection often comes back.
+    pub none: Duration,
     /// News close together is combined.
     pub gather: Duration,
 }
@@ -40,6 +47,10 @@ pub struct Phone {
     seen: Instant,
     /// A button was pressed on the phone, so the vault is in use.
     pub touched: bool,
+    /// Since when no terminal shows Mandor.
+    left: Option<Instant>,
+    /// The user wants no messages until they leave.
+    pub paused: bool,
     /// What the phone already knows.
     told: HashSet<String>,
     /// Projects of each leader that finished answering.
@@ -48,6 +59,8 @@ pub struct Phone {
     checked: Option<Instant>,
     sent: Vec<Sent>,
     questions: Vec<Question>,
+    plans: Vec<Plan>,
+    typing: Vec<Typing>,
     /// The next update to ask for. `None` until older ones are skipped.
     offset: Option<i64>,
     polling: bool,
@@ -74,6 +87,7 @@ enum About {
     /// The proposal as it was sent. If it changed, its buttons do nothing.
     Proposal(String),
     Question(String, Quiz),
+    Plan(String),
 }
 
 /// A message in a group. It is sent or changed until it shows what is wanted.
@@ -83,6 +97,8 @@ struct Sent {
     /// The project whose group it is in.
     group: Group,
     who: String,
+    /// The part of the text before this one, which must arrive first.
+    after: Option<String>,
     message: Option<i64>,
     shown: Option<View>,
     want: View,
@@ -98,18 +114,23 @@ impl Phone {
             config,
             server: server(),
             pace: Pace {
-                gone: Duration::from_secs(30),
-                still: Duration::from_secs(120),
+                gone: Duration::from_secs(120),
+                still: Duration::from_secs(180),
+                none: Duration::from_secs(10),
                 gather: Duration::from_secs(3),
             },
             seen: Instant::now(),
             touched: false,
+            left: None,
+            paused: false,
             told: HashSet::new(),
             finished: Vec::new(),
             since: None,
             checked: None,
             sent: Vec::new(),
             questions: Vec::new(),
+            plans: Vec::new(),
+            typing: Vec::new(),
             offset: None,
             polling: false,
             again: None,
@@ -131,31 +152,77 @@ impl Phone {
         self.since = None;
     }
 
+    /// A terminal shows Mandor now, or none does.
+    pub fn watched(&mut self, here: bool) {
+        self.left = (!here).then(Instant::now);
+        if here {
+            news::forget_signs();
+        }
+    }
+
+    /// Nobody can see the screen.
+    fn unseen(&self) -> bool {
+        self.left.is_some_and(|at| at.elapsed() >= self.pace.none)
+            || (news::silent() && self.seen.elapsed() >= self.pace.none)
+    }
+
     pub fn connected(&self) -> bool {
         !self.config.token.is_empty() && !self.config.groups.is_empty()
     }
 
-    fn groups(&self, projects: &[PathBuf]) -> Vec<&Group> {
+    fn groups(&self, projects: &[PathBuf]) -> Vec<Group> {
         let all = projects.iter().filter_map(|p| self.config.groups.get(p));
-        let mut found: Vec<&Group> = Vec::new();
+        let mut found: Vec<Group> = Vec::new();
         for group in all {
             match found.iter_mut().find(|g| g.chat == group.chat) {
                 // Private in one project means private for something that belongs to both.
-                Some(known) if !group.buttons => *known = group,
-                Some(_) => {}
-                None => found.push(group),
+                Some(known) => {
+                    known.buttons &= group.buttons;
+                    known.commands &= group.commands;
+                }
+                None => found.push(group.clone()),
             }
         }
         found
     }
 
     fn send(&mut self, key: String, group: &Group, who: String, about: About, want: View) {
+        let mut want = want;
+        let mut after = None;
+        // A question changes with every answer, so it stays in one message.
+        if !matches!(about, About::Question(..)) {
+            let mut parts = split(&want.text);
+            let count = parts.len();
+            if count > 1 {
+                let number = |n: usize, part: &str| format!("({n}/{count})\n{}", part.trim_end());
+                want.text = number(count, &parts.pop().unwrap_or_default());
+                for (part, n) in parts.iter().zip(1..) {
+                    let own = self::key();
+                    let before = after.replace(own.clone());
+                    let view = View::plain(number(n, part));
+                    self.push(own, group, String::new(), About::Note, view, before);
+                }
+            }
+        }
+        self.push(key, group, who, about, want, after);
+    }
+
+    fn push(
+        &mut self,
+        key: String,
+        group: &Group,
+        who: String,
+        about: About,
+        want: View,
+        after: Option<String>,
+    ) {
         self.sent.push(Sent {
             key,
             over: matches!(about, About::Note),
             about,
             group: group.clone(),
             who,
+            after,
             message: None,
             shown: None,
             want,
@@ -170,8 +237,7 @@ impl Phone {
     }
 
     fn say(&mut self, projects: &[PathBuf], text: &str) {
-        let groups: Vec<_> = self.groups(projects).into_iter().cloned().collect();
-        for group in groups {
+        for group in self.groups(projects) {
             self.note(&group, text.into());
         }
     }
@@ -186,7 +252,9 @@ impl App {
         // Compares whole proposals, so not on every draw.
         if self.phone.checked.is_none_or(|at| at.elapsed() >= CHECK) {
             self.phone.checked = Some(Instant::now());
+            self.phone.paused &= !self.phone.unseen();
             self.close_decided();
+            self.type_plans();
             self.tell_phone();
         }
         self.send_phone();
@@ -194,12 +262,15 @@ impl App {
     }
 
     fn away(&self) -> bool {
+        if self.phone.unseen() {
+            return true;
+        }
         let pace = &self.phone.pace;
         let wait = match self.alerts.focused {
             Some(false) => pace.gone,
             _ => pace.still,
         };
-        self.phone.seen.elapsed() >= wait
+        !self.phone.paused && self.phone.seen.elapsed() >= wait
     }
 
     /// Take the buttons away once it was decided on the computer.
@@ -209,15 +280,20 @@ impl App {
             true => self.inbox.iter().map(page).collect(),
             false => return,
         };
+        let why = self.store.language().say("Decided on the computer.");
         let phone = &mut self.phone;
         for sent in phone.sent.iter_mut().filter(|s| !s.over) {
             let open = match &sent.about {
                 About::Note => false,
                 About::Proposal(page) => pages.contains(page),
                 About::Question(id, _) => phone.questions.iter().any(|q| &q.id == id),
+                About::Plan(id) => {
+                    let asked = phone.questions.iter().any(|q| &q.id == id);
+                    asked || phone.plans.iter().any(|p| &p.id == id)
+                }
             };
             if !open {
-                sent.close("Decided on the computer.");
+                sent.close(why);
             }
         }
     }
@@ -228,10 +304,14 @@ impl App {
         self.phone.sent.retain(|s| {
             s.tries < TRIES && !(s.over && !s.busy && s.shown.as_ref() == Some(&s.want))
         });
+        let all = self.phone.sent.iter();
+        let coming: HashSet<_> = all.map(|s| s.key.clone()).collect();
         let mut calls = Vec::new();
         for s in &mut self.phone.sent {
             let due = s.again.is_none_or(|at| now >= at);
-            if s.busy || !due || s.shown.as_ref() == Some(&s.want) {
+            // The part before it is taken off the list once it has arrived.
+            s.after.take_if(|key| !coming.contains(key));
+            if s.busy || !due || s.after.is_some() || s.shown.as_ref() == Some(&s.want) {
                 continue;
             }
             s.busy = true;
@@ -256,7 +336,7 @@ impl App {
     }
 
     fn phone_sent(&mut self, key: &str, view: View, result: Result<Value, Failure>) {
-        let mut moved = None;
+        let (mut moved, mut failed) = (None, false);
         if let Some(s) = self.phone.sent.iter_mut().find(|s| s.key == key) {
             s.busy = false;
             match result {
@@ -271,9 +351,22 @@ impl App {
                     s.again = Some(Instant::now() + wait);
                     moved = e.moved.map(|to| (s.group.chat, to));
                     if s.tries == TRIES {
+                        failed = true;
                         let news = format!("The phone was not told: {}", e.text);
                         self.add_news(news, true, Place::Inbox);
                     }
+                }
+            }
+        }
+        if failed {
+            // Nobody may approve what they could not read.
+            let why = self.store.language();
+            let why = why.say("A part of this did not arrive. Decide it on the computer.");
+            let mut lost = vec![key.to_string()];
+            for s in &mut self.phone.sent {
+                if s.after.as_ref().is_some_and(|key| lost.contains(key)) {
+                    lost.push(s.key.clone());
+                    s.close(why);
                 }
             }
         }

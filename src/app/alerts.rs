@@ -127,6 +127,7 @@ impl App {
     /// known until it says so.
     pub fn watched(&mut self, here: bool) {
         self.alerts.focused = (!here).then_some(false);
+        self.phone.watched(here);
         if here {
             self.alerts.clear();
             self.phone.used();
@@ -137,6 +138,9 @@ impl App {
     pub(super) fn leader_heard(&mut self, leader: &str, event: &str, text: &str) {
         if event != "Notification" {
             self.questions_over(leader, "");
+        }
+        if event == "UserPromptSubmit" {
+            self.plan_answered(leader);
         }
         let name = Some(leader);
         let mut sessions = self.sessions.iter_mut();

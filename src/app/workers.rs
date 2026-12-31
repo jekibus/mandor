@@ -67,6 +67,10 @@ impl App {
                 return self.asked(leader, worker.clone(), id.clone(), input.clone(), reply);
             }
             Command::AskOver(id) => return self.answered_there(id),
+            Command::LeaderPlan(text) => {
+                self.phone_plan(leader, text.clone());
+                return respond(&reply, Ok(String::new()));
+            }
             Command::Commit { name, .. } | Command::Pr { name, .. } => Some(name),
             Command::Deliver(name, _) => Some(name),
             Command::Push(name) | Command::Sync(name) | Command::Status(name) => Some(name),

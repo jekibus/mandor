@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, sleep};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,23 @@ pub enum News {
     },
     /// The path of an image or PDF there.
     Open(String),
+}
+
+/// Without a sign for this long, that computer sleeps or lost its connection.
+const SILENT: Duration = Duration::from_secs(40);
+
+/// The last sign of a computer that shows this Mandor.
+static SIGN: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// It showed this Mandor, but there is no sign of it any more. The connection itself can look
+/// open for many minutes after a laptop was closed.
+pub fn silent() -> bool {
+    lock(&SIGN).is_some_and(|at| at.elapsed() >= SILENT)
+}
+
+/// Another terminal shows Mandor now, perhaps one that gives no signs.
+pub fn forget_signs() {
+    *lock(&SIGN) = None;
 }
 
 /// Everyone who shows this Mandor from another computer.
@@ -71,7 +88,10 @@ pub fn serve(base: &Path) -> Result<()> {
                 let (answers, sites) = (answers.clone(), sites.clone());
                 thread::spawn(move || {
                     answer::read(from, |answer| match answer {
-                        Answer::Ready => answers.store(true, Ordering::Release),
+                        Answer::Ready => {
+                            answers.store(true, Ordering::Release);
+                            *lock(&SIGN) = Some(Instant::now());
+                        }
                         Answer::Opened { path, error } => answer::arrived(&path, error),
                         // Leaders read them, so nothing else may be in there.
                         Answer::Sites(all) => {
@@ -159,6 +179,13 @@ pub fn follow(base: PathBuf, ssh: impl Fn(&str) -> Command + Send + Sync + 'stat
     let ssh = Arc::new(ssh);
     let back = Back::default();
     let way = back.clone();
+    let beat = back.clone();
+    thread::spawn(move || {
+        loop {
+            sleep(BEAT);
+            beat.tell(&Answer::Ready);
+        }
+    });
     thread::spawn(move || {
         let mut left = ATTEMPTS;
         while left > 0 {

@@ -6,6 +6,7 @@ use anyhow::Result;
 use serde_json::{Value, json};
 
 use super::Repo;
+use crate::question;
 
 /// How a session reaches Mandor.
 pub struct Link {
@@ -34,15 +35,18 @@ impl Link {
     }
 
     /// Claude Code reports to Mandor when a worker starts, finishes, or needs an answer.
-    pub fn hooks(&self) -> Value {
+    /// `leader`: it also reports its plan.
+    pub fn hooks(&self, leader: bool) -> Value {
         let command = format!("{} hook", self.program);
         let hook = json!([{ "hooks": [{ "type": "command", "command": command }] }]);
         // Waits for an answer from the phone, next to the question on the screen.
-        let ask = json!([{ "matcher": crate::question::TOOL, "hooks": [
+        let asks = format!("{}|{}", question::TOOL, question::PLAN);
+        let ask = json!([{ "matcher": asks, "hooks": [
             { "type": "command", "command": command, "timeout": 7 * 24 * 60 * 60 }
         ] }]);
         // The user answered on the screen, which does not end the hook above.
-        let answered = json!([{ "matcher": crate::question::TOOL, "hooks": [
+        let files = if leader { "|Write|Edit" } else { "" };
+        let answered = json!([{ "matcher": asks + files, "hooks": [
             { "type": "command", "command": command }
         ] }]);
         json!({
