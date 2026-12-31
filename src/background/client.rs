@@ -72,6 +72,12 @@ pub fn run(base: &Path, args: &[String], guard: Option<File>) -> Result<i32> {
             "mandor: lost the connection to the background process\n".into(),
         ),
     };
+    // Windows draws its whole screen again at the end, so only these words may be on it. The other
+    // side then knows where they end.
+    let text = match from_afar && std::env::var_os("WSL_DISTRO_NAME").is_some() {
+        true => format!("\x1b[2J\x1b[H{text}"),
+        false => text,
+    };
     // The terminal may be gone, which is no reason to crash.
     let _ = stdout().write_all(text.as_bytes());
     Ok(code.into())
