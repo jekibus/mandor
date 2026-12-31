@@ -59,6 +59,10 @@
 - [x] Issues in progress are marked and cannot be checked. Leaders name them with `worker new --issue`, also for code in another project (`--issue-project`)
 - [x] Issues show their assignee behind the status (`WIP · name +1`, the user first), and `[FIND]` finds that name
 - [x] Issues in progress are listed above `[STATUS]` as `IN PROGRESS`, not filtered and not listed twice. 3 at first, the rest with `[MORE]`
+- [x] Leaders propose edits, comments, closing, labels, and assignees of issues and PRs, plus PR reviews, drafts, CI reruns, and releases
+- [x] `issue images`: leaders see the pictures of an issue or PR
+- [ ] PR reviews with comments on single lines
+- [ ] Try `pr rerun` on real failed CI, and a real `--reviewer`
 - [ ] Closed issues and PRs in the right column
 - [x] `[GIT]` and `[FILE]` tabs in the right column: changes, file tree, coloured file contents, and diffs below the terminal
 - [x] Images and PDFs open in their Mac app with `open`. Other binary files do not, because `open` can start programs
@@ -135,7 +139,7 @@
 - [x] Leaders may propose a deploy with `run set --ask` if the user asked and the project allows it. `run list` names shared servers and their address
 - [x] `[PHONE]`: news, decisions, and answers to Claude's questions through Telegram, with a group per project
 - [ ] Answer other questions of Claude from the phone, such as permission prompts
-- [x] `[APPROVE ALL]` in the Inbox list for commits, checks, and commands. Pushes, PRs, issues, new workers, and command starts stay one by one
+- [x] `[APPROVE ALL]` in the Inbox list for commits, checks, commands, and changes on GitHub. Pushes, PRs, releases, new workers, and command starts stay one by one
 - [x] `[DEL]` on a leader also deletes its Claude conversations in all accounts
 - [x] `mandor remote share` adds sites, `share off <site>` removes one
 - [ ] Try a worker's result before the commit: run its code on another port, approved every time

@@ -1,5 +1,5 @@
-//! [APPROVE ALL] in the Inbox dialog: only proposals without a choice to make, that nobody else
-//! sees, and that run nothing outside this computer.
+//! [APPROVE ALL] in the Inbox dialog: only proposals without a choice to make. No pushes,
+//! PRs, releases, or started commands, because those can have an effect that is seen only later.
 
 use super::inbox::Step;
 use super::{App, Popup, Proposal};
@@ -10,7 +10,9 @@ impl Proposal {
         match &self.step {
             Step::Check(_) | Step::SetRun(_) | Step::RunOff(_) | Step::Commit(_) => true,
             Step::Deliver(bundle) => bundle.push.is_none() && bundle.pr.is_none(),
-            // A choice, seen by others, or an effect that should be looked at before the next one.
+            Step::Issue(_) => true,
+            Step::Change(planned) => !planned.change.is_release(),
+            // A choice, or an effect that should be looked at before the next one.
             Step::New(_)
             | Step::Git(_)
             | Step::Continue
@@ -18,7 +20,6 @@ impl Proposal {
             | Step::Sync
             | Step::Push(_)
             | Step::Pr(_)
-            | Step::Issue(_)
             | Step::StartRun(_) => false,
         }
     }

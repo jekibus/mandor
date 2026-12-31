@@ -14,6 +14,7 @@ use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
 use crate::app::{Accounts, Proposal};
 use crate::bases::Bases;
+use crate::github::LINES;
 
 #[derive(Clone, PartialEq)]
 pub enum Choice {
@@ -51,12 +52,13 @@ const PART: &str = "━━ ";
 fn paint(text: &str) -> Text<'static> {
     let mut diff = false;
     let line = |line: &str| {
-        if line.starts_with("diff --git ") {
+        if line.starts_with("diff --git ") || line == LINES {
             diff = true;
         } else if line.starts_with(PART) {
             diff = false;
         }
         let style = match line.as_bytes() {
+            _ if line == LINES => Style::new().bold(),
             [b'!', b'!', ..] => Style::new().fg(Color::Yellow).bold(),
             _ if !diff => Style::new(),
             [b'+', ..] => Style::new().fg(Color::Green),

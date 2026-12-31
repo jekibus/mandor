@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 - 2026-12-31
+
+### Added
+- Leaders can propose changes to issues and PRs: text, labels, people, comments, close, and reopen.
+- The Inbox shows exactly which lines of an issue or PR change, in red and green.
+- Leaders can propose PR reviews, reviewers, drafts, running failed CI again, and new releases.
+- Leaders can look at the pictures in an issue or PR, such as screenshots of a bug.
+
+### Changed
+- `[A APPROVE ALL]` also takes issues and changes to issues and PRs. Releases stay one by one.
+
 ## 0.2.9 - 2026-12-31
 
 ### Added

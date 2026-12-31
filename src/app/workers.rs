@@ -85,6 +85,12 @@ impl App {
             Command::Issue(project, draft) => {
                 return self.propose_issue(leader, project, draft.clone(), reply);
             }
+            Command::Change(project, change) => {
+                return self.propose_change(leader, project, change.clone(), reply);
+            }
+            Command::Images(project, number) => {
+                return self.images(leader, project, *number, reply);
+            }
             Command::Fetch(project) => {
                 return self.fetch(leader, project, reply);
             }

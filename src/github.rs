@@ -1,8 +1,10 @@
-//! Reads issues and PRs through `gh`. Only `prs::merge`, `board`, and `create` change GitHub.
+//! Reads issues and PRs through `gh`. Only `prs::merge`, `board`, `create`, and `change` change GitHub.
 
 mod board;
+mod change;
 mod create;
 mod head;
+mod images;
 mod issues;
 mod prs;
 mod read;
@@ -14,8 +16,10 @@ use std::process::{Command, Stdio};
 use anyhow::{Context, Result, bail};
 
 pub use self::board::{Assign, Request};
+pub use self::change::{Change, LINES, Planned, is_change, parse as parse_change};
 pub use self::create::{Draft, Ready};
 pub use self::head::Head;
+pub use self::images::images;
 pub use self::prs::Check;
 pub use self::read::check as check_read;
 
@@ -69,6 +73,9 @@ pub struct Source {
     /// Check a new issue without creating it.
     pub prepare: fn(&Path, &Draft) -> Result<Ready>,
     pub create: fn(&Path, &Ready) -> Result<String>,
+    /// Check a change without making it.
+    pub plan: fn(&Path, &Change) -> Result<Planned>,
+    pub apply: fn(&Path, &Planned) -> Result<String>,
 }
 
 impl Default for Source {
@@ -81,6 +88,8 @@ impl Default for Source {
             board: board::move_issues,
             prepare: create::prepare,
             create: create::create,
+            plan: change::plan,
+            apply: change::apply,
         }
     }
 }

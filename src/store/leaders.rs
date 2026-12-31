@@ -110,6 +110,7 @@ impl Store {
             }
             fs::rename(&dir, &target).context("cannot move the leader folder")?;
         }
+        let _ = fs::remove_dir_all(self.images_dir(name));
         self.config.leaders.retain(|l| l.name != name);
         for planned in self.config.planned.values_mut() {
             planned.retain(|_, leader| leader != name);
@@ -121,6 +122,11 @@ impl Store {
 
     pub fn leader_dir(&self, name: &str) -> PathBuf {
         self.base.join("leaders").join(name)
+    }
+
+    /// Pictures of issues for this leader. Outside its own folder, so that it cannot write there.
+    pub fn images_dir(&self, name: &str) -> PathBuf {
+        self.base.join("images").join(name)
     }
 
     /// Create a folder with that name, or name-2, name-3, if it is taken.

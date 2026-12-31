@@ -62,7 +62,8 @@ impl Store {
     pub(super) fn lead(&self, spec: &mut Spec, leader: &Leader, link: &Link) -> Result<()> {
         let worktrees = self.base.join("worktrees");
         std::fs::create_dir_all(&worktrees)?;
-        let mut locked = vec![worktrees.clone()];
+        let images = self.images_dir(&leader.name);
+        let mut locked = vec![worktrees.clone(), images.clone()];
         let mut memories = Vec::new();
         for project in &leader.projects {
             locked.push(project.path.clone());
@@ -83,7 +84,7 @@ impl Store {
         }
         // Worktrees only need to be readable. Through `--add-dir`, Claude asks whether the folder is
         // trusted every time the leader is opened.
-        let readable = [&memories[..], &[worktrees]].concat();
+        let readable = [&memories[..], &[worktrees, images]].concat();
         let mut settings =
             worker::leader_settings(&locked, &readable, &self.secrets(), &link.socket);
         settings["hooks"] = link.hooks();

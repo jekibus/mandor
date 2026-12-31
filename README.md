@@ -24,7 +24,7 @@ You talk to one **leader**. It splits the work between **workers**, checks their
 - **Leaders and workers:** a leader can work on several projects, with several workers at once.
 - **Inbox:** approve or reject new workers, commits, pushes, and PRs one by one, with their diffs. Claude's questions show up here too.
 - **Several accounts:** choose the account for each leader and worker, see their usage limits, and move a session when a limit is reached. Mandor never switches accounts without asking.
-- **GitHub:** browse open issues and PRs, then send them to the leader to plan, review, or fix. Only you can merge.
+- **GitHub:** browse open issues and PRs, then send them to the leader to plan, review, or fix. Leaders can propose issues, edits, comments, reviews, and releases, which you approve first. Only you can merge.
 - **Files and git:** file tree, diffs, a simple editor, search in file names and contents, a commit graph, and buttons for pull, push, commit, and discard.
 - **Plain terminals** in the folder of any session.
 - **Mouse first:** every feature has a button you can click. Keys are only shortcuts.

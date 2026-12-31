@@ -2,6 +2,7 @@
 
 mod board;
 mod busy;
+mod change;
 mod create;
 mod details;
 mod worker;

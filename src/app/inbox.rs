@@ -5,7 +5,7 @@ use anyhow::Result;
 use super::{App, Popup};
 use crate::bases::Bases;
 use crate::delivery::{self, Bundle, Commit};
-use crate::github::{Kind, Ready};
+use crate::github::{Kind, Planned, Ready};
 use crate::inbox::InboxPopup;
 use crate::notify::Place;
 use crate::run::Run;
@@ -37,6 +37,8 @@ pub enum Step {
     Push(String),
     /// A new GitHub issue.
     Issue(Box<Ready>),
+    /// Something else on GitHub, such as an edit or a comment.
+    Change(Box<Planned>),
     /// PR title. The body is in `Proposal::text`.
     Pr(String),
 }
@@ -85,6 +87,7 @@ impl Proposal {
     pub fn label(&self) -> &str {
         match &self.step {
             Step::Issue(ready) => &ready.draft.title,
+            Step::Change(planned) => &planned.label,
             step if step.run_name().is_some() => step.run_name().unwrap_or_default(),
             _ => self.owner(),
         }
@@ -139,6 +142,7 @@ impl Proposal {
             Step::Push(_) => "push",
             Step::Pr(_) => "new PR",
             Step::Issue(_) => "new issue",
+            Step::Change(planned) => planned.change.name(),
         }
     }
 }
@@ -193,7 +197,7 @@ impl App {
         let quiet = p.about_leader();
         let sends = matches!(p.step, Step::Deliver(_) | Step::Push(_) | Step::Pr(_));
         let w = p.worker.clone();
-        let long = sends || matches!(p.step, Step::Sync | Step::Issue(_));
+        let long = sends || matches!(p.step, Step::Sync | Step::Issue(_) | Step::Change(_));
         let (owner, place) = match w.name.as_str() {
             "" => (w.leader.clone(), Place::Leader(w.leader.clone())),
             name => (name.into(), Place::Worker(w.session_id.clone())),
@@ -274,6 +278,17 @@ impl App {
                 let page = (w.project, Kind::Issues);
                 self.work(
                     move || create(&folder, &ready),
+                    move |app, result| {
+                        app.load(&page);
+                        done(app, result);
+                    },
+                );
+            }
+            Step::Change(planned) => {
+                let (apply, folder) = (self.github.source.apply, w.project.clone());
+                let page = (w.project, planned.change.kind);
+                self.work(
+                    move || apply(&folder, &planned),
                     move |app, result| {
                         app.load(&page);
                         done(app, result);

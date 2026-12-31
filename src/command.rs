@@ -1,4 +1,4 @@
-//! The commands `mandor worker …`, `check …`, `issue …`, `pr …`, `run …`, `gh …`, and `fetch` for the leader, and `mandor hook` for reports from workers.
+//! The commands `mandor worker …`, `check …`, `issue …`, `pr …`, `release …`, `run …`, `gh …`, and `fetch` for the leader, and `mandor hook` for reports from workers.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -57,6 +57,10 @@ pub enum Command {
     Move(String, github::Request),
     /// Propose a new issue in this project.
     Issue(String, github::Draft),
+    /// Propose a change of an issue, PR, or release in this project.
+    Change(String, github::Change),
+    /// Save the pictures of an issue or PR of this project.
+    Images(String, u64),
     /// Commands of this project that the user approved.
     Run(String, Wish),
     /// Worker ID (empty for a leader), and the limit numbers from the statusline.
@@ -74,6 +78,18 @@ pub fn parse(args: &[String]) -> Result<Command> {
         ["issue", "new", ref rest @ ..] => {
             let (project, draft) = github::Draft::parse(rest)?;
             Command::Issue(project, draft)
+        }
+        ["issue" | "pr", verb, ..] if github::is_change(verb) => {
+            let (project, change) = github::parse_change(&words)?;
+            Command::Change(project, change)
+        }
+        ["release", "new", ..] => {
+            let (project, change) = github::parse_change(&words)?;
+            Command::Change(project, change)
+        }
+        ["issue" | "pr", "images", number, "--project", project] => {
+            let number = number.trim_start_matches('#').parse();
+            Command::Images(own(project), number.context("invalid number")?)
         }
         ["worker", "wait"] => Command::Wait,
         ["worker", "read", name] => Command::Read(own(name)),
@@ -370,7 +386,8 @@ mod tests {
         let line = "pr list --project shop --search --web";
         assert_eq!(parse(line).unwrap(), look(Look::Prs("--web".into())));
         for wrong in [
-            "issue close 12 --project shop",
+            "issue delete 12 --project shop",
+            "issue images 12",
             "issue diff 12 --project shop",
             "issue move --project shop --to WIP",
             "issue move 12 --project shop",
