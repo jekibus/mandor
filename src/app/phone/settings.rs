@@ -1,10 +1,12 @@
 //! The [PHONE] button: the bot, and the group of each project.
 
 use std::path::{Path, PathBuf};
+use std::thread;
 
 use serde_json::json;
 
 use super::super::{App, Popup};
+use crate::editor::clipboard;
 use crate::phone::api::{self, Api};
 use crate::phone::popup::{Choice, PhonePopup, name};
 use crate::phone::{Config, Group};
@@ -82,6 +84,10 @@ impl App {
                 if let Some(group) = self.phone.config.groups.get(&other).cloned() {
                     self.add_group(project, group);
                 }
+            }
+            Choice::Copy(text) => {
+                thread::spawn(move || clipboard::copy(&text));
+                self.phone_note("Copied.".into());
             }
             Choice::Test(project) => {
                 let text = format!("Test: this group gets the news of {}.", name(&project));

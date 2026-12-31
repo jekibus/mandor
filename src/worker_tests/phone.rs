@@ -195,7 +195,10 @@ fn connects_a_group_that_only_gets_counts() {
     ui.shows("@my_bot");
     ui.shows("not connected");
     ui.click("[CONNECT]");
-    ui.shows("▀");
+    ui.size(120, 30);
+    ui.shows("Open this link on your phone");
+    ui.size(120, 60);
+    ui.shows("Scan this with your phone");
     let screen = ui.screen();
     let code = screen.split("startgroup=").nth(1).unwrap();
     let code = code.split_whitespace().next().unwrap().to_string();
@@ -203,6 +206,9 @@ fn connects_a_group_that_only_gets_counts() {
         json!({"message": {"text": format!("/start@my_bot {code}"), "from": {"id": ME},
         "chat": {"id": CHAT, "type": "supergroup", "title": "Shop news"}}})
     };
+    ui.shows(&format!("/start@my_bot {code}"));
+    ui.click("[COPY COMMAND]");
+    ui.shows("Copied.");
     telegram.push(start("0000000000000000"));
     telegram.push(start(&code));
     ui.shows("Shop news");

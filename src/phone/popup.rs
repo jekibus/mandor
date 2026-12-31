@@ -7,7 +7,7 @@ use qrcode::{Color as Dot, EcLevel, QrCode};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Position, Rect};
 use ratatui::style::{Color, Style};
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
 use super::Config;
@@ -25,6 +25,8 @@ pub enum Choice {
     Test(PathBuf),
     Buttons(PathBuf),
     Off(PathBuf),
+    /// Put this text on the clipboard.
+    Copy(String),
     Back,
     Close,
 }
@@ -57,29 +59,22 @@ pub fn link(bot: &str, code: &str) -> String {
     format!("https://t.me/{bot}?startgroup={code}")
 }
 
-/// Two rows of dots in one line. Always dark on light, because cameras need that.
+/// Two columns for each dot, drawn only with background colours: characters such as "▀" leave
+/// gaps between the rows in some terminals. Always dark on light, because cameras need that.
 fn qr(text: &str) -> Vec<Line<'static>> {
     let Ok(code) = QrCode::with_error_correction_level(text, EcLevel::L) else {
         return Vec::new();
     };
     let (wide, dots) = (code.width() as i32, code.to_colors());
-    let dark = |x: i32, y: i32| {
+    let dot = |x: i32, y: i32| {
         let inside = (0..wide).contains(&x) && (0..wide).contains(&y);
-        inside && dots[(y * wide + x) as usize] == Dot::Dark
+        let dark = inside && dots[(y * wide + x) as usize] == Dot::Dark;
+        // Fixed black and white, which no terminal theme changes.
+        let colour = Color::Indexed(if dark { 16 } else { 231 });
+        Span::styled("  ", Style::new().bg(colour))
     };
-    let style = Style::new()
-        .fg(Color::Rgb(0, 0, 0))
-        .bg(Color::Rgb(255, 255, 255));
-    let line = |y: i32| {
-        let dot = |x| match (dark(x, y), dark(x, y + 1)) {
-            (true, true) => '█',
-            (true, false) => '▀',
-            (false, true) => '▄',
-            (false, false) => ' ',
-        };
-        Line::styled((-2..wide + 2).map(dot).collect::<String>(), style)
-    };
-    (-2..wide + 2).step_by(2).map(line).collect()
+    let line = |y| (-2..wide + 2).map(|x| dot(x, y)).collect();
+    (-2..wide + 2).map(line).collect()
 }
 
 impl PhonePopup {
@@ -184,7 +179,7 @@ impl PhonePopup {
         } else {
             groups.len().min(4) as u16 + 2
         };
-        let text = 6 + used + 2;
+        let text = 7 + used + 2;
         let room = f.area().height.saturating_sub(2) >= image.len() as u16 + text;
         let shown = if room { image.len() as u16 } else { 0 };
         let title = format!(" Phone: a group for {} ", name(project));
@@ -206,18 +201,23 @@ impl PhonePopup {
         f.render_widget(Paragraph::new(how).wrap(Wrap { trim: true }), row(0, 2));
         f.render_widget(Paragraph::new(image), row(1, shown));
         let mut y = shown + 1 + u16::from(!room);
-        f.render_widget(Paragraph::new(link).style(Color::LightCyan), row(y, 1));
-        let hint = format!(
-            "Is the bot already in it? Send there: /start@{} {code}",
-            config.bot
+        f.render_widget(
+            Paragraph::new(link.as_str()).style(Color::LightCyan),
+            row(y, 1),
         );
+        let command = format!("/start@{} {code}", config.bot);
+        let hint = "Is the bot already in the group? Then send this there:";
         f.render_widget(Paragraph::new(hint), row(y + 1, 1));
+        f.render_widget(
+            Paragraph::new(command.as_str()).style(Color::LightCyan),
+            row(y + 2, 1),
+        );
         let note = self.note("Waiting for the group…");
         f.render_widget(
             Paragraph::new(note).wrap(Wrap { trim: true }),
-            row(y + 2, 2),
+            row(y + 3, 2),
         );
-        y += 4;
+        y += 5;
         if !groups.is_empty() {
             f.render_widget(
                 Paragraph::new("Or a group that is already connected:"),
@@ -229,14 +229,10 @@ impl PhonePopup {
                 self.put(f, area, 0, y + 1 + n as u16, &label, choice);
             }
         }
-        self.put(
-            f,
-            area,
-            0,
-            area.height.saturating_sub(1),
-            "[ESC BACK]",
-            Choice::Back,
-        );
+        let y = area.height.saturating_sub(1);
+        let x = self.put(f, area, 0, y, "[ESC BACK]", Choice::Back);
+        let x = self.put(f, area, x, y, "[COPY LINK]", Choice::Copy(link));
+        self.put(f, area, x, y, "[COPY COMMAND]", Choice::Copy(command));
     }
 
     fn draw_list(&mut self, f: &mut Frame, config: &Config, projects: &[PathBuf]) {
@@ -334,12 +330,24 @@ Telegram can read them. Only you can press.";
 
 #[cfg(test)]
 mod tests {
+    use qrcode::{Color as Dot, EcLevel, QrCode};
+    use ratatui::style::Color;
+
     #[test]
     fn draws_a_code_to_scan() {
-        let lines = super::qr(&super::link("my_mandor_bot", "0123456789abcdef"));
-        let wide = lines[0].width();
-        assert!(lines.len() > 15 && lines.iter().all(|l| l.width() == wide));
-        // Light all around it.
-        assert!(lines[0].spans[0].content.trim().is_empty());
+        let link = super::link("my_mandor_bot", "0123456789abcdef");
+        let lines = super::qr(&link);
+        let code = QrCode::with_error_correction_level(&link, EcLevel::L).unwrap();
+        assert_eq!(lines.len(), code.width() + 4);
+        for (y, line) in lines.iter().enumerate() {
+            assert_eq!(line.width(), 2 * lines.len(), "each dot is about square");
+            for (x, span) in line.spans.iter().enumerate() {
+                let inside = |n: usize| (2..code.width() + 2).contains(&n);
+                let dark = inside(x) && inside(y) && code[(x - 2, y - 2)] == Dot::Dark;
+                let colour = Color::Indexed(if dark { 16 } else { 231 });
+                // No character that a font could draw with gaps.
+                assert_eq!((span.content.trim(), span.style.bg), ("", Some(colour)));
+            }
+        }
     }
 }

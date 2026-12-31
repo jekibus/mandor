@@ -138,6 +138,7 @@
 - [x] Closing a leader stops the commands it runs, with everything they started, and names them in the question
 - [x] Leaders may propose a deploy with `run set --ask` if the user asked and the project allows it. `run list` names shared servers and their address
 - [x] `[PHONE]`: news, decisions, and answers to Claude's questions through Telegram, with a group per project
+- [x] The code to scan is drawn without gaps, checked with a picture of the real Terminal, plus `[COPY LINK]` and `[COPY COMMAND]`
 - [ ] Answer other questions of Claude from the phone, such as permission prompts
 - [x] `[APPROVE ALL]` in the Inbox list for commits, checks, commands, and changes on GitHub. Pushes, PRs, releases, new workers, and command starts stay one by one
 - [x] `[DEL]` on a leader also deletes its Claude conversations in all accounts

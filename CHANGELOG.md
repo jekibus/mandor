@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 - 2026-12-31
+
+### Added
+- `[COPY LINK]` and `[COPY COMMAND]` when you connect a Telegram group.
+
+### Fixed
+- The code to scan for Telegram had gaps in some terminals, so phones could not read it.
+- The command to connect a Telegram group was cut off.
+
 ## 0.3.0 - 2026-12-31
 
 ### Added
