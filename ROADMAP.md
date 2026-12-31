@@ -131,6 +131,7 @@
 - [ ] Leaders: read a database with an account that can only read
 - [ ] Try a worker's result before the commit: run its code on another port, approved every time
 - [ ] Remove or change a RUN command with a button, without the leader
+- [x] Images and PDFs: show `OPENING` until the Mac says that the file is open
 - [ ] Browser for leaders on Linux without setting up Playwright MCP by hand
 - [x] `[FILE]` lists images and PDFs in `screenshots/` and `backup/`, also when git ignores those folders
 - [x] `[TERMINAL]` on the start screen, so that a new computer can be set up without a separate SSH

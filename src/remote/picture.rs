@@ -13,6 +13,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::answer::Wait;
 use super::news::{self, News};
 use crate::files;
 
@@ -21,6 +22,10 @@ pub const PICTURE: &str = "--picture";
 const LARGEST: u64 = 20 * 1024 * 1024;
 /// Copies here are deleted after this time, because the other computer may keep them in a vault.
 const KEEP: Duration = Duration::from_secs(24 * 60 * 60);
+/// How long the other computer may need, plus the time for the file on a slow connection.
+const ANSWER: Duration = Duration::from_secs(60);
+/// Bytes per second.
+const SLOWEST: u64 = 200 * 1024;
 /// Text from shell settings may come before the file, but not without end.
 const LINES: usize = 1000;
 
@@ -41,14 +46,20 @@ fn check(name: &str, size: u64) -> Result<()> {
     Ok(())
 }
 
-/// In Mandor there: ask the computer that shows it to open this file.
+/// In Mandor there: ask the computer that shows it to open this file, and wait until it is open.
 pub fn offer(file: &Path) -> Result<()> {
     let path = file.to_str().context("this file name is not valid text")?;
-    check(path, fs::metadata(file)?.len())?;
+    let size = fs::metadata(file)?.len();
+    check(path, size)?;
+    // Before asking, so that a quick answer is not missed.
+    let wait = Wait::new(path);
     if !news::tell(&News::Open(path.into())) {
         bail!("images and PDFs open on a Mac that shows this Mandor with: mandor remote");
     }
-    Ok(())
+    if !news::answers() {
+        return Ok(());
+    }
+    wait.finish(ANSWER + Duration::from_secs(size / SLOWEST))
 }
 
 /// `mandor --picture` there: the path comes in as a line, because a shell would change it.

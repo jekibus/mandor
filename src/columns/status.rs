@@ -96,7 +96,7 @@ fn label(
     }
 }
 
-fn spinner() -> &'static str {
+pub fn spinner() -> &'static str {
     let time = SystemTime::now().duration_since(UNIX_EPOCH);
     let step = time.map_or(0, |t| t.as_millis() / STEP);
     SPINNER[(step % SPINNER.len() as u128) as usize]

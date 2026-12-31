@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3 - 2026-12-31
+
+### Added
+- A clicked image or PDF shows `OPENING` until it is open, and cannot be clicked twice meanwhile.
+- If it cannot be opened on your computer, Mandor there says why. Update Mandor on both computers.
+
 ## 0.2.2 - 2026-12-31
 
 ### Fixed

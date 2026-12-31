@@ -58,6 +58,8 @@ pub struct Files {
     pub tab: Tab,
     pub(super) folders: HashMap<Place, Folder>,
     hits: Hits,
+    /// Images and PDFs that were clicked and are not open yet.
+    pub(super) opening: HashSet<PathBuf>,
 }
 
 impl App {
@@ -117,6 +119,7 @@ impl App {
             error: folder.error.as_deref(),
             shown: shown.as_deref(),
             buttons,
+            opening: &self.files.opening,
         };
         files::draw(f, area, &page, first, &mut self.files.hits);
         true

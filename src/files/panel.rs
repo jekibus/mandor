@@ -2,6 +2,7 @@
 
 mod git;
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use ratatui::Frame;
@@ -12,6 +13,7 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
 pub use self::git::Buttons;
 use super::{Change, Status, Tree};
+use crate::columns::spinner;
 use crate::gitops::Doing;
 use crate::text::{clip, short_path};
 
@@ -108,6 +110,27 @@ pub struct Page<'a> {
     pub shown: Option<&'a str>,
     /// Only for a leader's project. Workers go through the Inbox.
     pub buttons: Option<Buttons<'a>>,
+    /// Full paths that are being opened.
+    pub opening: &'a HashSet<PathBuf>,
+}
+
+impl Page<'_> {
+    fn opens(&self, path: &str) -> bool {
+        !self.opening.is_empty() && self.opening.contains(&self.project.join(path))
+    }
+}
+
+/// Dimmed and without a click, until the file is open in its own app.
+fn opening(deep: usize, path: &str, width: usize) -> Line<'static> {
+    const NOTE: &str = " OPENING";
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let indent = "  ".repeat(deep);
+    let room = width.saturating_sub(indent.len() + 2 + NOTE.len());
+    Line::from(vec![
+        Span::raw(format!("{indent}{} ", spinner())).light_yellow(),
+        Span::raw(format!("{:<room$}", clip(name, room))).dim(),
+        Span::raw(NOTE).light_yellow(),
+    ])
 }
 
 /// `first`: the first visible line, kept from going past the end.
@@ -155,6 +178,9 @@ pub fn draw(f: &mut Frame, area: Rect, page: &Page, first: &mut usize, hits: &mu
             y += 1;
         }
         let line = |c: &Change| {
+            if page.opens(&c.path) {
+                return (opening(0, &c.path, width), None);
+            }
             let on = page.shown == Some(c.path.as_str());
             let line = change(c, width, on, picked.map(|p| p.contains(&c.path)));
             (line, Some(Click::Change(c.path.clone())))
@@ -163,6 +189,10 @@ pub fn draw(f: &mut Frame, area: Rect, page: &Page, first: &mut usize, hits: &mu
     }
     if let Some(tree) = page.tree {
         for (deep, path, open) in tree.rows() {
+            if open.is_none() && page.opens(path) {
+                lines.push((opening(deep, path, width), None));
+                continue;
+            }
             let name = path.rsplit('/').next().unwrap_or(path);
             let mark = match open {
                 Some(true) => "▾ ",

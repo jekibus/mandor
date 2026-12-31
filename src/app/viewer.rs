@@ -63,7 +63,7 @@ impl App {
             && let Some(place) = self.place()
         {
             match files::regular(&place.dir, &path) {
-                Ok(file) => return self.show_outside(file),
+                Ok(file) => return self.show_outside(place.dir.join(&path), file),
                 // Deleted, so only the diff can still say something about it.
                 Err(_) if diff => {}
                 Err(e) => return self.notice(&e),
@@ -72,13 +72,19 @@ impl App {
         self.open_tab(path, mode);
     }
 
-    fn show_outside(&mut self, file: PathBuf) {
+    /// `name`: its path in the list, which may be a link. A second click does nothing until it is
+    /// open, because that can take some seconds from another computer.
+    fn show_outside(&mut self, name: PathBuf, file: PathBuf) {
         let Some(open) = self.outside else {
             return;
         };
+        if !self.files.opening.insert(name.clone()) {
+            return;
+        }
         self.work(
             move || open(&file),
-            |app, result| {
+            move |app, result| {
+                app.files.opening.remove(&name);
                 if let Err(e) = result {
                     app.notice(&e);
                 }

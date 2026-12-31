@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, ErrorKind, Read, Write, stdin, stdout};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, sleep};
 use std::time::Duration;
@@ -13,6 +14,7 @@ use std::time::Duration;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
+use super::answer::{self, Answer, Back, Relay};
 use super::picture;
 use crate::editor::clipboard;
 use crate::notify::{self, Note};
@@ -40,7 +42,13 @@ pub enum News {
 }
 
 /// Everyone who shows this Mandor from another computer.
-static VIEWERS: Mutex<Vec<UnixStream>> = Mutex::new(Vec::new());
+static VIEWERS: Mutex<Vec<Viewer>> = Mutex::new(Vec::new());
+
+struct Viewer {
+    stream: UnixStream,
+    /// It says when a picture is open.
+    answers: Arc<AtomicBool>,
+}
 
 fn socket(base: &Path) -> PathBuf {
     base.join("run/news.sock")
@@ -55,7 +63,20 @@ pub fn serve(base: &Path) -> Result<()> {
     thread::spawn(move || {
         for viewer in listener.incoming().flatten() {
             let _ = viewer.set_write_timeout(Some(Duration::from_secs(1)));
-            lock(&VIEWERS).push(viewer);
+            let answers = Arc::new(AtomicBool::new(false));
+            if let Ok(from) = viewer.try_clone() {
+                let answers = answers.clone();
+                thread::spawn(move || {
+                    answer::read(from, |answer| match answer {
+                        Answer::Ready => answers.store(true, Ordering::Release),
+                        Answer::Opened { path, error } => answer::arrived(&path, error),
+                    });
+                });
+            }
+            lock(&VIEWERS).push(Viewer {
+                stream: viewer,
+                answers,
+            });
         }
     });
     Ok(())
@@ -68,15 +89,23 @@ pub fn tell(news: &News) -> bool {
     };
     line.push(b'\n');
     let mut viewers = lock(&VIEWERS);
-    viewers.retain_mut(|viewer| viewer.write_all(&line).is_ok());
+    viewers.retain_mut(|viewer| viewer.stream.write_all(&line).is_ok());
     !viewers.is_empty()
+}
+
+/// Somebody who shows this Mandor says when a picture is open.
+pub fn answers() -> bool {
+    let viewers = lock(&VIEWERS);
+    viewers.iter().any(|v| v.answers.load(Ordering::Acquire))
 }
 
 /// `mandor --news` on the other computer: print the news until the connection ends. It waits
 /// outside the vault, so it never keeps that open.
 pub fn relay(base: &Path) -> Result<()> {
-    thread::spawn(|| {
-        let _ = std::io::copy(&mut stdin(), &mut std::io::sink());
+    let back = Relay::default();
+    let pass = back.clone();
+    thread::spawn(move || {
+        answer::read(stdin(), |answer| pass.pass(&answer));
         std::process::exit(0);
     });
     let print = |bytes: &[u8]| stdout().write_all(bytes).and_then(|()| stdout().flush());
@@ -85,6 +114,7 @@ pub fn relay(base: &Path) -> Result<()> {
         print(b"\n")?;
         if let Ok(mut mandor) = UnixStream::connect(socket(base)) {
             mandor.set_read_timeout(Some(BEAT))?;
+            back.connected(&mandor);
             loop {
                 match mandor.read(&mut buf) {
                     Ok(0) => break,
@@ -108,13 +138,14 @@ pub fn follow(base: PathBuf, ssh: impl Fn(&str) -> Command + Send + Sync + 'stat
     let ssh = Arc::new(ssh);
     thread::spawn(move || {
         let mut left = ATTEMPTS;
+        let back = Back::default();
         while left > 0 {
             left -= 1;
             let mut news = ssh(NEWS);
             // The other side stops when its input ends, so the pipe stays open until then.
             news.stdin(Stdio::piped()).stdout(Stdio::piped());
             if let Ok(mut child) = news.stderr(Stdio::null()).spawn() {
-                let input = child.stdin.take();
+                back.set(child.stdin.take());
                 if let Some(output) = child.stdout.take() {
                     read(output, |news| {
                         left = usize::MAX;
@@ -122,11 +153,15 @@ pub fn follow(base: PathBuf, ssh: impl Fn(&str) -> Command + Send + Sync + 'stat
                             // Copied text does not wait for it.
                             Some(News::Open(path)) => {
                                 let (base, ssh) = (base.clone(), ssh.clone());
+                                let back = back.clone();
                                 thread::spawn(move || {
                                     let ssh = ssh(picture::PICTURE);
-                                    if let Err(e) = picture::fetch(&base, &path, ssh) {
-                                        failed(&base, &path, &e);
+                                    let result = picture::fetch(&base, &path, ssh);
+                                    if let Err(e) = &result {
+                                        failed(&base, &path, e);
                                     }
+                                    let error = result.err().map(|e| format!("{e:#}"));
+                                    back.tell(&Answer::Opened { path, error });
                                 });
                             }
                             Some(News::Copy(text)) => clipboard::copy(&text),
@@ -138,7 +173,7 @@ pub fn follow(base: PathBuf, ssh: impl Fn(&str) -> Command + Send + Sync + 'stat
                         }
                     });
                 }
-                drop(input);
+                back.set(None);
                 let _ = child.kill();
                 let _ = child.wait();
             }
@@ -200,6 +235,7 @@ mod tests {
         // A click on an image only sends where it is.
         let image = base.join("a b.png");
         fs::write(&image, "x").unwrap();
+        assert!(!answers(), "an old version, so nobody waits for it");
         picture::offer(&image).unwrap();
         assert!(picture::offer(&base.join("run")).is_err());
         let mut line = String::new();
@@ -208,5 +244,25 @@ mod tests {
         read(line.as_bytes(), |n| {
             assert_eq!(n, Some(News::Open(path.clone())))
         });
+
+        // A newer one says when it is open, or why not.
+        let relay = Relay::default();
+        relay.pass(&Answer::Ready);
+        relay.connected(viewer.get_ref());
+        crate::tests::wait("ready", answers);
+        for error in [None, Some("no space".to_string())] {
+            let file = image.clone();
+            let offer = thread::spawn(move || picture::offer(&file));
+            viewer.read_line(&mut String::new()).unwrap();
+            thread::sleep(Duration::from_millis(50));
+            assert!(!offer.is_finished(), "waits for the answer");
+            let path = path.clone();
+            relay.pass(&Answer::Opened {
+                path,
+                error: error.clone(),
+            });
+            let result = offer.join().unwrap();
+            assert_eq!(result.err().map(|e| e.to_string()), error);
+        }
     }
 }

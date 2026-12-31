@@ -1,6 +1,7 @@
 //! Mandor on another computer, over SSH. It runs there by itself; this only shows it in a terminal
 //! here, next to the local one.
 
+mod answer;
 pub mod bridge;
 pub mod news;
 pub mod picture;

@@ -246,7 +246,13 @@ fn images_open_in_their_own_app() {
     let (mut ui, home) = setup();
     let project = home.join("shop");
     // Record it instead of opening an app.
-    ui.app.outside = Some(|file| Ok(fs::write(file.with_extension("opened"), "")?));
+    ui.app.outside = Some(|file| {
+        let clicks = file.with_extension("clicks");
+        let before = fs::read_to_string(&clicks).unwrap_or_default();
+        fs::write(clicks, before + "x")?;
+        wait("allowed to open", || !file.with_extension("hold").exists());
+        Ok(fs::write(file.with_extension("opened"), "")?)
+    });
     for name in ["old.png", "logo.svg"] {
         fs::write(project.join(name), "text-image\n").unwrap();
     }
@@ -258,12 +264,20 @@ fn images_open_in_their_own_app() {
     std::os::unix::fs::symlink("/etc/hosts", project.join("link.png")).unwrap();
 
     ui.click("RIGHT]");
+    fs::write(project.join("photo.hold"), "").unwrap();
     ui.click_when("photo.png");
+    // Until it is open: a sign, and another click does nothing.
+    ui.shows("OPENING");
+    ui.click("photo.png");
+    ui.shows("OPENING");
+    fs::remove_file(project.join("photo.hold")).unwrap();
     wait("photo", || {
         ui.screen();
         project.join("photo.opened").exists()
     });
     ui.hides("photo.png x]");
+    wait("ready again", || !ui.screen().contains("OPENING"));
+    assert_eq!(fs::read(project.join("photo.clicks")).unwrap(), b"x");
     ui.click("link.png");
     ui.shows("a link to outside the project");
     ui.click("[ESC CLOSE]");

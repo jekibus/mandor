@@ -8,7 +8,7 @@ use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
-pub use self::status::Status;
+pub use self::status::{Status, spinner};
 use crate::store::Leader;
 use crate::text::{ago, clip, now};
 
