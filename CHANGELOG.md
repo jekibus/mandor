@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.4 - unreleased
+
+### Added
+- `[DEL]` under `RUN` removes a command you no longer need.
+- Commands made for one worker disappear when you delete that worker.
+- `[DEL]` on a stopped worker in the left column.
+
+### Changed
+- `RUN` is grouped by project, and long names are no longer cut off.
+- `RUN` shows `[RUN]` for tasks that end by themselves, `[START]` for servers.
+- Workers that were closed stay in the left column until you delete them.
+
 ## 0.3.3 - 2026-12-31
 
 ### Added

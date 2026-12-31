@@ -12,11 +12,12 @@ use ratatui::widgets::{Block, Borders, Paragraph};
 
 pub use self::report::{Report, tidy};
 use crate::columns::Status;
-use crate::run::State;
+use crate::run::{Run, State};
 use crate::text::{clip, wrap};
 
 /// The report always gets at least this many lines. If the column is too short, it scrolls.
 const REPORT: usize = 5;
+const DELETE: &str = "[DEL]";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Click {
@@ -27,6 +28,8 @@ pub enum Click {
     Report,
     /// Start or stop this command of this project.
     Run(PathBuf, String),
+    /// Remove this command.
+    DeleteRun(PathBuf, String),
     /// Show all commands, or only some of them.
     Runs,
     /// Open its tab.
@@ -35,21 +38,19 @@ pub enum Click {
 
 pub struct Row {
     line: Line<'static>,
-    /// Written at the right end.
-    button: Option<&'static str>,
+    /// Written at the right end, the last one first. With what a click on only that button does, if
+    /// that is something else.
+    buttons: Vec<(&'static str, Option<Click>)>,
     /// What a click anywhere on this line does.
     click: Option<Click>,
-    /// What a click on only the button does, if that is something else.
-    press: Option<Click>,
 }
 
 impl From<Line<'static>> for Row {
     fn from(line: Line<'static>) -> Self {
         Self {
             line,
-            button: None,
+            buttons: Vec::new(),
             click: None,
-            press: None,
         }
     }
 }
@@ -96,7 +97,7 @@ impl Page {
     pub fn fold(&mut self, text: &str, button: &'static str) {
         self.title(text);
         if let Some(row) = self.rows.last_mut() {
-            row.button = Some(button);
+            row.buttons = vec![(button, None)];
             row.click = Some(Click::Runs);
         }
     }
@@ -106,9 +107,8 @@ impl Page {
         let room = self.width.saturating_sub(button.len() + 1);
         self.rows.push(Row {
             line: Line::styled(clip(text, room), Color::LightYellow),
-            button: Some(button),
+            buttons: vec![(button, None)],
             click: Some(click),
-            press: None,
         });
     }
 
@@ -123,41 +123,56 @@ impl Page {
                 Span::raw(name),
                 Span::styled(text, status.style()),
             ]),
-            button: None,
+            buttons: Vec::new(),
             click: Some(Click::Worker(id)),
-            press: None,
         });
     }
 
-    /// A command of a project. The button starts or stops it, and the name opens its tab.
-    pub fn run(&mut self, label: &str, state: State, project: &Path, name: &str) {
-        let button = match state {
-            State::Running => "[STOP]",
-            _ => "[START]",
+    /// The project of the commands below it.
+    pub fn group(&mut self, name: &str) {
+        self.line(Line::styled(clip(name, self.width), Color::Cyan));
+    }
+
+    /// A command of a project. The first button starts or stops it, and the name opens its tab.
+    pub fn run(&mut self, run: &Run, state: State, project: &Path) {
+        let button = match (state, run.service) {
+            (State::Running, _) => "[STOP]",
+            (_, true) => "[START]",
+            (_, false) => "[RUN]",
         };
         let style = match state {
             State::Running | State::Ended(0) => Style::new().green(),
             State::Ended(_) => Style::new().red(),
             State::Off | State::Stopped => Style::new().dim(),
         };
-        let room = self.width.saturating_sub(button.len() + 3);
-        let place = || (project.to_path_buf(), name.to_string());
-        self.rows.push(Row {
-            line: Line::from(vec![
-                Span::styled(format!("{} ", state.mark()), style),
-                Span::raw(clip(label, room)),
-            ]),
-            button: Some(button),
+        let place = || (project.to_path_buf(), run.name.clone());
+        let mut buttons = vec![(button, Some(Click::Run(place().0, place().1)))];
+        if state != State::Running {
+            let delete = Click::DeleteRun(place().0, place().1);
+            buttons.insert(0, (DELETE, Some(delete)));
+        }
+        let used: usize = buttons.iter().map(|(text, _)| text.len() + 1).sum();
+        let room = self.width.saturating_sub(used + 2);
+        let mark = Span::styled(format!("{} ", state.mark()), style);
+        let mut row = Row {
+            line: Line::from(vec![mark, Span::raw(run.name.clone())]),
+            buttons: Vec::new(),
             click: Some(Click::ShowRun(place().0, place().1)),
-            press: Some(Click::Run(place().0, place().1)),
-        });
+        };
+        // Often only the end of a long name differs, so its buttons go below it.
+        if run.name.chars().count() > room {
+            self.rows.push(row);
+            row = Row::from(Line::default());
+        }
+        row.buttons = buttons;
+        self.rows.push(row);
     }
 
     /// The report fills the height that the other parts leave free.
     pub fn report(&mut self, text: &str) {
         self.title("LAST REPORT");
         if let Some(row) = self.rows.last_mut() {
-            row.button = Some("[MORE]");
+            row.buttons = vec![("[MORE]", None)];
             row.click = Some(Click::Report);
         }
         self.report = Some((self.rows.len(), tidy(text)));
@@ -193,13 +208,19 @@ impl Page {
         {
             let place = Rect::new(inner.x + 1, y, self.width as u16, 1).intersection(inner);
             f.render_widget(Paragraph::new(row.line), place);
-            if let Some(text) = row.button {
+            let mut right = place.right();
+            for (text, press) in row.buttons {
                 let size = text.len() as u16;
-                let x = place.right().saturating_sub(size);
+                let x = right.saturating_sub(size);
                 let button = Rect::new(x, y, size, 1).intersection(place);
-                f.render_widget(Paragraph::new(text).style(Style::reset()), button);
+                let style = match text {
+                    DELETE => Style::reset().light_red(),
+                    _ => Style::reset(),
+                };
+                f.render_widget(Paragraph::new(text).style(style), button);
+                right = x.saturating_sub(1);
                 // First, because it lies on the line.
-                hits.extend(row.press.map(|c| (c, button)));
+                hits.extend(press.map(|c| (c, button)));
             }
             hits.extend(row.click.map(|c| (c, place)));
         }

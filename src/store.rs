@@ -197,6 +197,15 @@ impl Store {
         self.save()
     }
 
+    /// Commands that are only for this worker, with their project.
+    pub fn runs_for(&self, worker: &str) -> Vec<(PathBuf, String)> {
+        let all = self.config.runs.iter();
+        let all = all.flat_map(|(path, runs)| runs.iter().map(move |r| (path, r)));
+        let own = all.filter(|(_, r)| r.worker.as_deref() == Some(worker));
+        own.map(|(path, r)| (path.clone(), r.name.clone()))
+            .collect()
+    }
+
     pub fn status(&self, project: &Path) -> Option<&String> {
         self.config.statuses.get(project)
     }

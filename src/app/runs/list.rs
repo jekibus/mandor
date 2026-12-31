@@ -9,7 +9,7 @@ use ratatui::text::Line;
 
 use super::App;
 use crate::details::Page;
-use crate::run::State;
+use crate::run::{Run, State};
 
 /// The most commands shown before `[MORE]`. Running ones are always shown.
 const SHOWN: usize = 6;
@@ -21,6 +21,7 @@ type Place = (PathBuf, String);
 #[derive(Default)]
 pub(in crate::app) struct RunList {
     leader: String,
+    /// What is shown, from top to bottom.
     order: Vec<Place>,
     /// Lines moved under the mouse.
     moved: Option<Instant>,
@@ -37,7 +38,11 @@ impl RunList {
                 ..Self::default()
             };
         } else if self.order != order {
-            (self.order, self.moved) = (order, Some(Instant::now()));
+            // Empty after `[MORE]` or `[LESS]`, where the user expects other lines.
+            if !self.order.is_empty() {
+                self.moved = Some(Instant::now());
+            }
+            self.order = order;
         }
     }
 
@@ -47,6 +52,7 @@ impl RunList {
 
     pub(in crate::app) fn toggle(&mut self) {
         self.all = !self.all;
+        self.order.clear();
     }
 }
 
@@ -56,45 +62,57 @@ fn name(path: &Path) -> String {
 }
 
 impl App {
-    /// Commands the user approved for the projects of this leader.
+    /// Commands the user approved for the projects of this leader, below the name of their project if
+    /// there are several.
     pub(in crate::app) fn runs_part(&mut self, page: &mut Page, leader: &str) {
-        let projects = self.store.projects(leader);
-        let used = projects.iter().filter(|p| !self.store.runs(p).is_empty());
-        let several = used.count() > 1;
-        let mut runs = Vec::new();
-        for path in &projects {
-            for run in self.store.runs(path) {
-                let state = self.run_state(path, &run.name);
-                runs.push((state, (path.clone(), run.name.clone())));
+        let mut groups = Vec::new();
+        for path in self.store.projects(leader) {
+            let state = |r: &Run| self.run_state(&path, &r.name);
+            let runs = self.store.runs(&path).iter();
+            let mut runs: Vec<_> = runs.map(|r| (state(r), r.clone())).collect();
+            // The others keep the order in which they were added.
+            runs.sort_by_key(|(state, _)| *state != State::Running);
+            if !runs.is_empty() {
+                groups.push((path, runs));
             }
         }
-        // The others keep the order in which they were added.
-        runs.sort_by_key(|(state, _)| *state != State::Running);
-        let list = &mut self.details.runs;
-        list.update(
-            leader,
-            runs.iter().map(|(_, place)| place.clone()).collect(),
-        );
+        let running = |(state, _): &(State, Run)| *state == State::Running;
+        // The running ones of a project are at its top.
+        groups.sort_by_key(|(_, runs)| !running(&runs[0]));
+        let several = groups.len() > 1;
 
-        let running = runs.iter().filter(|(state, _)| *state == State::Running);
-        let (total, few) = (runs.len(), running.count().max(SHOWN));
-        match (total > few, list.all) {
+        let all = groups.iter().flat_map(|(_, runs)| runs);
+        let total = all.clone().count();
+        let active = all.filter(|r| running(r)).count();
+        let few = active.max(SHOWN);
+        match (total > few, self.details.runs.all) {
             (false, _) => page.title("RUN"),
             (true, true) => page.fold("RUN", "[LESS]"),
             (true, false) => {
                 page.fold(&format!("RUN {few} of {total}"), "[MORE]");
-                runs.truncate(few);
+                let mut room = few - active;
+                for (_, runs) in &mut groups {
+                    runs.retain(|r| {
+                        let fits = running(r) || room > 0;
+                        room -= usize::from(fits && !running(r));
+                        fits
+                    });
+                }
             }
         }
-        if runs.is_empty() {
+        if total == 0 {
             page.line(Line::from("Ask the leader to add commands.").dim());
         }
-        for (state, (path, run)) in runs {
-            let label = match several {
-                true => format!("{}/{run}", name(&path)),
-                false => run.clone(),
-            };
-            page.run(&label, state, &path, &run);
+        let mut order = Vec::new();
+        for (path, runs) in groups {
+            if several && !runs.is_empty() {
+                page.group(&name(&path));
+            }
+            for (state, run) in runs {
+                page.run(&run, state, &path);
+                order.push((path.clone(), run.name));
+            }
         }
+        self.details.runs.update(leader, order);
     }
 }

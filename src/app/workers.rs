@@ -1,6 +1,6 @@
 //! Commands from the leader and news from workers.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::Sender;
 
 use anyhow::{Context, Result, bail};
@@ -20,6 +20,9 @@ pub struct Workers {
     news: HashMap<String, Vec<String>>,
     /// Leaders that are waiting for news.
     waiting: HashMap<String, Sender<Reply>>,
+    /// IDs of workers that are being deleted or moved to another account. They cannot be opened, so
+    /// the left column leaves them out.
+    pub(super) busy: HashSet<String>,
 }
 
 /// Status of a worker that has not answered yet.
@@ -243,8 +246,6 @@ starting, or its screen has a question or unsent text from the user."
             }
             self.close_session(i);
         }
-        // First, so that it stays visible if it cannot be opened.
-        self.store.set_closed(&worker.session_id, false)?;
         let spec = self.store.worker_spec(worker, false)?;
         self.open_behind(&spec)
     }

@@ -36,8 +36,17 @@ impl App {
         &mut self,
         leader: &str,
         project: PathBuf,
-        run: Run,
+        mut run: Run,
     ) -> Result<String> {
+        let mut only = String::new();
+        if let Some(name) = &run.worker {
+            let mut all = self.store.workers(leader).into_iter();
+            let Some(worker) = all.find(|w| w.name == *name) else {
+                bail!("there is no worker {name}");
+            };
+            only = format!(" It is removed when you delete the worker {name}.");
+            run.worker = Some(worker.session_id);
+        }
         let old = self.known(&project, &run.name).ok();
         if old.as_ref() == Some(&run) {
             return Ok("Nothing to change: this command is already approved.".into());
@@ -54,7 +63,7 @@ impl App {
             format!("It replaces: {}\n\n", old.command)
         });
         let text = format!(
-            "Add this command to the project, as \"{}\":\n\n    {}\n\n{old}{when} {kind}\n\n\
+            "Add this command to the project, as \"{}\":\n\n    {}\n\n{old}{when} {kind}{only}\n\n\
 !! It runs outside the sandbox, with all your rights and internet, as in your own terminal.\n\
 !! The leader can read everything it prints.",
             run.name, run.command

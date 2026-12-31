@@ -8,6 +8,8 @@ use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
+use crate::text::wrap;
+
 const LEFT: u16 = 28;
 const RIGHT: u16 = 32;
 /// Below this width the left column starts hidden so that the terminal stays readable.
@@ -159,6 +161,9 @@ pub struct Buttons {
     pub other: Rect,
 }
 
+/// Width of a question popup.
+const QUESTION: u16 = 56;
+
 /// A question popup. Without `yes` text there is only a close button.
 pub fn confirm(f: &mut Frame, title: &str, text: &str, yes: &str) -> Buttons {
     choose(f, title, text, yes, "")
@@ -166,11 +171,11 @@ pub fn confirm(f: &mut Frame, title: &str, text: &str, yes: &str) -> Buttons {
 
 /// Like `confirm`, with a third choice in `other`.
 pub fn choose(f: &mut Frame, title: &str, text: &str, yes: &str, other: &str) -> Buttons {
-    // At least three lines, for sentences that wrap.
-    let rows = text.lines().count().max(3) as u16;
+    // Without the borders and a space on both sides.
+    let rows = wrap(text, usize::from(QUESTION) - 4).len().max(3) as u16;
     let area = f
         .area()
-        .centered(Constraint::Length(56), Constraint::Length(rows + 4));
+        .centered(Constraint::Length(QUESTION), Constraint::Length(rows + 4));
     f.render_widget(Clear, area);
     let block = Block::bordered().title(title);
     let inner = block.inner(area);

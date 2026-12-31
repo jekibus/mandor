@@ -2,6 +2,7 @@
 
 mod list;
 mod propose;
+mod remove;
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
@@ -179,7 +180,10 @@ impl App {
             } else {
                 ""
             };
-            format!("{} [{state}] {kind}{ask}: {}", r.name, r.command)
+            let id = r.worker.as_deref();
+            let worker = id.and_then(|id| self.store.worker_by_id(id));
+            let worker = worker.map_or(String::new(), |w| format!(", for worker {}", w.name));
+            format!("{} [{state}] {kind}{ask}{worker}: {}", r.name, r.command)
         };
         runs.iter().map(line).collect::<Vec<_>>().join("\n") + &shared
     }

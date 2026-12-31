@@ -1,8 +1,13 @@
-//! The rows of the left column: sessions, and workers that stopped together with Mandor.
+//! The rows of the left column: sessions, and workers that are stopped but not deleted.
 
 use super::App;
 use crate::columns::{Branch, Row, Status, Target};
 use crate::store::Worker;
+
+/// The most stopped workers shown below one leader. The rest is behind `[MORE]`.
+const STOPPED: usize = 3;
+/// On a short screen, where they would push away the Inbox.
+const SHORT: u16 = 30;
 
 impl App {
     /// Workers stand below their leader, first the open ones.
@@ -30,17 +35,25 @@ impl App {
         rows
     }
 
-    /// Without the ones the user closed. Those are only in the worker list.
+    /// Newest first.
     fn stopped(&self, leader: &str) -> impl Iterator<Item = &Worker> {
-        let all = self.store.all_workers().iter();
-        all.filter(move |w| w.leader == leader && !w.closed && self.session_of(w).is_none())
+        let all = self.store.all_workers().iter().rev();
+        let busy = |w: &Worker| self.workers.busy.contains(&w.session_id);
+        all.filter(move |w| w.leader == leader && !busy(w) && self.session_of(w).is_none())
     }
 
     fn stopped_rows(&self, leader: Option<&str>) -> Vec<Row> {
-        let all = leader.into_iter().flat_map(|name| self.stopped(name));
-        let row = |w: &Worker| Row {
-            target: Target::Stopped(w.session_id.clone()),
-            name: format!("{} {}", w.name, w.account),
+        let all: Vec<_> = leader
+            .into_iter()
+            .flat_map(|name| self.stopped(name))
+            .collect();
+        let most = match self.areas.center.height < SHORT {
+            true => 1,
+            false => STOPPED,
+        };
+        let row = |target, name| Row {
+            target,
+            name,
             status: Status::stopped(),
             active: false,
             branch: Branch {
@@ -48,7 +61,15 @@ impl App {
                 more: false,
             },
         };
-        all.map(row).collect()
+        let one = |w: &&Worker| {
+            let target = Target::Stopped(w.session_id.clone());
+            row(target, format!("{} {}", w.name, w.account))
+        };
+        let mut rows: Vec<_> = all.iter().take(most).map(one).collect();
+        if all.len() > most {
+            rows.push(row(Target::More, format!("+{} more", all.len() - most)));
+        }
+        rows
     }
 
     /// Only called when the user clicks it.
@@ -59,12 +80,6 @@ impl App {
         match self.open_worker(&worker) {
             Ok(()) => self.active = self.session_of(&worker).unwrap_or(self.active),
             Err(e) => self.notice(&e),
-        }
-    }
-
-    pub(super) fn mark_closed(&mut self, id: &str, closed: bool) {
-        if let Err(e) = self.store.set_closed(id, closed) {
-            self.notice(&e);
         }
     }
 }

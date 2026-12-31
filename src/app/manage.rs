@@ -1,5 +1,7 @@
 //! Reopening and deleting old workers.
 
+use std::path::PathBuf;
+
 use anyhow::{anyhow, bail};
 
 use super::{App, Popup};
@@ -47,24 +49,33 @@ impl App {
                 Err(e) => self.notice(&e),
             },
             // Counted again first, so that the warning matches the current state.
-            Outcome::Delete(worker) => {
-                let w = worker.clone();
-                self.work(
-                    move || State::read(&w),
-                    move |app, state| match state {
-                        Ok(state) => {
-                            let asked =
-                                Popup::DeleteWorker(Box::new((worker, state)), Buttons::default());
-                            let open = app.popups.last();
-                            if matches!(open, Some(Popup::Workers(_))) {
-                                app.popups.push(asked);
-                            }
-                        }
-                        Err(e) => app.notice(&e),
-                    },
-                );
-            }
+            Outcome::Delete(worker) => self.ask_delete_worker(worker),
         }
+    }
+
+    /// `[DEL]` in the left column.
+    pub(super) fn ask_delete_stopped(&mut self, id: &str) {
+        if let Some(worker) = self.store.worker_by_id(id).cloned() {
+            self.popups.clear();
+            self.ask_delete_worker(worker);
+        }
+    }
+
+    fn ask_delete_worker(&mut self, worker: Worker) {
+        let w = worker.clone();
+        self.work(
+            move || State::read(&w),
+            move |app, state| match state {
+                Ok(state) => {
+                    let asked = Popup::DeleteWorker(Box::new((worker, state)), Buttons::default());
+                    // Not over something the user opened in the meantime.
+                    if matches!(app.popups.last(), None | Some(Popup::Workers(_))) {
+                        app.popups.push(asked);
+                    }
+                }
+                Err(e) => app.notice(&e),
+            },
+        );
     }
 
     pub(super) fn delete_worker(&mut self, worker: Worker, seen: State) {
@@ -72,6 +83,11 @@ impl App {
         if let Some(i) = session {
             self.sessions[i].stop();
             self.close_session(i);
+        }
+        self.workers.busy.insert(worker.session_id.clone());
+        let runs = self.store.runs_for(&worker.session_id);
+        for (project, name) in &runs {
+            self.end_run_named(project, name);
         }
         // Its terminals are in the folder that will be deleted.
         // Unsaved text is only dropped after the deletion succeeds.
@@ -93,6 +109,7 @@ impl App {
             Ok((text, left.first().map(|path| path.display().to_string())))
         };
         self.work(job, move |app, result| {
+            app.workers.busy.remove(&worker.session_id);
             let result = result.and_then(|(text, left)| {
                 app.store.forget_worker(&worker.session_id)?;
                 Ok((text, left))
@@ -101,9 +118,11 @@ impl App {
                 Ok((text, left)) => {
                     let id = &worker.session_id;
                     app.forget_drafts(&key);
-                    app.inbox.retain(|p| &p.worker.session_id != id);
+                    app.inbox
+                        .retain(|p| &p.worker.session_id != id && p.step.run_worker() != Some(id));
                     app.cancel_check(id);
-                    app.tell(&worker, format!("Deleted by the user. {text}"));
+                    let names = run_names(&runs);
+                    app.tell(&worker, format!("Deleted by the user. {text}{names}"));
                     for popup in &mut app.popups {
                         if let Popup::Workers(manager) = popup {
                             manager.rows.retain(|r| &r.worker.session_id != id);
@@ -120,7 +139,7 @@ impl App {
 }
 
 /// Text of the confirmation: what is lost and what stays.
-pub fn warning(state: &State, alive: bool, unsaved: usize) -> String {
+pub fn warning(state: &State, alive: bool, unsaved: usize, runs: &[(PathBuf, String)]) -> String {
     let mut text = String::new();
     if alive {
         text += "The worker is still running and will be stopped. ";
@@ -140,5 +159,16 @@ pub fn warning(state: &State, alive: bool, unsaved: usize) -> String {
     }
     text = text.trim().into();
     text += "\nIts Claude conversation is deleted too.";
-    text
+    text + &run_names(runs)
+}
+
+fn run_names(runs: &[(PathBuf, String)]) -> String {
+    let names: Vec<_> = runs.iter().map(|(_, name)| name.as_str()).collect();
+    match names.is_empty() {
+        true => String::new(),
+        false => format!(
+            "\nIts commands under RUN are removed too: {}.",
+            names.join(", ")
+        ),
+    }
 }

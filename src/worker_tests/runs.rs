@@ -211,3 +211,38 @@ fn running_commands_come_first() {
     wait("back in its order", || row(&mut ui, "○ job6") == six);
     ui.hides("○ job7   ");
 }
+
+#[test]
+fn removes_a_command_with_a_button() {
+    let (mut ui, _) = setup();
+    let long = "install-the-report-dev";
+    set(&mut ui, "report", "echo made-it", &[]);
+    approve(&mut ui);
+    set(&mut ui, long, "sleep 300", &["--service"]);
+    approve(&mut ui);
+    ui.size(150, 50);
+    ui.click_when("[DETAILS]");
+    // It ends by itself, so it is not something that stays on.
+    ui.click_in("○ report", "[RUN]");
+    ui.shows("✓ report");
+    // A long name is not cut, and its buttons are below it.
+    ui.shows(&format!("○ {long}"));
+    ui.click_below(long, "[START]");
+    ui.shows(&format!("● {long}"));
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+
+    ui.click_in("✓ report", "[DEL]");
+    ui.shows("Remove command report?");
+    ui.shows("echo made-it");
+    ui.click("[ESC CANCEL]");
+    assert!(list(&mut ui).contains("report ["));
+    ui.click_in("✓ report", "[DEL]");
+    ui.click("[Y DEL]");
+    assert!(!list(&mut ui).contains("report ["));
+    // One that runs is stopped first.
+    ui.hides("[DEL]");
+    // The lines just moved, and clicks are ignored for a second.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    ui.click_below(long, "[STOP]");
+    ui.shows("[START] [DEL]");
+}

@@ -270,6 +270,7 @@ impl App {
                 Some(Click::Run(..) | Click::ShowRun(..)) if !self.details.runs.settled() => {}
                 Some(Click::Runs) => self.details.runs.toggle(),
                 Some(Click::Run(project, name)) => self.toggle_run(&project, &name),
+                Some(Click::DeleteRun(project, name)) => self.ask_delete_run(&project, &name),
                 Some(Click::ShowRun(project, name)) => self.show_run(&project, &name),
                 Some(Click::Report) => {
                     let s = self.sessions.get(self.active);

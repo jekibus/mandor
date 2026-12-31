@@ -171,7 +171,7 @@ Its first choice is Exit, so do not just press Enter. It may ask to trust the fo
             self.sessions[i].stop();
             self.sessions.remove(i);
             // Not to be opened by hand until it is on the other account.
-            self.mark_closed(&w.session_id, true);
+            self.workers.busy.insert(w.session_id.clone());
             if self.active > i {
                 self.active -= 1;
             }
@@ -187,6 +187,7 @@ Its first choice is Exit, so do not just press Enter. It may ask to trust the fo
         };
         self.work(job, move |app, copied| {
             let copied = copied.and_then(|()| app.store.set_account(&w));
+            app.workers.busy.remove(&w.session_id);
             let opened = app.reopen_switched(&w, shown);
             let result = copied.and(opened);
             if result.is_ok()

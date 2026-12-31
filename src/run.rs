@@ -15,11 +15,15 @@ pub struct Run {
     /// The user approves every start by a leader.
     #[serde(default)]
     pub ask: bool,
+    /// ID of the worker it is for. It is removed together with that worker.
+    #[serde(default)]
+    pub worker: Option<String>,
 }
 
 /// What a leader wants, by the name of the command.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Wish {
+    /// Its worker is still a name here.
     Set(Run),
     Off(String),
     List,
@@ -30,7 +34,7 @@ pub enum Wish {
 }
 
 const USE: &str = "use: run set <name> --project <folder> --command <command> [--service] \
-[--ask], run list --project <folder>, or run start|stop|restart|log|off <name> --project <folder>";
+[--ask] [--worker <name>], run list --project <folder>, or run start|stop|restart|log|off <name> --project <folder>";
 
 /// The words after `run`. Returns the project too.
 pub fn parse(words: &[&str]) -> Result<(String, Wish)> {
@@ -45,15 +49,23 @@ pub fn parse(words: &[&str]) -> Result<(String, Wish)> {
             command,
             ref flags @ ..,
         ] => {
-            if flags.iter().any(|f| !["--service", "--ask"].contains(f)) {
-                bail!(USE);
-            }
-            let run = Run {
+            let mut run = Run {
                 name: valid(name)?,
                 command: check::validate(command)?,
-                service: flags.contains(&"--service"),
-                ask: flags.contains(&"--ask"),
+                ..Run::default()
             };
+            let mut flags = flags.iter();
+            while let Some(flag) = flags.next() {
+                match *flag {
+                    "--service" => run.service = true,
+                    "--ask" => run.ask = true,
+                    "--worker" => match flags.next() {
+                        Some(name) => run.worker = Some(name.to_string()),
+                        None => bail!(USE),
+                    },
+                    _ => bail!(USE),
+                }
+            }
             (project, Wish::Set(run))
         }
         [verb, name, "--project", project] => {
@@ -123,10 +135,12 @@ mod tests {
             name: "dev".into(),
             command: "serve".into(),
             service: true,
-            ask: false,
+            ..Run::default()
         };
         let set = "set dev --project shop --command serve --service";
         assert_eq!(parse(set).unwrap(), ("shop".into(), Wish::Set(dev)));
+        let (_, wish) = parse("set t --project shop --command x --worker one --ask").unwrap();
+        assert!(matches!(wish, Wish::Set(r) if r.ask && r.worker.as_deref() == Some("one")));
         let start = parse("start dev --project shop").unwrap();
         assert_eq!(start, ("shop".into(), Wish::Start("dev".into())));
         for wrong in [
@@ -137,6 +151,7 @@ mod tests {
             "set a/b --project shop --command x",
             "set --ask --project shop --command x",
             "set dev --project shop --command x --free",
+            "set dev --project shop --command x --worker",
             "kill dev --project shop",
         ] {
             assert!(parse(wrong).is_err(), "{wrong}");

@@ -57,10 +57,6 @@ pub struct Worker {
     pub session_id: String,
     #[serde(default)]
     pub issues: Option<Issues>,
-    /// Closed on purpose, so it is not shown in the left column. Unlike one that was still open
-    /// when Mandor ended.
-    #[serde(default)]
-    pub closed: bool,
 }
 
 impl Worker {
@@ -127,17 +123,12 @@ impl Store {
         planned.is_some_and(|p| p.contains_key(&issue))
     }
 
+    /// The commands that were only for this worker go too.
     pub fn forget_worker(&mut self, id: &str) -> Result<()> {
-        self.config.workers.retain(|w| w.session_id != id);
-        self.save()
-    }
-
-    pub fn set_closed(&mut self, id: &str, closed: bool) -> Result<()> {
-        let mut all = self.config.workers.iter_mut();
-        match all.find(|w| w.session_id == id && w.closed != closed) {
-            Some(w) => w.closed = closed,
-            None => return Ok(()),
+        for runs in self.config.runs.values_mut() {
+            runs.retain(|r| r.worker.as_deref() != Some(id));
         }
+        self.config.workers.retain(|w| w.session_id != id);
         self.save()
     }
 
@@ -250,7 +241,6 @@ impl Store {
             account: account.clone(),
             worktree,
             session_id: uuid::Uuid::new_v4().to_string(),
-            closed: false,
         })
     }
 

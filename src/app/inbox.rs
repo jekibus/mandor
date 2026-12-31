@@ -51,6 +51,14 @@ impl Step {
             _ => None,
         }
     }
+
+    /// The worker that a new command is only for.
+    pub fn run_worker(&self) -> Option<&String> {
+        match self {
+            Self::SetRun(run) => run.worker.as_ref(),
+            _ => None,
+        }
+    }
 }
 
 pub struct Proposal {

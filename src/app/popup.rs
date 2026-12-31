@@ -2,6 +2,8 @@
 
 mod answer;
 
+use std::path::PathBuf;
+
 use crossterm::event::{KeyCode, KeyEvent, MouseEvent, MouseEventKind};
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
@@ -21,9 +23,14 @@ use crate::limits;
 use crate::manager::Manager;
 use crate::phone::popup::PhonePopup;
 use crate::remote::popup::RemotePopup;
+use crate::run::Run;
 use crate::search::{Kind, Search};
 use crate::store::Worker;
+use crate::text::clip;
 use crate::view::{self, Buttons};
+
+/// The most letters of a command in the question before it is removed.
+const COMMAND: usize = 400;
 
 pub enum Popup {
     Search(Search),
@@ -37,6 +44,8 @@ pub enum Popup {
     Workers(Manager),
     /// The worker to delete, and its state when asked.
     DeleteWorker(Box<(Worker, State)>, Buttons),
+    /// A command under RUN to remove, and its project.
+    DeleteRun(Box<(PathBuf, Run)>, Buttons),
     /// Name of the leader to delete.
     Delete(String, Buttons),
     /// A terminal that is still running something.
@@ -146,8 +155,18 @@ impl App {
                 Popup::DeleteWorker(asked, buttons) => {
                     let (worker, state) = &**asked;
                     let alive = workers.contains(&worker.session_id);
-                    let text = warning(state, alive, unsaved);
+                    let runs = self.store.runs_for(&worker.session_id);
+                    let text = warning(state, alive, unsaved, &runs);
                     let title = format!(" Delete worker {}? ", worker.name);
+                    *buttons = view::confirm(f, &title, &text, "[Y DEL]");
+                }
+                Popup::DeleteRun(asked, buttons) => {
+                    let run = &asked.1;
+                    let text = format!(
+                        "{}\n\nOnly the command is removed, no files.",
+                        clip(&run.command, COMMAND)
+                    );
+                    let title = format!(" Remove command {}? ", run.name);
                     *buttons = view::confirm(f, &title, &text, "[Y DEL]");
                 }
                 Popup::Quit(buttons) => {
@@ -338,6 +357,7 @@ impl App {
                 Popup::Quit(b)
                 | Popup::DeleteWorker(_, b)
                 | Popup::Delete(_, b)
+                | Popup::DeleteRun(_, b)
                 | Popup::CloseTerm(_, b)
                 | Popup::CloseSession(_, b)
                 | Popup::Notice(_, b)

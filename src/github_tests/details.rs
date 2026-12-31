@@ -95,3 +95,39 @@ fn shows_the_workers_of_a_leader() {
     }
     ui.shows("FOLDER");
 }
+
+#[test]
+fn commands_are_grouped_by_project() {
+    let (mut ui, _) = setup();
+    ui.tall(60);
+    let set = |ui: &mut Ui, name: &str, project: &str| {
+        let args = ["run", "set", name, "--project", project];
+        let args = [&args[..], &["--command", "sleep 300"]].concat();
+        assert!(ask(ui, &args).ok);
+        ui.click("INBOX]");
+        ui.click("[Y APPROVE]");
+    };
+    for i in 1..6 {
+        set(&mut ui, &format!("shop{i}"), "shop");
+    }
+    for i in 1..4 {
+        set(&mut ui, &format!("depot{i}"), "depot");
+    }
+    ui.click("[DETAILS]");
+    let order = |ui: &mut Ui, all: &[&str]| {
+        let screen = ui.screen();
+        let screen = &screen[screen.find("RUN 6 of 8").unwrap()..];
+        let found: Vec<_> = all.iter().map(|text| screen.find(text).unwrap()).collect();
+        assert!(found.is_sorted(), "{all:?}\n{screen}");
+    };
+    ui.shows("RUN 6 of 8");
+    let first = ["│ shop ", "○ shop1", "○ shop5", "│ depot ", "○ depot1"];
+    order(&mut ui, &first);
+    ui.hides("depot2");
+    // One that runs comes first with its project, and is never behind [MORE].
+    let args = ["run", "start", "depot3", "--project", "depot"];
+    assert!(ask(&mut ui, &args).ok);
+    ui.shows("● depot3   ");
+    let running = ["│ depot ", "● depot3", "○ depot1", "│ shop ", "○ shop1"];
+    order(&mut ui, &running);
+}

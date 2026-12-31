@@ -42,7 +42,7 @@ impl App {
             }
         }
         if s.worker.is_some() {
-            lines.push("Open it again with [F7 WORKER].".into());
+            lines.push("Open it again below its leader, or with [F7 WORKER].".into());
         }
         let runs = self.runs_of(wanted);
         if !runs.is_empty() {

@@ -55,14 +55,18 @@ impl App {
             MouseEventKind::Down(_) => {
                 let mut old = self.old_leaders();
                 let mut rows = self.rows();
-                let count = rows.len();
-                match columns::click(self.areas.left, pos, count, old.len(), self.old_first) {
+                match columns::click(self.areas.left, pos, &rows, old.len(), self.old_first) {
                     Some(Click::Row(row, button)) => match rows.swap_remove(row).target {
                         Target::Session(i) if button => self.ask_close_session(i),
                         Target::Session(i) => {
                             self.select(i);
                         }
+                        Target::Stopped(id) if button => self.ask_delete_stopped(&id),
                         Target::Stopped(id) => self.open_stopped(&id),
+                        Target::More => {
+                            self.popups.clear();
+                            self.open_manager();
+                        }
                     },
                     Some(Click::Resume(i)) => self.resume(&old[i].name),
                     Some(Click::Delete(i)) => self.ask_delete(old.swap_remove(i).name),

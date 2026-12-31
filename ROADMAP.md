@@ -146,7 +146,7 @@
 - [x] `mandor remote share` adds sites, `share off <site>` removes one
 - [ ] `mandor remote`: no empty lines above the prompt after a normal quit. Keep the room for errors only
 - [ ] Try a worker's result before the commit: run its code on another port, approved every time
-- [ ] Remove or change a RUN command with a button, without the leader
+- [x] Remove a RUN command with `[DEL]`, without the leader
 - [x] Images and PDFs: show `OPENING` until the Mac says that the file is open
 - [ ] Browser for leaders on Linux without setting up Playwright MCP by hand
 - [x] `[FILE]` lists images and PDFs in `screenshots/` and `backup/`, also when git ignores those folders
@@ -164,6 +164,11 @@
 - [x] Telegram waits 3 minutes (2 in another window), 10 seconds without a window, 40 seconds after a laptop was closed; `[PAUSE]`
 - [x] `[LANGUAGE]` for answers of Claude and phone messages; tasks for workers in the user's language
 - [x] The Inbox says why `[A APPROVE ALL]` is missing
+
+## Next release
+- [x] RUN is grouped by project, long names are not cut, and tasks have `[RUN]` instead of `[START]`
+- [x] `run set --worker`: a command that is only for one worker is removed together with it
+- [x] Every stopped worker stays below its leader with `[OPEN]` and `[DEL]`; at most 3, the rest behind `[MORE]`
 
 ## Later
 For 2 to 4 the user sees the design first.

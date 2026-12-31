@@ -27,6 +27,11 @@ impl App {
                 self.close_popup();
                 self.delete_worker(worker, state);
             }
+            Some(Popup::DeleteRun(asked, _)) => {
+                let (project, run) = (**asked).clone();
+                self.close_popup();
+                self.delete_run(&project, &run);
+            }
             Some(Popup::Merge(_)) => self.confirm_merge(),
             Some(Popup::Quit(_)) => self.quit = true,
             Some(Popup::CloseTerm(id, _)) => {

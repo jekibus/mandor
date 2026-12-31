@@ -178,7 +178,7 @@ fn workers_open_at_the_end_stay_visible() {
         ui.shows(&format!("●  {name} job"));
     }
     assert!(ask(&mut ui, &["worker", "stop", "two"]).ok);
-    ui.hides("two job");
+    ui.shows("○  two job");
     drop(ui);
 
     // Mandor is opened again. Nothing starts by itself.
@@ -186,17 +186,75 @@ fn workers_open_at_the_end_stay_visible() {
     ui.app.close_popup();
     ui.hides("one job");
     ui.click("○  alfa");
+    // On a short screen only the newest one, and the rest in the worker list.
+    ui.shows("├─ ○  two job");
+    ui.shows("└─ ○  +1 more");
+    ui.hides("one job");
+    ui.click("[MORE]");
+    ui.shows("Workers (2)");
+    ui.click("[ESC CLOSE]");
+    ui.tall(50);
     ui.shows("└─ ○  one job");
-    ui.shows("stopped         [OPEN]");
-    ui.hides("two job");
+    ui.shows("stopped   [OPEN] [DEL]");
     ui.click_below("one job", "[OPEN]");
     ui.shows("[WORKER]");
-    ui.hides("stopped");
+    ui.shows("●  one job");
 
-    // Closed on purpose, so it is only in the worker list.
+    // Closed by the user: it stays too, until it is deleted.
     ui.click_below("one job", "[CLOSE]");
     ui.click("[Y CLOSE]");
+    ui.shows("○  one job");
+}
+
+#[test]
+fn deletes_a_stopped_worker_with_its_commands() {
+    let (mut ui, home) = setup();
+    ui.tall(50);
+    propose(&mut ui, "one");
+    approve(&mut ui);
+    ui.shows("●  one job");
+    let set = |ui: &mut Ui, name: &str, more: &[&str]| {
+        let start = [
+            "run",
+            "set",
+            name,
+            "--project",
+            "shop",
+            "--command",
+            "sleep 300",
+        ];
+        let reply = ask(ui, &[&start[..], more].concat());
+        if reply.ok {
+            approve(ui);
+        }
+        reply.ok
+    };
+    assert!(!set(&mut ui, "try", &["--worker", "nobody"]));
+    assert!(set(&mut ui, "try", &["--worker", "one"]));
+    assert!(set(&mut ui, "dev", &["--service"]));
+    let list = |ui: &mut Ui| ask(ui, &["run", "list", "--project", "shop"]).text;
+    assert!(list(&mut ui).contains("task, for worker one"));
+    assert!(ask(&mut ui, &["run", "start", "try", "--project", "shop"]).ok);
+    assert!(ask(&mut ui, &["worker", "stop", "one"]).ok);
+    let folder = home.join(".mandor/worktrees/shop/one");
+
+    ui.shows("○  one job");
+    ui.click_below("one job", "[DEL]");
+    ui.shows("Delete worker one?");
+    ui.shows("removed too: try.");
+    ui.click("[ESC CANCEL]");
+    assert!(folder.exists() && list(&mut ui).contains("try [running]"));
+    ui.click_below("one job", "[DEL]");
+    ui.click_when("[Y DEL]");
     ui.hides("one job");
-    ui.app.handle(Event::Key(KeyCode::F(7).into()));
-    ui.shows("one");
+    wait("deleted", || {
+        ui.screen();
+        !folder.exists()
+    });
+    wait("command removed", || {
+        ui.screen();
+        !list(&mut ui).contains("try")
+    });
+    assert!(list(&mut ui).contains("dev"));
+    ui.hides("one job");
 }

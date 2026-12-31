@@ -198,9 +198,6 @@ impl App {
 
     fn remove_session(&mut self, i: usize) {
         let session = self.sessions.remove(i);
-        if let Some(id) = &session.worker {
-            self.mark_closed(id, true);
-        }
         if let Some(leader) = &session.leader {
             self.stop_waiting(leader);
         }

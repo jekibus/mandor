@@ -28,6 +28,19 @@ pub enum Target {
     Session(usize),
     /// A worker without a session, by its ID.
     Stopped(String),
+    /// More stopped workers than fit.
+    More,
+}
+
+impl Target {
+    /// Its buttons, from right to left.
+    fn buttons(&self) -> &'static [&'static str] {
+        match self {
+            Self::Session(_) => &[CLOSE],
+            Self::Stopped(_) => &[DELETE, OPEN],
+            Self::More => &[MORE],
+        }
+    }
 }
 
 pub struct Row {
@@ -42,10 +55,10 @@ pub struct Row {
 /// Height of one session and one old leader.
 const SESSION: u16 = 3;
 const OLD: u16 = 2;
-/// Button at the right end of the second line.
+/// Buttons at the right end of the second line.
 const CLOSE: &str = "[CLOSE]";
-/// As wide as `CLOSE`, so that a click on either is found the same way.
-const OPEN: &str = " [OPEN]";
+const OPEN: &str = "[OPEN]";
+const MORE: &str = "[MORE]";
 const DELETE: &str = "[DEL]";
 /// Distance from a button to the border.
 const GAP: u16 = 1;
@@ -54,7 +67,7 @@ const INDENT: u16 = 4;
 
 #[derive(Debug, PartialEq)]
 pub enum Click {
-    /// Row number, and whether its button was clicked.
+    /// Row number, and whether its last button was clicked.
     Row(usize, bool),
     Resume(usize),
     Delete(usize),
@@ -77,13 +90,7 @@ pub fn old_rows(left: Rect, sessions: usize) -> usize {
 }
 
 /// `first`: the first visible old leader.
-pub fn click(
-    left: Rect,
-    pos: Position,
-    sessions: usize,
-    old: usize,
-    first: usize,
-) -> Option<Click> {
+pub fn click(left: Rect, pos: Position, rows: &[Row], old: usize, first: usize) -> Option<Click> {
     let top = left.y + 1;
     if !left.contains(pos) || pos.y < top {
         return None;
@@ -91,8 +98,9 @@ pub fn click(
     let on = |button: &str| pos.x + 1 + GAP + button.len() as u16 >= left.right();
     let row = pos.y - top;
     let index = usize::from(row / SESSION);
-    if index < sessions {
-        let hit = on(CLOSE) && row % SESSION == 1;
+    let sessions = rows.len();
+    if let Some(shown) = rows.get(index) {
+        let hit = on(shown.target.buttons()[0]) && row % SESSION == 1;
         return Some(Click::Row(index, hit));
     }
     let row = pos.y.checked_sub(old_top(left, sessions))?;
@@ -130,18 +138,27 @@ pub fn left(f: &mut Frame, area: Rect, sessions: &[Row], old: &[Leader], first: 
         f.render_widget(Paragraph::new(line), row.intersection(area));
     };
     // Second line. When narrow, the description is cut, not the button.
-    let room = |button: &str| {
-        let used = 1 + INDENT + button.len() as u16 + GAP + 1;
-        usize::from(area.width.saturating_sub(used))
+    let room = |buttons: &[&str]| {
+        let size: usize = buttons.iter().map(|b| b.len() + 1).sum();
+        usize::from(area.width.saturating_sub(1 + INDENT + GAP)).saturating_sub(size)
     };
-    let detail = |f: &mut Frame, y: u16, start: &'static str, text: Span, button: Span| {
-        let size = button.width() as u16;
-        let text = Span::styled(clip(&text.content, room(&button.content)), text.style);
-        row(f, y, Line::from(vec![Span::raw(start).dim(), text]));
-        let x = area.right().saturating_sub(1 + GAP + size);
-        let place = Rect::new(x, y, size, 1).intersection(area);
-        f.render_widget(Paragraph::new(button), place);
-    };
+    let detail =
+        |f: &mut Frame, y: u16, start: &'static str, text: Span, buttons: &[&'static str]| {
+            let text = Span::styled(clip(&text.content, room(buttons)), text.style);
+            row(f, y, Line::from(vec![Span::raw(start).dim(), text]));
+            let mut right = area.right().saturating_sub(1 + GAP);
+            for button in buttons {
+                let size = button.len() as u16;
+                let x = right.saturating_sub(size);
+                let style = match *button == DELETE {
+                    true => Style::new().light_red(),
+                    false => Style::new(),
+                };
+                let place = Rect::new(x, y, size, 1).intersection(area);
+                f.render_widget(Paragraph::new(*button).style(style), place);
+                right = x.saturating_sub(1);
+            }
+        };
     for (i, s) in sessions.iter().enumerate() {
         let y = area.y + 1 + i as u16 * SESSION;
         let status = &s.status;
@@ -160,12 +177,9 @@ pub fn left(f: &mut Frame, area: Rect, sessions: &[Row], old: &[Leader], first: 
         let name = Span::styled(format!(" {} ", clip(&s.name, width)), name);
         row(f, y, Line::from(vec![Span::raw(first).dim(), dot, name]));
         row(f, y + 2, Line::from(gap).dim());
-        let button = match s.target {
-            Target::Session(_) => CLOSE,
-            Target::Stopped(_) => OPEN,
-        };
-        let text = Span::styled(status.text(room(button)), status.style());
-        detail(f, y + 1, second, text, Span::raw(button));
+        let buttons = s.target.buttons();
+        let text = Span::styled(status.text(room(buttons)), status.style());
+        detail(f, y + 1, second, text, buttons);
     }
     let top = old_top(area, sessions.len());
     if old.is_empty() {
@@ -187,13 +201,12 @@ pub fn left(f: &mut Frame, area: Rect, sessions: &[Row], old: &[Leader], first: 
             Line::from(vec![dot, Span::raw(format!(" {}", clip(&l.name, width)))]),
         );
         let time = ago(now().saturating_sub(l.opened_at));
-        let button = Span::styled(DELETE, Color::LightRed);
         detail(
             f,
             y + 1,
             "    ",
             Span::raw(format!("{} · {time}", l.account)).dim(),
-            button,
+            &[DELETE],
         );
     }
 }
@@ -205,7 +218,22 @@ mod tests {
     #[test]
     fn clicks_in_left_column() {
         let left = Rect::new(0, 0, 28, 13);
-        let at = |x, y, sessions, first| click(left, Position::new(x, y), sessions, 9, first);
+        let row = |target| Row {
+            target,
+            name: "one".into(),
+            status: Status::stopped(),
+            active: false,
+            branch: Branch::default(),
+        };
+        let at = |x, y, sessions, first| {
+            let rows: Vec<_> = (0..sessions).map(|i| row(Target::Session(i))).collect();
+            click(left, Position::new(x, y), &rows, 9, first)
+        };
+        // Next to [DEL] is [OPEN], which does the same as the rest of the row.
+        let stopped = [row(Target::Stopped("a".into()))];
+        let on = |x| click(left, Position::new(x, 2), &stopped, 0, 0);
+        assert_eq!(on(21), Some(Click::Row(0, true)));
+        assert_eq!(on(20), Some(Click::Row(0, false)));
         assert_eq!(at(3, 0, 2, 0), None);
         assert_eq!(at(3, 2, 2, 0), Some(Click::Row(0, false)));
         assert_eq!(at(3, 4, 2, 0), Some(Click::Row(1, false)));
