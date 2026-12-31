@@ -99,9 +99,19 @@ impl App {
 
     /// Waiting for the user is no reason to stay awake.
     pub(super) fn keep_awake(&mut self) {
-        let working = self.sessions.iter().any(|s| works(s) || s.checking);
-        let working = working || !self.git.running.is_empty();
+        let working = self.any_work();
         self.awake.update(self.store.awake(), working);
+    }
+
+    fn any_work(&self) -> bool {
+        let sessions = self.sessions.iter().any(|s| works(s) || s.checking);
+        sessions || !self.git.running.is_empty()
+    }
+
+    /// Something would be lost by stopping now, also a program in a terminal.
+    pub fn in_use(&self) -> bool {
+        let mut terms = self.center.desks.values().flat_map(|d| d.terms());
+        self.any_work() || self.awake.tasks > 0 || terms.any(|t| t.session.running())
     }
 
     /// The terminal reports that the user came or left.

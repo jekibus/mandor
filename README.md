@@ -69,6 +69,23 @@ mandor me work     # Claude sessions for ~/.claude-me and ~/.claude-work
 mandor job sh:zsh  # one Claude session and one shell
 ```
 
+## A shared computer (Linux)
+
+If others can get into the computer, keep your logins and projects in an encrypted vault. Install the helper as root once, then create the vault:
+
+```sh
+sudo apt install cryptsetup-bin
+sudo ~/.local/bin/mandor vault install "$USER"
+mandor vault create
+```
+
+From then on `mandor` asks for the password, and everything in Mandor uses the vault as its home folder (`/vault/<you>`). So log in to Claude Code and `gh` in a terminal inside Mandor, for example `mandor sh:bash`. Accounts and projects from before stay outside.
+
+- `mandor lock` stops all sessions and locks the vault, also over SSH.
+- It also locks when you quit, and after 1 hour in which nothing works and no terminal shows Mandor. `MANDOR_LOCK_MINUTES=30 mandor` sets another limit.
+- Without the password nobody can open it, you included. Push your work.
+- While it is open, an administrator of the computer can still get in.
+
 ## How it stays safe
 
 - Leaders only read your projects. Workers write in their own worktree.

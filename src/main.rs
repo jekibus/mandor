@@ -51,6 +51,7 @@ mod text;
 mod trust;
 #[cfg(test)]
 mod ui_tests;
+mod vault;
 mod view;
 mod worker;
 #[cfg(test)]
@@ -65,7 +66,11 @@ Usage: mandor [account | sh:command]...
 
   mandor             open Mandor, or come back to it if it still runs
   mandor me work     open sessions for ~/.claude-me and ~/.claude-work
-  mandor job sh:zsh  one Claude session and one shell";
+  mandor job sh:zsh  one Claude session and one shell
+
+On Linux, for a shared computer:
+  mandor vault       an encrypted home for logins and projects
+  mandor lock        stop everything and lock the vault";
 
 fn main() -> Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -91,8 +96,17 @@ fn main() -> Result<()> {
             command::hook();
             return Ok(());
         }
+        Some("vault") => return vault::setup(&args[1..]),
+        Some(vault::LOCK) => return vault::close(true),
+        Some(vault::LOCK_UNUSED) => return vault::close(false),
         _ => {}
     }
+    let background = [background::HOST, background::SCREEN];
+    let new = !args
+        .first()
+        .is_some_and(|a| background.contains(&a.as_str()));
+    // May change `HOME`.
+    let guard = if new { vault::enter()? } else { None };
     let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
     let base = std::env::var_os("MANDOR_HOME").map_or(home.join(".mandor"), PathBuf::from);
     match args.first().map(String::as_str) {
@@ -101,7 +115,7 @@ fn main() -> Result<()> {
             args.remove(0);
             screen::run(&home, &base, &args)
         }
-        _ => match background::open(&base, &args) {
+        _ => match background::open(&base, &args, guard) {
             Ok(code) => std::process::exit(code),
             Err(e) => {
                 eprintln!("mandor: {e:#}");

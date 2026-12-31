@@ -75,10 +75,9 @@ pub fn run(base: &Path, args: &[String]) -> Result<()> {
     thread::spawn(move || {
         for sig in signals.forever() {
             let mut host = lock(&on_signal);
-            match (sig, &host.screen) {
-                (SIGUSR1, _) => host.leave(None, &Frame::Detached),
-                (_, Some(screen)) => signal(screen.pid, SIGTERM),
-                (_, None) => std::process::exit(0),
+            match sig {
+                SIGUSR1 => host.leave(None, &Frame::Detached),
+                _ => host.stop(),
             }
         }
     });
@@ -100,6 +99,7 @@ pub fn run(base: &Path, args: &[String]) -> Result<()> {
             viewer.finish(Frame::Ended(code, text));
         }
     }
+    crate::vault::close_later(false);
     Ok(())
 }
 
@@ -113,8 +113,10 @@ fn wait(host: &Shared, end: &Receiver<u8>) -> Option<u8> {
 
 /// One terminal, until it leaves or another one takes over.
 fn serve(host: &Shared, mut stream: UnixStream) {
-    let Ok(Frame::Size(cols, rows)) = Frame::read(&mut stream) else {
-        return;
+    let (cols, rows) = match Frame::read(&mut stream) {
+        Ok(Frame::Size(cols, rows)) => (cols, rows),
+        Ok(Frame::Stop) => return lock(host).stop(),
+        _ => return,
     };
     let Ok(id) = enter(host, &stream, Size { cols, rows }) else {
         return;
@@ -201,6 +203,16 @@ fn start(shared: &Shared, host: &Host, size: Size) -> Result<Screen> {
 }
 
 impl Host {
+    /// The host itself ends after the screen.
+    fn stop(&self) {
+        match &self.screen {
+            Some(screen) => signal(screen.pid, SIGTERM),
+            None => {
+                let _ = self.ended.send(0);
+            }
+        }
+    }
+
     /// Without `id`: whoever is watching.
     fn leave(&mut self, id: Option<u64>, why: &Frame) {
         if let Some(viewer) = self.viewer.take_if(|v| id.is_none_or(|id| v.id == id)) {

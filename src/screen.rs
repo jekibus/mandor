@@ -19,7 +19,7 @@ use crate::app::App;
 use crate::process::{MARKER, Tracker, clean_old};
 use crate::session::{Session, Size, Spec, lock};
 use crate::store::Store;
-use crate::{awake, background, claude, command, files, ipc, single, worker};
+use crate::{awake, background, claude, command, files, ipc, single, vault, worker};
 
 const FRAME: Duration = Duration::from_millis(16);
 const TICK: Duration = Duration::from_millis(500);
@@ -204,12 +204,18 @@ fn event_loop(
 ) -> Result<()> {
     let mut dirty = true;
     let mut last = Instant::now() - TICK;
+    let mut idle = vault::inside().then(vault::Idle::new);
+    let mut watched = true;
     while !app.quit {
         if (dirty && last.elapsed() >= FRAME) || last.elapsed() >= TICK {
             pending.store(false, Ordering::Release);
             term.draw(|f| app.draw(f))?;
             last = Instant::now();
             dirty = false;
+            let used = || watched || app.in_use();
+            if idle.as_mut().is_some_and(|idle| idle.over(used(), last)) {
+                vault::close_later(true);
+            }
         }
         let wait = if dirty { FRAME } else { TICK };
         match rx.recv_timeout(wait.saturating_sub(last.elapsed())) {
@@ -217,6 +223,7 @@ fn event_loop(
             Ok(Msg::Wake) => dirty = true,
             Ok(Msg::Watched(here)) => {
                 app.watched(here);
+                watched = here;
                 if here {
                     // `clear` would ask the terminal for its cursor and wait for the answer.
                     term.resize(Rect::from((Default::default(), term.size()?)))?;

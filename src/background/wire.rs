@@ -9,6 +9,8 @@ const MAX: u32 = 1 << 20;
 pub enum Frame {
     /// Columns and rows. The first message of a client.
     Size(u16, u16),
+    /// Stop Mandor. Sent instead of a size.
+    Stop,
     /// Keys, mouse, and pasted text, as the terminal sent them.
     Input(Vec<u8>),
     /// What the terminal must show.
@@ -26,6 +28,7 @@ impl Frame {
             Self::Size(cols, rows) => (b'S', [cols.to_be_bytes(), rows.to_be_bytes()].concat()),
             Self::Input(data) => (b'I', data.clone()),
             Self::Output(data) => (b'O', data.clone()),
+            Self::Stop => (b'Q', Vec::new()),
             Self::Detached => (b'D', Vec::new()),
             Self::Moved => (b'M', Vec::new()),
             Self::Ended(code, text) => (b'E', [&[*code], text.as_slice()].concat()),
@@ -51,6 +54,7 @@ impl Frame {
             }
             (b'I', _) => Self::Input(data),
             (b'O', _) => Self::Output(data),
+            (b'Q', _) => Self::Stop,
             (b'D', _) => Self::Detached,
             (b'M', _) => Self::Moved,
             (b'E', [code, text @ ..]) => Self::Ended(*code, text.to_vec()),
@@ -69,6 +73,7 @@ mod tests {
             Frame::Size(300, 80),
             Frame::Input(b"\x1b[A".to_vec()),
             Frame::Output(vec![7; 9000]),
+            Frame::Stop,
             Frame::Detached,
             Frame::Moved,
             Frame::Ended(1, b"why".to_vec()),

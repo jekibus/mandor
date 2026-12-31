@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 - 2026-12-31
+
+### Added
+- On Linux: an encrypted vault for logins and projects, for a computer you share with others.
+- Create it with `mandor vault create`. Typing mandor then asks for the vault password.
+- `mandor lock` stops everything and locks the vault, also from another computer over SSH.
+- The vault also locks when you quit, or after 1 hour in which nothing works and nobody looks.
+
 ## 0.1.3 - 2026-12-31
 
 ### Added

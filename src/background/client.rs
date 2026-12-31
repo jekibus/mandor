@@ -25,7 +25,8 @@ use crate::session::lock;
 use crate::terminal;
 
 /// Show the running Mandor in this terminal, or start one. Returns the exit code.
-pub fn run(base: &Path, args: &[String]) -> Result<i32> {
+/// `guard` is let go once Mandor runs.
+pub fn run(base: &Path, args: &[String], guard: Option<File>) -> Result<i32> {
     let dir = base.join("run");
     fs::create_dir_all(&dir)?;
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
@@ -40,6 +41,8 @@ pub fn run(base: &Path, args: &[String]) -> Result<i32> {
         Ok(stream) => stream,
         Err(_) => start(&base, args)?,
     };
+
+    drop(guard);
 
     enable_raw_mode()?;
     let enhanced = supports_keyboard_enhancement().unwrap_or(false);

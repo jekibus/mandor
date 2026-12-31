@@ -117,7 +117,8 @@
 - [x] GitHub Actions: tests on every push, and a release for Linux on a version tag. `install.sh` installs it. macOS is tested and built locally
 - [ ] Linux: try a real leader and worker with a login, in "auto" permission mode
 - [ ] Linux: save disk space for `node_modules`, because `ext4` cannot share file contents
-- [ ] Encrypted vault for logins and code on a shared computer, `mandor lock` from afar, and automatic lock when idle
+- [x] Encrypted vault for logins and code on a shared computer (Linux), `mandor lock` from afar, and automatic lock when idle
+- [ ] Vault: change the password, make it larger than 100 GB, and delete it
 - [ ] Notifications when Mandor runs over SSH
 - [x] Create and edit files in tabs, like Zed. Unsaved ones are marked `●` and survive closing the session
 - [x] `[OVERWRITE]` and `[RELOAD]` when the edited file was also changed by Claude

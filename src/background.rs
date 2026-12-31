@@ -8,7 +8,12 @@ mod host;
 mod wire;
 
 use std::ffi::OsString;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use anyhow::{Result, bail};
 
 pub use self::client::run as open;
 pub use self::host::run as host;
@@ -21,6 +26,24 @@ const INSIDE: &str = "MANDOR_INSIDE";
 
 fn socket(base: &Path) -> PathBuf {
     base.join("run/screen.sock")
+}
+
+pub fn running(base: &Path) -> bool {
+    UnixStream::connect(socket(base)).is_ok()
+}
+
+/// Stop Mandor and all its sessions, as with [Y QUIT].
+pub fn stop(base: &Path) -> Result<()> {
+    let mut stream = UnixStream::connect(socket(base))?;
+    wire::Frame::Stop.write(&mut stream)?;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while running(base) {
+        if Instant::now() > deadline {
+            bail!("Mandor does not stop");
+        }
+        sleep(Duration::from_millis(50));
+    }
+    Ok(())
 }
 
 /// Opening Mandor in one of its own terminals would show it inside itself, without end.

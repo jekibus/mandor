@@ -141,7 +141,10 @@ impl App {
                     if unsaved > 0 {
                         text += &format!("\nUnsaved files: {unsaved}, kept for next time.");
                     }
-                    text += "\nQUIT stops everything.";
+                    text += match crate::vault::inside() {
+                        true => "\nQUIT stops everything and locks the vault.",
+                        false => "\nQUIT stops everything.",
+                    };
                     let mut other = "";
                     if detach {
                         text += "\nDETACH keeps it working. Type mandor to come back.";
