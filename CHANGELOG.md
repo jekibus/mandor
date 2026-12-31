@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.4 - unreleased
+## 0.3.4 - 2026-12-31
 
 ### Added
 - `[DEL]` under `RUN` removes a command you no longer need.

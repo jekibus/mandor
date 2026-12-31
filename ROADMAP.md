@@ -165,7 +165,7 @@
 - [x] `[LANGUAGE]` for answers of Claude and phone messages; tasks for workers in the user's language
 - [x] The Inbox says why `[A APPROVE ALL]` is missing
 
-## Next release
+## Released in 0.3.4
 - [x] RUN is grouped by project, long names are not cut, and tasks have `[RUN]` instead of `[START]`
 - [x] `run set --worker`: a command that is only for one worker is removed together with it
 - [x] Every stopped worker stays below its leader with `[OPEN]` and `[DEL]`; at most 3, the rest behind `[MORE]`
