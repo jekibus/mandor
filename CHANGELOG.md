@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.3 - not released yet
+## 0.3.3 - 2026-12-31
 
 ### Added
 - Plans of a leader arrive in Telegram, with START and REVISE.

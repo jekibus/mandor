@@ -156,8 +156,7 @@
 - [ ] Editor: multi-cursor, autocomplete, find in file, and automatic formatting
 - [x] README and MIT license for the public repo
 
-## Next release (0.3.3)
-Published only after the user approves the release itself.
+## Released in 0.3.3
 - [x] No empty lines after quitting `mandor remote`
 - [x] The phone gets whole tasks and commands, in several messages, and says why something must be decided on the computer
 - [x] Plans on the phone with START and REVISE, also from Claude's plan mode
