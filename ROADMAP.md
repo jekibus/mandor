@@ -121,6 +121,8 @@
 - [ ] Vault: change the password, make it larger than 100 GB, and delete it
 - [x] `mandor remote` and `[REMOTE]`: Mandor on another computer in its own window, connects again by itself, and can be locked from here
 - [x] Notifications on the Mac from `mandor remote`, while its window is open
+- [x] Images and PDFs clicked in `mandor remote` open on the Mac. Copies there are deleted after a day
+- [x] `[FILE]` lists images in `screenshots/`, also when git ignores that folder
 - [x] `[TERMINAL]` on the start screen, so that a new computer can be set up without a separate SSH
 - [x] Create and edit files in tabs, like Zed. Unsaved ones are marked `●` and survive closing the session
 - [x] `[OVERWRITE]` and `[RELOAD]` when the edited file was also changed by Claude

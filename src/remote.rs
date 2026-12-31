@@ -2,6 +2,7 @@
 //! here, next to the local one.
 
 pub mod news;
+pub mod picture;
 pub mod popup;
 
 use std::fs;
@@ -148,12 +149,13 @@ pub fn open(base: &Path, address: Option<&str>) -> Result<i32> {
     remote.know(base, true)?;
     // The first connection may have asked for something. This one must not.
     let quiet = remote.clone();
-    news::follow(base.to_path_buf(), move || {
+    news::follow(base.to_path_buf(), move |what| {
         let mut ssh = quiet.ssh();
         ssh.args(["-o", "BatchMode=yes", "--", &quiet.address]);
-        ssh.arg(quiet.command(&format!("mandor {}", news::NEWS)));
+        ssh.arg(quiet.command(&format!("mandor {what}")));
         ssh
     });
+    picture::keep_clean(base.to_path_buf());
     loop {
         let mut ssh = remote.ssh();
         ssh.args(["-t", "--", &remote.address, &remote.command("mandor")]);

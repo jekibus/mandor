@@ -1,9 +1,12 @@
-//! Images and PDFs open in their own Mac app, because a terminal cannot show them.
+//! Images and PDFs open in their own Mac app, because a terminal cannot show them. From Linux they
+//! open on the Mac that shows this Mandor.
 
 use std::path::Path;
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
+
+use crate::remote::picture;
 
 /// Nothing that can run something, because `open` would start it and workers can create files.
 const KINDS: [&str; 14] = [
@@ -22,12 +25,26 @@ pub fn opens_outside(path: &str, diff: bool) -> bool {
     KINDS.contains(&kind.as_str()) && !(diff && kind == "svg")
 }
 
-/// `file` is the real file, with links already followed.
-pub fn open_outside(file: &Path) -> Result<()> {
+fn known(file: &Path) -> Result<String> {
     let kind = kind(file);
     if !KINDS.contains(&kind.as_str()) {
         bail!("this is a link to another kind of file");
     }
+    Ok(kind)
+}
+
+/// `file` is the real file, with links already followed.
+pub fn open_outside(file: &Path) -> Result<()> {
+    known(file)?;
+    if cfg!(target_os = "macos") {
+        open_here(file)
+    } else {
+        picture::offer(file)
+    }
+}
+
+pub fn open_here(file: &Path) -> Result<()> {
+    let kind = known(file)?;
     if !cfg!(target_os = "macos") {
         bail!("images and PDFs can only be opened on a Mac");
     }

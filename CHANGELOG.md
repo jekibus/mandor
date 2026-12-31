@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7 - 2026-12-31
+
+### Added
+- `mandor remote`: click an image or PDF there, and it opens on your Mac (up to 20 MB).
+- `[FILE]` also lists images in the project's `screenshots` folder when git ignores it.
+
 ## 0.1.6 - 2026-12-31
 
 ### Added

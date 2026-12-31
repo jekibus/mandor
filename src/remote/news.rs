@@ -6,13 +6,14 @@ use std::io::{BufRead, BufReader, ErrorKind, Read, Write, stdin, stdout};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread::{self, sleep};
 use std::time::Duration;
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
+use super::picture;
 use crate::editor::clipboard;
 use crate::notify::{self, Note};
 use crate::session::lock;
@@ -30,7 +31,12 @@ const LONGEST: u64 = 4 * 1024 * 1024;
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub enum News {
     Copy(String),
-    Note { title: String, body: String },
+    Note {
+        title: String,
+        body: String,
+    },
+    /// The path of an image or PDF there.
+    Open(String),
 }
 
 /// Everyone who shows this Mandor from another computer.
@@ -55,12 +61,15 @@ pub fn serve(base: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn tell(news: &News) {
+/// `false` if nobody shows this Mandor from another computer.
+pub fn tell(news: &News) -> bool {
     let Ok(mut line) = serde_json::to_vec(news) else {
-        return;
+        return false;
     };
     line.push(b'\n');
-    lock(&VIEWERS).retain_mut(|viewer| viewer.write_all(&line).is_ok());
+    let mut viewers = lock(&VIEWERS);
+    viewers.retain_mut(|viewer| viewer.write_all(&line).is_ok());
+    !viewers.is_empty()
 }
 
 /// `mandor --news` on the other computer: print the news until the connection ends. It waits
@@ -93,22 +102,39 @@ pub fn relay(base: &Path) -> Result<()> {
     }
 }
 
-/// On this side: follow the news for as long as this program runs.
-pub fn follow(base: PathBuf, ssh: impl Fn() -> Command + Send + 'static) {
+/// On this side: follow the news for as long as this program runs. `ssh` runs Mandor there with
+/// this argument.
+pub fn follow(base: PathBuf, ssh: impl Fn(&str) -> Command + Send + Sync + 'static) {
+    let ssh = Arc::new(ssh);
     thread::spawn(move || {
         let mut left = ATTEMPTS;
         while left > 0 {
             left -= 1;
-            let mut ssh = ssh();
+            let mut news = ssh(NEWS);
             // The other side stops when its input ends, so the pipe stays open until then.
-            ssh.stdin(Stdio::piped()).stdout(Stdio::piped());
-            if let Ok(mut child) = ssh.stderr(Stdio::null()).spawn() {
+            news.stdin(Stdio::piped()).stdout(Stdio::piped());
+            if let Ok(mut child) = news.stderr(Stdio::null()).spawn() {
                 let input = child.stdin.take();
                 if let Some(output) = child.stdout.take() {
                     read(output, |news| {
                         left = usize::MAX;
-                        if let Some(news) = news {
-                            show(&base, news);
+                        match news {
+                            // Copied text does not wait for it.
+                            Some(News::Open(path)) => {
+                                let (base, ssh) = (base.clone(), ssh.clone());
+                                thread::spawn(move || {
+                                    let ssh = ssh(picture::PICTURE);
+                                    if let Err(e) = picture::fetch(&base, &path, ssh) {
+                                        failed(&base, &path, &e);
+                                    }
+                                });
+                            }
+                            Some(News::Copy(text)) => clipboard::copy(&text),
+                            Some(News::Note { title, body }) => {
+                                let title = title.replacen("Mandor", "Mandor remote", 1);
+                                note(&base, title, body);
+                            }
+                            None => {}
                         }
                     });
                 }
@@ -138,15 +164,16 @@ fn read(from: impl Read, mut each: impl FnMut(Option<News>)) {
     }
 }
 
-fn show(base: &Path, news: News) {
-    match news {
-        News::Copy(text) => clipboard::copy(&text),
-        News::Note { title, body } => {
-            let title = title.replacen("Mandor", "Mandor remote", 1);
-            let place = None;
-            notify::send(base, &Note { title, body, place });
-        }
-    }
+fn note(base: &Path, title: String, body: String) {
+    let place = None;
+    notify::send(base, &Note { title, body, place });
+}
+
+/// The screen belongs to the Mandor there, so this cannot be written on it.
+fn failed(base: &Path, path: &str, why: &anyhow::Error) {
+    let name = Path::new(path).file_name().unwrap_or_default();
+    let title = format!("Mandor remote: cannot open {}", name.to_string_lossy());
+    note(base, title, format!("{why:#}"));
 }
 
 #[cfg(test)]
@@ -164,9 +191,22 @@ mod tests {
         let sent = News::Copy("two\nlines é".into());
         tell(&sent);
         let mut line = String::new();
-        BufReader::new(viewer).read_line(&mut line).unwrap();
+        let mut viewer = BufReader::new(viewer);
+        viewer.read_line(&mut line).unwrap();
         let mut got = Vec::new();
         read(format!("Welcome!\n\n{line}").as_bytes(), |n| got.push(n));
         assert_eq!(got, [None, Some(sent)]);
+
+        // A click on an image only sends where it is.
+        let image = base.join("a b.png");
+        fs::write(&image, "x").unwrap();
+        picture::offer(&image).unwrap();
+        assert!(picture::offer(&base.join("run")).is_err());
+        let mut line = String::new();
+        viewer.read_line(&mut line).unwrap();
+        let path = image.to_str().unwrap().to_string();
+        read(line.as_bytes(), |n| {
+            assert_eq!(n, Some(News::Open(path.clone())))
+        });
     }
 }

@@ -166,7 +166,8 @@ pub fn terminal_in_front() -> bool {
 pub fn send(base: &Path, note: &Note) {
     if !cfg!(target_os = "macos") {
         let (title, body) = (note.title.clone(), note.body.clone());
-        return news::tell(&news::News::Note { title, body });
+        news::tell(&news::News::Note { title, body });
+        return;
     }
     if terminal().is_some_and(|id| notifier::send(base, &id, note).is_ok()) {
         return;

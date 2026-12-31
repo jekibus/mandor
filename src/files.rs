@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 pub use self::doc::{Doc, Draft};
 pub use self::grep::{Hit, grep};
 pub use self::history::History;
-pub use self::outside::{open_outside, opens_outside};
+pub use self::outside::{open_here, open_outside, opens_outside};
 pub use self::panel::{Buttons, Click, Hits, Page, Tab, draw, tabs};
 pub use self::timer::Timer;
 pub use self::tree::Tree;
@@ -139,6 +139,9 @@ pub fn status(place: &Place) -> Result<Status> {
     })
 }
 
+/// Agents save screenshots in this folder. It is listed even if git ignores it.
+const SCREENSHOTS: &str = "screenshots";
+
 /// All files except those ignored by git, such as `node_modules` and `.env`.
 pub fn list(place: &Place) -> Result<Vec<String>> {
     let all = [
@@ -151,7 +154,13 @@ pub fn list(place: &Place) -> Result<Vec<String>> {
     let all = git(&place.dir, &all)?;
     let gone = git(&place.dir, &["ls-files", "--deleted", "-z"])?;
     let gone: BTreeSet<_> = names(&gone).collect();
-    let all: BTreeSet<_> = names(&all).filter(|n| !gone.contains(n)).collect();
+    let shots = git(
+        &place.dir,
+        &["ls-files", "--others", "-z", "--", SCREENSHOTS],
+    )?;
+    let shots = names(&shots).filter(|name| opens_outside(name, false));
+    let all = names(&all).filter(|n| !gone.contains(n));
+    let all: BTreeSet<_> = all.chain(shots).collect();
     Ok(all.into_iter().map(String::from).collect())
 }
 
@@ -241,7 +250,7 @@ mod tests {
             crate::worker::git(&dir, &[&user[..], args].concat()).unwrap()
         };
         run(&["init", "-q", "-b", "dev"]);
-        fs::write(dir.join(".gitignore"), "secret\n").unwrap();
+        fs::write(dir.join(".gitignore"), "secret\nscreenshots\n").unwrap();
         fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
         fs::write(dir.join("remove.txt"), "x\n").unwrap();
         run(&["add", "."]);
@@ -252,6 +261,10 @@ mod tests {
         fs::remove_file(dir.join("remove.txt")).unwrap();
         fs::write(dir.join("new [1].txt"), "b\nc\n").unwrap();
         fs::write(dir.join("secret"), "x").unwrap();
+        fs::create_dir(dir.join("screenshots")).unwrap();
+        for name in ["a.png", "notes"] {
+            fs::write(dir.join("screenshots").join(name), "x").unwrap();
+        }
 
         let mut place = Place {
             dir: dir.clone(),
@@ -277,7 +290,7 @@ mod tests {
         assert_eq!(diff(&place, "a.txt").unwrap(), "");
         assert_eq!(
             list(&place).unwrap(),
-            [".gitignore", "a.txt", "new [1].txt"]
+            [".gitignore", "a.txt", "new [1].txt", "screenshots/a.png"]
         );
     }
 

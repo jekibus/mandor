@@ -31,7 +31,7 @@ You talk to one **leader**. It splits the work between **workers**, checks their
 
 ## Requirements
 
-- macOS, or Linux such as Ubuntu (also in WSL 2). Notifications, keeping the computer awake, and opening images only work on macOS.
+- macOS, or Linux such as Ubuntu (also in WSL 2). Notifications, keeping the computer awake, and opening images only work on macOS, or from Linux on the Mac that shows it with `mandor remote`.
 - On Linux: `sudo apt install bubblewrap socat`, for the sandbox
 - [Claude Code](https://code.claude.com), as `claude` in your `PATH`
 - `git`, and the [GitHub CLI](https://cli.github.com) (`gh`), logged in, for issues and PRs
@@ -78,7 +78,9 @@ mandor remote ana@192.168.1.20   # the first time
 mandor remote                    # after that
 ```
 
-On a new computer, click `[TERMINAL]` on the start screen to install programs and log in. No separate `ssh` is needed. Text you copy there goes to the clipboard here, and notifications come to this Mac, as long as the window is open.
+On a new computer, click `[TERMINAL]` on the start screen to install programs and log in. No separate `ssh` is needed. Text you copy there goes to the clipboard here, and notifications come to this Mac, as long as the window is open. Click an image or PDF there to open it on this Mac. The copy here is deleted after a day.
+
+Let agents save screenshots in a `screenshots` folder in the project: `[FILE]` lists the images in it even if git ignores the folder.
 
 This window shows Mandor from there, next to the one with your local Mandor. Work there goes on when you close it or lose the connection, and it connects again by itself, also after that computer restarts. `[REMOTE]` in the bottom row opens it in a new window (Terminal, iTerm, and Ghostty), or stops everything there and locks its vault.
 
