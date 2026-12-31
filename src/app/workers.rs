@@ -63,6 +63,10 @@ impl App {
                 }
                 return;
             }
+            Command::Ask(worker, input, id) => {
+                return self.asked(leader, worker.clone(), id.clone(), input.clone(), reply);
+            }
+            Command::AskOver(id) => return self.answered_there(id),
             Command::Commit { name, .. } | Command::Pr { name, .. } => Some(name),
             Command::Deliver(name, _) => Some(name),
             Command::Push(name) | Command::Sync(name) | Command::Status(name) => Some(name),
@@ -235,7 +239,10 @@ starting, or its screen has a question or unsent text from the user."
         self.open_behind(&spec)
     }
 
-    fn heard(&mut self, id: &str, event: &str, text: String) {
+    pub(super) fn heard(&mut self, id: &str, event: &str, text: String) {
+        if event != "Notification" {
+            self.questions_over("", id);
+        }
         let Some(worker) = self.store.worker_by_id(id).cloned() else {
             return;
         };

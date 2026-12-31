@@ -19,6 +19,10 @@ use serde::{Deserialize, Serialize};
 pub const SOCKET: &str = "MANDOR_SOCKET";
 pub const LEADER: &str = "MANDOR_LEADER";
 
+/// A question of Claude, and that its hook ended. The number of the connection comes last.
+pub const ASK: &str = "ask";
+pub const ASK_OVER: &str = "ask-over";
+
 const TIMEOUT: Duration = Duration::from_secs(100);
 const MAX: u64 = 1024 * 1024;
 
@@ -66,12 +70,44 @@ pub fn serve(
     Ok(Server { path })
 }
 
-fn answer(mut stream: &UnixStream, handle: impl Fn(Request, Sender<Reply>)) -> Option<()> {
+fn answer(
+    mut stream: &UnixStream,
+    handle: impl Fn(Request, Sender<Reply>) + Send + Clone + 'static,
+) -> Option<()> {
     stream.set_read_timeout(Some(TIMEOUT)).ok()?;
     let mut line = String::new();
     BufReader::new(stream.take(MAX)).read_line(&mut line).ok()?;
-    let bytes = serde_json::to_vec(&respond(serde_json::from_str(&line), handle)).ok()?;
-    stream.write_all(&bytes).ok()
+    let mut request = serde_json::from_str::<Request>(&line);
+    if let Ok(request) = &mut request
+        && request.args.first().is_some_and(|a| a == ASK)
+    {
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        request.args.push(id.clone());
+        watch(stream, &request.leader, id, handle.clone())?;
+    }
+    let bytes = serde_json::to_vec(&respond(request, handle)).ok()?;
+    let sent = stream.write_all(&bytes);
+    // `watch` still holds this connection, and the other side reads until it is closed.
+    let _ = stream.shutdown(std::net::Shutdown::Both);
+    sent.ok()
+}
+
+/// Tell when the other side is gone, because then its question has been answered.
+fn watch(
+    stream: &UnixStream,
+    leader: &str,
+    id: String,
+    handle: impl Fn(Request, Sender<Reply>) + Send + 'static,
+) -> Option<()> {
+    stream.set_read_timeout(None).ok()?;
+    let mut stream = stream.try_clone().ok()?;
+    let leader = leader.to_string();
+    thread::spawn(move || {
+        while stream.read(&mut [0; 64]).is_ok_and(|n| n > 0) {}
+        let args = vec![ASK_OVER.into(), id];
+        handle(Request { leader, args }, channel().0);
+    });
+    Some(())
 }
 
 /// Let Mandor handle a request, and wait for its answer.
@@ -97,9 +133,10 @@ fn respond(request: serde_json::Result<Request>, handle: impl Fn(Request, Sender
     }
 }
 
-/// `worker wait` may wait for as long as it takes.
+/// `worker wait` and questions may wait for as long as it takes.
 fn waits(request: &Request) -> bool {
-    request.args.last().is_some_and(|a| a == "wait")
+    let asks = request.args.first().is_some_and(|a| a == ASK);
+    asks || request.args.last().is_some_and(|a| a == "wait")
 }
 
 /// Used by `mandor worker …`: send a request and wait for the answer.
@@ -153,5 +190,36 @@ mod tests {
         assert!(!path.exists());
         fs::remove_dir(base.join("run")).unwrap();
         fs::remove_dir(&base).unwrap();
+    }
+
+    #[test]
+    fn a_question_ends_with_its_answer_or_its_hook() {
+        let base = PathBuf::from("/tmp").join(format!("mandor-{}", uuid::Uuid::new_v4().simple()));
+        let (tx, rx) = channel();
+        let server = serve(&base, move |request, reply| {
+            tx.send((request.args, reply)).unwrap();
+        });
+        let path = server.as_ref().unwrap().path.clone();
+        let request = || Request {
+            leader: "alfa".into(),
+            args: [ASK, "", "{}"].map(String::from).into(),
+        };
+        let socket = path.clone();
+        let hook = thread::spawn(move || ask(&socket, &request()).unwrap());
+        let (args, reply) = rx.recv().unwrap();
+        let text = "answer".into();
+        reply.send(Reply { ok: true, text }).unwrap();
+        assert_eq!(hook.join().unwrap(), "answer");
+        assert_eq!(rx.recv().unwrap().0, [ASK_OVER, &args[3]]);
+
+        // Claude Code stops the hook once the user answered on the screen.
+        let mut hook = UnixStream::connect(&path).unwrap();
+        let line = serde_json::to_string(&request()).unwrap() + "\n";
+        hook.write_all(line.as_bytes()).unwrap();
+        let (args, _reply) = rx.recv().unwrap();
+        drop(hook);
+        assert_eq!(rx.recv().unwrap().0, [ASK_OVER, &args[3]]);
+        drop(server);
+        fs::remove_dir_all(&base).unwrap();
     }
 }

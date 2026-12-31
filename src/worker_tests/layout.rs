@@ -228,7 +228,7 @@ fn working_sessions_stand_out() {
 #[test]
 fn bottom_row_sums_up_all_sessions() {
     let (mut ui, home) = setup();
-    ui.size(180, 24);
+    ui.size(188, 24);
     propose(&mut ui, "one");
     approve(&mut ui);
     ui.shows("●  one job");

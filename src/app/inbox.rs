@@ -168,6 +168,10 @@ impl App {
         if approved {
             return self.carry_out(proposal);
         }
+        self.reject(proposal);
+    }
+
+    pub(super) fn reject(&mut self, proposal: Proposal) {
         let text = format!("The user rejected the proposal ({}).", proposal.title());
         self.drop_later_commits(&proposal);
         if !proposal.about_leader() {
@@ -211,6 +215,7 @@ impl App {
             let text = match result {
                 Ok(text) => format!("Proposal ({title}) approved. {text}"),
                 Err(e) => {
+                    app.phone_problem(w.project.clone(), title);
                     app.notice(&e);
                     format!("Proposal ({title}) approved, but it failed: {e:#}")
                 }

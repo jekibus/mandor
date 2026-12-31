@@ -72,7 +72,7 @@ fn deletes_worker_without_losing_commits() {
     fs::write(folder.join("filled/b"), "b").unwrap();
     assert!(ask(&mut ui, &["worker", "stop", "empty"]).ok);
 
-    ui.click("F7 WORKER]");
+    ui.app.handle(Event::Key(KeyCode::F(7).into()));
     ui.shows("1 uncommitted · 1 unpushed");
     ui.shows("clean");
     ui.click_in(" empty ", "[DEL]");
@@ -118,7 +118,7 @@ fn reopens_old_worker_and_protects_its_leader() {
 
     let mut ui = Ui::empty(&home);
     ui.app.close_popup();
-    ui.click("F7 WORKER]");
+    ui.app.handle(Event::Key(KeyCode::F(7).into()));
     ui.click(" one ");
     ui.shows("●  one job");
     ui.hides("Workers (");
@@ -197,6 +197,6 @@ fn workers_open_at_the_end_stay_visible() {
     ui.click_below("one job", "[CLOSE]");
     ui.click("[Y CLOSE]");
     ui.hides("one job");
-    ui.click("F7 WORKER]");
+    ui.app.handle(Event::Key(KeyCode::F(7).into()));
     ui.shows("one");
 }

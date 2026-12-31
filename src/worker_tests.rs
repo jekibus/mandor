@@ -13,6 +13,7 @@ mod init;
 mod layout;
 mod limits;
 mod manage;
+mod phone;
 mod runs;
 mod switch;
 mod terms;

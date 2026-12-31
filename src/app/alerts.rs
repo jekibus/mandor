@@ -119,6 +119,7 @@ impl App {
         self.alerts.focused = Some(here);
         if here {
             self.alerts.clear();
+            self.phone.used();
         }
     }
 
@@ -128,11 +129,15 @@ impl App {
         self.alerts.focused = (!here).then_some(false);
         if here {
             self.alerts.clear();
+            self.phone.used();
         }
     }
 
     /// News from a leader's Claude.
     pub(super) fn leader_heard(&mut self, leader: &str, event: &str, text: &str) {
+        if event != "Notification" {
+            self.questions_over(leader, "");
+        }
         let name = Some(leader);
         let mut sessions = self.sessions.iter_mut();
         if let Some(s) = sessions.find(|s| s.leader.as_deref() == name) {
@@ -144,6 +149,7 @@ impl App {
         match event {
             "Stop" => {
                 self.finished(leader, place.clone());
+                self.phone_finished(leader);
                 self.alerts.add(Kind::Done, leader, leader, place);
             }
             "StopFailure" => {

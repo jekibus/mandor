@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.9 - 2026-12-31
+
+### Added
+- `[PHONE]` sends news to Telegram while you are away. Each project can have its own group.
+- With `[BUTTONS ON]` you can approve commits and new workers, or reject anything, from your phone.
+- Questions of Claude can be answered in Telegram too, also those with several parts.
+- Your phone hears it 10 minutes before the vault locks, if something still waits for you.
+
 ## 0.2.8 - 2026-12-31
 
 ### Added

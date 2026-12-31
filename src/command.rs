@@ -8,6 +8,7 @@ use anyhow::{Context, Result, bail};
 use crate::delivery::{self, Plan};
 use crate::github::{self, Assign, Look};
 use crate::ipc::{self, LEADER, Request, SOCKET};
+use crate::question;
 use crate::run::{self, Wish};
 use crate::store::Task;
 
@@ -16,6 +17,10 @@ pub const WORKER: &str = "MANDOR_WORKER";
 
 #[derive(Debug, PartialEq)]
 pub enum Command {
+    /// Worker ID or empty for the leader, the question, and its connection.
+    Ask(String, serde_json::Value, String),
+    /// It was answered on the screen.
+    AskOver(String),
     New(Task),
     List,
     Read(String),
@@ -175,6 +180,11 @@ pub fn parse(args: &[String]) -> Result<Command> {
             Command::Look(own(project), Look::Gh(args))
         }
         ["limits", id, data] => Command::Limits(own(id), own(data)),
+        [ipc::ASK, worker, input, id] => {
+            let input = serde_json::from_str(input).context("invalid question")?;
+            Command::Ask(own(worker), input, own(id))
+        }
+        [ipc::ASK_OVER, id] => Command::AskOver(own(id)),
         ["hook", id, event, text] => Command::Hook(own(id), own(event), own(text)),
         _ => bail!("wrong command or arguments, run `mandor --help` for the current guide"),
     })
@@ -261,6 +271,11 @@ pub fn hook() -> Option<()> {
     // Only a reminder that the worker has been idle since it finished.
     if data["notification_type"] == "idle_prompt" {
         return None;
+    }
+    if event == "PermissionRequest" {
+        let asks = data["tool_name"] == question::TOOL;
+        let ask = || question::ask(Path::new(&socket), leader, id, &data["tool_input"]);
+        return asks.then(ask).flatten();
     }
     let message = data["last_assistant_message"].as_str();
     let message = message.or(data["message"].as_str()).unwrap_or_default();

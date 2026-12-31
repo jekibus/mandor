@@ -24,6 +24,7 @@ mod manage;
 mod merge;
 mod mouse;
 mod new_issue;
+mod phone;
 mod popup;
 mod remote;
 mod rows;
@@ -54,6 +55,7 @@ use self::gitops::GitOps;
 pub use self::inbox::Proposal;
 use self::jobs::Jobs;
 pub use self::limits::Accounts;
+use self::phone::Phone;
 use self::popup::Popup;
 use self::summary::Summary;
 #[cfg(test)]
@@ -65,6 +67,7 @@ use crate::bar::{self, Action};
 use crate::columns;
 use crate::limits::Limits;
 use crate::notify::Alerts;
+use crate::phone::Config;
 use crate::search::Search;
 use crate::session::{Session, Size, Spec};
 use crate::store::Store;
@@ -106,11 +109,13 @@ pub struct App {
     kept: Kept,
     git: GitOps,
     summary: Summary,
+    pub phone: Phone,
 }
 
 impl App {
     pub fn new(store: Store, spawner: Spawner, full: Rect) -> Self {
         let limits = Limits::load(store.base(), store.accounts());
+        let phone = Phone::new(Config::load(store.base()));
         Self {
             quit: false,
             detach: None,
@@ -139,6 +144,7 @@ impl App {
             kept: Kept::default(),
             git: GitOps::default(),
             summary: Summary::default(),
+            phone,
         }
     }
 
@@ -170,6 +176,7 @@ impl App {
         self.finish_runs();
         self.sessions.iter_mut().for_each(Session::deliver);
         self.send_alerts();
+        self.update_phone();
         self.keep_awake();
         self.close_finished();
         self.close_empty_list();
@@ -210,6 +217,7 @@ impl App {
             (!self.store.muted(), Action::Alerts),
             (self.store.awake(), Action::Awake),
             (shown(|p| matches!(p, Popup::Remote(_))), Action::Remote),
+            (self.phone.connected(), Action::Phone),
             (shown(|p| matches!(p, Popup::Workers(_))), Action::Workers),
         ];
         states.into_iter().filter(|s| s.0).map(|s| s.1).collect()
@@ -234,6 +242,7 @@ impl App {
             Action::Alerts => self.toggle_alerts(),
             Action::Awake => self.toggle_awake(),
             Action::Remote => self.open_remote(),
+            Action::Phone => self.open_phone(),
             Action::Quit
                 if self.count_terminals() > 0
                     || !self.git.running.is_empty()
@@ -256,6 +265,7 @@ impl App {
                 Some(Popup::Ask(ask)) => ask.paste(&text),
                 Some(Popup::Git(popup)) => popup.paste(&text),
                 Some(Popup::Remote(popup)) => popup.paste(&text),
+                Some(Popup::Phone(popup)) => popup.paste(&text),
                 Some(_) => {}
                 None => self.center_paste(&text),
             },

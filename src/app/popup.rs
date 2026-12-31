@@ -19,6 +19,7 @@ use crate::inbox::batch::Batch;
 use crate::inbox::{InboxPopup, all};
 use crate::limits;
 use crate::manager::Manager;
+use crate::phone::popup::PhonePopup;
 use crate::remote::popup::RemotePopup;
 use crate::search::{Kind, Search};
 use crate::store::Worker;
@@ -53,6 +54,8 @@ pub enum Popup {
     Report(Report),
     /// Mandor on another computer.
     Remote(RemotePopup),
+    /// Telegram groups for the phone.
+    Phone(PhonePopup),
     /// An error message.
     Notice(String, Buttons),
 }
@@ -115,6 +118,10 @@ impl App {
             Some(Popup::CloseSession(key, _)) => self.close_question(key),
             _ => Default::default(),
         };
+        let phone = match self.popups.iter().any(|p| matches!(p, Popup::Phone(_))) {
+            true => (self.phone_config().clone(), self.phone_projects()),
+            false => Default::default(),
+        };
         for popup in &mut self.popups {
             match popup {
                 Popup::CloseSession(_, buttons) => {
@@ -174,6 +181,7 @@ impl App {
                     *buttons = view::confirm(f, " Close this terminal? ", text, "[Y CLOSE]");
                 }
                 Popup::Remote(popup) => popup.draw(f),
+                Popup::Phone(popup) => popup.draw(f, &phone.0, &phone.1),
                 Popup::Merge(popup) => popup.draw(f),
                 Popup::Ask(ask) => ask.draw(f),
                 Popup::Git(popup) => popup.draw(f),
@@ -237,6 +245,10 @@ impl App {
             (Some(Popup::Remote(popup)), _) => {
                 let choice = popup.on_key(k);
                 self.remote_chosen(choice);
+            }
+            (Some(Popup::Phone(popup)), _) => {
+                let choice = popup.on_key(k);
+                self.phone_chosen(choice);
             }
             (Some(Popup::Quit(_)), _) if k.code == KeyCode::Enter => self.quit = true,
             (Some(Popup::Quit(_)), _) if matches!(k.code, KeyCode::Char('d' | 'D')) => {
@@ -304,6 +316,10 @@ impl App {
             Some(Popup::Remote(popup)) => {
                 let choice = popup.on_mouse(m);
                 self.remote_chosen(choice);
+            }
+            Some(Popup::Phone(popup)) => {
+                let choice = popup.on_mouse(m);
+                self.phone_chosen(choice);
             }
             Some(Popup::Ask(ask)) => {
                 let choice = ask.click(pos).filter(|_| down);

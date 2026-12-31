@@ -37,7 +37,18 @@ impl Link {
     pub fn hooks(&self) -> Value {
         let command = format!("{} hook", self.program);
         let hook = json!([{ "hooks": [{ "type": "command", "command": command }] }]);
-        json!({ "Stop": hook, "StopFailure": hook, "Notification": hook, "UserPromptSubmit": hook })
+        // Waits for an answer from the phone, next to the question on the screen.
+        let ask = json!([{ "matcher": crate::question::TOOL, "hooks": [
+            { "type": "command", "command": command, "timeout": 7 * 24 * 60 * 60 }
+        ] }]);
+        // The user answered on the screen, which does not end the hook above.
+        let answered = json!([{ "matcher": crate::question::TOOL, "hooks": [
+            { "type": "command", "command": command }
+        ] }]);
+        json!({
+            "Stop": hook, "StopFailure": hook, "Notification": hook, "UserPromptSubmit": hook,
+            "PermissionRequest": ask, "PostToolUse": answered,
+        })
     }
 }
 

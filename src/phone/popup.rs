@@ -1,0 +1,345 @@
+//! The [PHONE] popup: the bot, and which project goes to which Telegram group.
+
+use std::path::{Path, PathBuf};
+
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use qrcode::{Color as Dot, EcLevel, QrCode};
+use ratatui::Frame;
+use ratatui::layout::{Constraint, Position, Rect};
+use ratatui::style::{Color, Style};
+use ratatui::text::Line;
+use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
+
+use super::Config;
+use crate::text::clip;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Choice {
+    /// Use the token that was typed.
+    Save,
+    /// Type another token.
+    Change,
+    Connect(PathBuf),
+    /// The group of the second project, also for the first one.
+    Use(PathBuf, PathBuf),
+    Test(PathBuf),
+    Buttons(PathBuf),
+    Off(PathBuf),
+    Back,
+    Close,
+}
+
+#[derive(Default)]
+pub struct PhonePopup {
+    /// Typing a token. It is never shown.
+    pub typing: bool,
+    pub token: String,
+    /// The project that is being connected, and the code for it.
+    pub connecting: Option<(PathBuf, String)>,
+    /// What happened last.
+    pub note: String,
+    pub busy: bool,
+    first: usize,
+    buttons: Vec<(Choice, Rect)>,
+}
+
+const STEPS: &str = "1. In Telegram, open @BotFather and send /newbot.\n\
+2. Copy the token it gives you, and paste it here.\n\n\
+Use another bot on each computer. Keep the token to yourself.";
+
+pub fn name(project: &Path) -> String {
+    let name = project.file_name().unwrap_or(project.as_os_str());
+    name.to_string_lossy().into_owned()
+}
+
+/// The link that adds the bot to a group.
+pub fn link(bot: &str, code: &str) -> String {
+    format!("https://t.me/{bot}?startgroup={code}")
+}
+
+/// Two rows of dots in one line. Always dark on light, because cameras need that.
+fn qr(text: &str) -> Vec<Line<'static>> {
+    let Ok(code) = QrCode::with_error_correction_level(text, EcLevel::L) else {
+        return Vec::new();
+    };
+    let (wide, dots) = (code.width() as i32, code.to_colors());
+    let dark = |x: i32, y: i32| {
+        let inside = (0..wide).contains(&x) && (0..wide).contains(&y);
+        inside && dots[(y * wide + x) as usize] == Dot::Dark
+    };
+    let style = Style::new()
+        .fg(Color::Rgb(0, 0, 0))
+        .bg(Color::Rgb(255, 255, 255));
+    let line = |y: i32| {
+        let dot = |x| match (dark(x, y), dark(x, y + 1)) {
+            (true, true) => '█',
+            (true, false) => '▀',
+            (false, true) => '▄',
+            (false, false) => ' ',
+        };
+        Line::styled((-2..wide + 2).map(dot).collect::<String>(), style)
+    };
+    (-2..wide + 2).step_by(2).map(line).collect()
+}
+
+impl PhonePopup {
+    pub fn new(typing: bool) -> Self {
+        Self {
+            typing,
+            ..Self::default()
+        }
+    }
+
+    pub fn draw(&mut self, f: &mut Frame, config: &Config, projects: &[PathBuf]) {
+        self.buttons.clear();
+        if self.typing {
+            self.draw_token(f, config);
+        } else if let Some((project, code)) = self.connecting.clone() {
+            self.draw_connect(f, config, &project, &code);
+        } else {
+            self.draw_list(f, config, projects);
+        }
+    }
+
+    fn frame(f: &mut Frame, title: String, width: u16, height: u16) -> Rect {
+        let area = f
+            .area()
+            .centered(Constraint::Max(width), Constraint::Max(height));
+        f.render_widget(Clear, area);
+        let block = Block::bordered().title(title);
+        let inner = block.inner(area);
+        f.render_widget(block, area);
+        Rect::new(
+            inner.x + 1,
+            inner.y,
+            inner.width.saturating_sub(2),
+            inner.height,
+        )
+    }
+
+    fn put(
+        &mut self,
+        f: &mut Frame,
+        area: Rect,
+        x: u16,
+        y: u16,
+        label: &str,
+        choice: Choice,
+    ) -> u16 {
+        let size = Line::from(label).width() as u16;
+        let place = Rect::new(area.x + x, area.y + y, size, 1).intersection(area);
+        let style = match choice {
+            Choice::Save | Choice::Connect(_) => Style::new().green().bold(),
+            Choice::Off(_) => Style::new().fg(Color::LightRed),
+            Choice::Buttons(_) if label.ends_with("ON]") => {
+                Style::new().fg(Color::LightCyan).bold()
+            }
+            _ => Style::new(),
+        };
+        f.render_widget(Paragraph::new(label).style(style), place);
+        self.buttons.push((choice, place));
+        x + size + 2
+    }
+
+    fn note(&self, or: &str) -> String {
+        match (self.busy, self.note.is_empty()) {
+            (true, _) => "Connecting…".into(),
+            (_, true) => or.into(),
+            (_, false) => self.note.clone(),
+        }
+    }
+
+    fn draw_token(&mut self, f: &mut Frame, config: &Config) {
+        let area = Self::frame(f, " Phone: connect a Telegram bot ".into(), 70, 13);
+        let row = |y: u16, height: u16| {
+            Rect {
+                y: area.y + y,
+                height,
+                ..area
+            }
+            .intersection(area)
+        };
+        f.render_widget(Paragraph::new(STEPS).wrap(Wrap { trim: true }), row(0, 5));
+        let hidden = "•".repeat(self.token.chars().count().min(50));
+        let field = format!("Token: {hidden}█");
+        f.render_widget(Paragraph::new(field).style(Color::LightCyan), row(6, 1));
+        let note = Paragraph::new(self.note("")).wrap(Wrap { trim: true });
+        f.render_widget(note, row(7, 2));
+        let back = match config.token.is_empty() {
+            true => ("[ESC CLOSE]", Choice::Close),
+            false => ("[ESC BACK]", Choice::Back),
+        };
+        let x = self.put(f, area, 0, 10, back.0, back.1);
+        self.put(f, area, x, 10, "[ENTER SAVE]", Choice::Save);
+    }
+
+    fn draw_connect(&mut self, f: &mut Frame, config: &Config, project: &Path, code: &str) {
+        let link = link(&config.bot, code);
+        let image = qr(&link);
+        let mut groups: Vec<_> = config.groups.iter().collect();
+        groups.sort_by_key(|(_, g)| g.chat);
+        groups.dedup_by_key(|(_, g)| g.chat);
+        let used = if groups.is_empty() {
+            0
+        } else {
+            groups.len().min(4) as u16 + 2
+        };
+        let text = 6 + used + 2;
+        let room = f.area().height.saturating_sub(2) >= image.len() as u16 + text;
+        let shown = if room { image.len() as u16 } else { 0 };
+        let title = format!(" Phone: a group for {} ", name(project));
+        let area = Self::frame(f, title, 76, shown + text + 2);
+        let row = |y: u16, height: u16| {
+            Rect {
+                y: area.y + y,
+                height,
+                ..area
+            }
+            .intersection(area)
+        };
+        let how = match room {
+            true => "Scan this with your phone, and pick the group:",
+            false => {
+                "Open this link on your phone, and pick the group (a taller window shows a code to scan):"
+            }
+        };
+        f.render_widget(Paragraph::new(how).wrap(Wrap { trim: true }), row(0, 2));
+        f.render_widget(Paragraph::new(image), row(1, shown));
+        let mut y = shown + 1 + u16::from(!room);
+        f.render_widget(Paragraph::new(link).style(Color::LightCyan), row(y, 1));
+        let hint = format!(
+            "Is the bot already in it? Send there: /start@{} {code}",
+            config.bot
+        );
+        f.render_widget(Paragraph::new(hint), row(y + 1, 1));
+        let note = self.note("Waiting for the group…");
+        f.render_widget(
+            Paragraph::new(note).wrap(Wrap { trim: true }),
+            row(y + 2, 2),
+        );
+        y += 4;
+        if !groups.is_empty() {
+            f.render_widget(
+                Paragraph::new("Or a group that is already connected:"),
+                row(y, 1),
+            );
+            for (n, (other, group)) in groups.into_iter().take(4).enumerate() {
+                let label = format!("[USE {}]", clip(&group.title, 50));
+                let choice = Choice::Use(project.into(), other.clone());
+                self.put(f, area, 0, y + 1 + n as u16, &label, choice);
+            }
+        }
+        self.put(
+            f,
+            area,
+            0,
+            area.height.saturating_sub(1),
+            "[ESC BACK]",
+            Choice::Back,
+        );
+    }
+
+    fn draw_list(&mut self, f: &mut Frame, config: &Config, projects: &[PathBuf]) {
+        let rows = projects
+            .len()
+            .clamp(1, usize::from(f.area().height.saturating_sub(11)).max(1));
+        let area = Self::frame(f, format!(" Phone: @{} ", config.bot), 92, rows as u16 + 9);
+        let row = |y: u16, height: u16| {
+            Rect {
+                y: area.y + y,
+                height,
+                ..area
+            }
+            .intersection(area)
+        };
+        self.first = self.first.min(projects.len() - rows.min(projects.len()));
+        if projects.is_empty() {
+            f.render_widget(
+                Paragraph::new("No projects yet. Open a leader first."),
+                row(0, 1),
+            );
+        }
+        for (y, project) in (0..).zip(projects.iter().skip(self.first).take(rows)) {
+            let own = |make: fn(PathBuf) -> Choice| make(project.clone());
+            f.render_widget(Paragraph::new(clip(&name(project), 24)), row(y, 1));
+            let place = Rect::new(area.x + 26, area.y + y, 22, 1).intersection(area);
+            let Some(group) = config.groups.get(project) else {
+                f.render_widget(Paragraph::new("not connected").style(Color::Gray), place);
+                self.put(f, area, 49, y, "[CONNECT]", own(Choice::Connect));
+                continue;
+            };
+            f.render_widget(Paragraph::new(clip(&group.title, 21)), place);
+            let x = self.put(f, area, 49, y, "[TEST]", own(Choice::Test));
+            let label = if group.buttons {
+                "[BUTTONS ON]"
+            } else {
+                "[BUTTONS OFF]"
+            };
+            let x = self.put(f, area, x, y, label, own(Choice::Buttons));
+            self.put(f, area, x, y, "[REMOVE]", own(Choice::Off));
+        }
+        let about = "A group gets how many things wait for you while you are away. With BUTTONS ON it \
+also gets titles, tasks, and questions, and you can decide there. Everybody in the group and \
+Telegram can read them. Only you can press.";
+        let text = Paragraph::new(self.note(about)).wrap(Wrap { trim: true });
+        f.render_widget(text, row(rows as u16 + 1, 4));
+        let y = area.height.saturating_sub(1);
+        let x = self.put(f, area, 0, y, "[ESC CLOSE]", Choice::Close);
+        self.put(f, area, x, y, "[CHANGE BOT]", Choice::Change);
+    }
+
+    pub fn paste(&mut self, text: &str) {
+        if self.typing {
+            let kept = text
+                .chars()
+                .filter(|c| !c.is_whitespace() && !c.is_control());
+            self.token.extend(kept);
+        }
+    }
+
+    pub fn on_key(&mut self, k: &KeyEvent) -> Option<Choice> {
+        match k.code {
+            // The first button always leads back.
+            KeyCode::Esc => {
+                let back = |c: &&(Choice, Rect)| matches!(c.0, Choice::Back | Choice::Close);
+                return self.buttons.iter().find(back).map(|b| b.0.clone());
+            }
+            KeyCode::Up => self.first = self.first.saturating_sub(1),
+            KeyCode::Down => self.first += 1,
+            _ if !self.typing || self.busy => {}
+            KeyCode::Enter => return Some(Choice::Save),
+            KeyCode::Char('u') if k.modifiers == KeyModifiers::CONTROL => self.token.clear(),
+            KeyCode::Char(c) if !k.modifiers.contains(KeyModifiers::CONTROL) => self.token.push(c),
+            KeyCode::Backspace => drop(self.token.pop()),
+            _ => {}
+        }
+        None
+    }
+
+    pub fn on_mouse(&mut self, m: &MouseEvent) -> Option<Choice> {
+        let pos = Position::new(m.column, m.row);
+        match m.kind {
+            MouseEventKind::ScrollUp => self.first = self.first.saturating_sub(1),
+            MouseEventKind::ScrollDown => self.first += 1,
+            MouseEventKind::Down(_) => {
+                let hit = self.buttons.iter().find(|(_, area)| area.contains(pos));
+                let hit = hit.map(|(choice, _)| choice.clone());
+                return hit.filter(|c| !self.busy || matches!(c, Choice::Back | Choice::Close));
+            }
+            _ => {}
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn draws_a_code_to_scan() {
+        let lines = super::qr(&super::link("my_mandor_bot", "0123456789abcdef"));
+        let wide = lines[0].width();
+        assert!(lines.len() > 15 && lines.iter().all(|l| l.width() == wide));
+        // Light all around it.
+        assert!(lines[0].spans[0].content.trim().is_empty());
+    }
+}

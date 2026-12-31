@@ -18,6 +18,7 @@ pub fn paths(home: &Path, base: &Path) -> Vec<PathBuf> {
     let folders = accounts.iter().map(|a| crate::claude::config_dir(home, a));
     let folders = folders.chain([home.join(".claude")]);
     all.extend(folders.map(|dir| dir.join(".credentials.json")));
+    all.push(crate::phone::folder(base));
     // The socket of the screen can press keys in the Inbox. On macOS the leader needs its own
     // socket in this folder, and the sandbox keeps the others closed.
     if cfg!(target_os = "linux") {
@@ -33,7 +34,7 @@ mod tests {
         let home = crate::tests::temp_dir();
         std::fs::create_dir(home.join(".claude-one")).unwrap();
         let all = super::paths(&home, &home.join("data"));
-        for name in [".config/gh", ".claude-one/.credentials.json"] {
+        for name in [".config/gh", ".claude-one/.credentials.json", "data/phone"] {
             assert!(all.contains(&home.join(name)), "{name}");
         }
     }

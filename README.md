@@ -94,6 +94,12 @@ mandor remote share off 192.168.1.5:8000   # only this one; without a site: all
 
 Or use `[SHARE]` in `[REMOTE]`. With a vault, only programs that run in it can use the site.
 
+## News on your phone
+
+`[PHONE]` in the bottom row connects a Telegram bot. Make one with [@BotFather](https://t.me/BotFather), paste its token, then click `[CONNECT]` next to a project, scan the code, and pick a group. While you are away, that group hears how many approvals and questions wait.
+
+With `[BUTTONS ON]` the group also gets titles, tasks, and questions. You can then approve commits and new workers, reject anything, and answer Claude's questions there. Pushes, PRs, and commands still need the computer. Everybody in the group and Telegram can read these messages, but only you can press the buttons. Use another bot on each computer.
+
 ## A shared computer (Linux)
 
 If others can get into the computer, keep your logins and projects in an encrypted vault. Install the helper as root once, then create the vault:

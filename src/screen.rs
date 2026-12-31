@@ -230,7 +230,11 @@ fn event_loop(
             term.draw(|f| app.draw(f))?;
             last = Instant::now();
             dirty = false;
+            touched |= std::mem::take(&mut app.phone.touched);
             let used = std::mem::take(&mut touched) || (idle.is_some() && app.in_use());
+            if let Some(minutes) = idle.as_mut().and_then(|idle| idle.warn(used, last)) {
+                app.locks_soon(minutes);
+            }
             if idle.as_mut().is_some_and(|idle| idle.over(used, last)) {
                 vault::close_later(true);
                 unused = true;
@@ -239,7 +243,10 @@ fn event_loop(
         let wait = if dirty { FRAME } else { TICK };
         match rx.recv_timeout(wait.saturating_sub(last.elapsed())) {
             Ok(Msg::Input(event)) => {
-                touched |= by_user(&event);
+                if by_user(&event) {
+                    touched = true;
+                    app.phone.used();
+                }
                 dirty |= app.handle(event);
             }
             Ok(Msg::Wake) => dirty = true,

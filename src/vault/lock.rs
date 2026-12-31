@@ -118,11 +118,15 @@ pub fn close_later(stop: bool) {
     let _ = lock.spawn();
 }
 
+/// So long before the vault is locked the phone is told.
+const WARNING: Duration = Duration::from_secs(10 * 60);
+
 /// Tells when nobody has used Mandor for so long that the vault must be locked.
 pub struct Idle {
     limit: Duration,
     since: Option<Instant>,
     done: bool,
+    warned: bool,
 }
 
 impl Idle {
@@ -132,7 +136,17 @@ impl Idle {
             limit: Duration::from_secs(60 * minutes.unwrap_or(60)),
             since: None,
             done: false,
+            warned: false,
         }
+    }
+
+    /// The minutes that are left, once, shortly before it is time.
+    pub fn warn(&mut self, used: bool, now: Instant) -> Option<u64> {
+        self.warned &= !used;
+        let left = self.limit.checked_sub(now.duration_since(self.since?))?;
+        let soon = !used && !self.warned && self.limit > WARNING * 2 && left <= WARNING;
+        self.warned |= soon;
+        soon.then_some(left.as_secs().div_ceil(60))
     }
 
     /// `true` once, when it is time. `used`: the user did something, or something works. An open
@@ -159,6 +173,7 @@ mod tests {
             limit: Duration::from_secs(60),
             since: None,
             done: false,
+            warned: false,
         };
         let start = Instant::now();
         let mut at = |used, seconds| idle.over(used, start + Duration::from_secs(seconds));
@@ -167,6 +182,29 @@ mod tests {
         assert!(!at(false, 61) && !at(false, 120));
         assert!(at(false, 121));
         assert!(!at(false, 122), "only once");
+    }
+
+    #[test]
+    fn warns_once_before_locking() {
+        let mut idle = Idle {
+            limit: Duration::from_secs(3600),
+            since: None,
+            done: false,
+            warned: false,
+        };
+        let start = Instant::now();
+        let mut at = |used, minutes: u64| {
+            let now = start + Duration::from_secs(60 * minutes);
+            let left = idle.warn(used, now);
+            idle.over(used, now);
+            left
+        };
+        assert_eq!([at(false, 0), at(false, 49)], [None, None]);
+        assert_eq!([at(false, 50), at(false, 51)], [Some(10), None]);
+        assert_eq!(
+            [at(true, 52), at(false, 53), at(false, 103)],
+            [None, None, Some(10)]
+        );
     }
 
     #[cfg(target_os = "linux")]
