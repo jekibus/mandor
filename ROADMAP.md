@@ -119,6 +119,8 @@
 - [ ] Linux: save disk space for `node_modules`, because `ext4` cannot share file contents
 - [x] Encrypted vault for logins and code on a shared computer (Linux), `mandor lock` from afar, and automatic lock when idle
 - [x] Vault: also locked after quitting a Mandor that was updated while it ran
+- [x] Vault: also release the copies of its mount that system services hold on WSL
+- [ ] Vault: show in Mandor when locking failed, and when the installed helper is older than Mandor
 - [ ] Vault: change the password, make it larger than 100 GB, and delete it
 - [x] `mandor remote` and `[REMOTE]`: Mandor on another computer in its own window, connects again by itself, and can be locked from here
 - [x] Notifications on the Mac from `mandor remote`, while its window is open

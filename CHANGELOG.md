@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 - 2026-12-31
+
+### Fixed
+- The vault on WSL locks fully, also if a system service started while it was open.
+- Opening it again right after that no longer fails with "still in use".
+- To get this fix, run once: `sudo ~/.local/bin/mandor vault install "$USER"`.
+
 ## 0.2.1 - 2026-12-31
 
 ### Added

@@ -16,9 +16,34 @@ image=$store/$user.img
 name=mandor-vault-$user
 dir=/vault/$user
 
+# A service that started while the vault was open has its own copy of the mount. WSL does not take
+# it away with ours, and the key stays in memory as long as one is left.
+detach() {
+  for info in /proc/[0-9]*/mountinfo; do
+    if grep -qs " /dev/mapper/$name " "$info"; then
+      # Never run a program from there (nsenter, or umount without -i): its owner may have put
+      # another one in its place.
+      umount -i -c -N "${info%mountinfo}ns/mnt" "$dir" 2>/dev/null || true
+    fi
+  done
+}
+
+forget() {
+  if [ ! -e "/dev/mapper/$name" ]; then return; fi
+  detach
+  cryptsetup close "$name" && return
+  echo "These programs still hold the vault, so its key is still in memory:" >&2
+  for info in /proc/[0-9]*/mountinfo; do
+    if grep -qs " /dev/mapper/$name " "$info"; then
+      echo "  $(tr -cd '[:alnum:]._-' <"${info%mountinfo}comm")" >&2
+    fi
+  done
+  return 1
+}
+
 unlock() {
   # Not mounted, so this key was left behind, for example when WSL was switched off. Ask again.
-  if [ -e "/dev/mapper/$name" ]; then cryptsetup close "$name"; fi
+  forget
   cryptsetup open --type luks2 --allow-discards "$image" "$name"
 }
 
@@ -63,7 +88,7 @@ case "${1:-}" in
     ;;
   close)
     if mounted; then umount "$dir"; fi
-    if [ -e "/dev/mapper/$name" ]; then cryptsetup close "$name"; fi
+    forget
     ;;
   *) echo "usage: create, open, or close" >&2; exit 1 ;;
 esac
