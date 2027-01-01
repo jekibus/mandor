@@ -5,6 +5,7 @@
 ### Added
 - `[NEW PR]` in the PR list: make a PR yourself, from any branch to another.
 - Leaders can propose such a PR too, for example dev to main. You approve it in the Inbox.
+- `[ACCOUNT]` in `[DETAILS]` moves a leader and its workers to another Claude account.
 
 ## 0.3.5 - 2026-12-31
 

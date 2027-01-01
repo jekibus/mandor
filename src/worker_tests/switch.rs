@@ -98,12 +98,15 @@ fn worker_without_another_account_is_not_offered_a_switch() {
     inbox_is_empty(&mut ui);
     ui.click("[INFO]");
     ui.click("[2 SWITCH]");
-    ui.shows("no other account is checked for this project");
+    ui.click("( ) me");
+    ui.shows("one stays: not checked for its project.");
+    ui.click("[Y MOVE]");
+    ui.shows("Move to another account");
     assert_eq!(account(&home), "job");
 }
 
 #[test]
-fn leader_moves_only_after_approval() {
+fn leader_moves_only_after_the_user_agrees() {
     let (mut ui, home) = setup_with(&["job", "me", "sc"], &["job", "me"]);
     let cwd = home.join(".mandor/leaders/alfa");
     let old = folder(&home, "job", &cwd);
@@ -115,14 +118,14 @@ fn leader_moves_only_after_approval() {
     };
     ui.click("[INFO]");
     ui.click("[1 SWITCH]");
-    ui.shows("Leader alfa now uses account job");
+    ui.shows("alfa now uses job");
     // An account without that project may be chosen, but the user is told.
     ui.click("( ) sc");
     ui.shows("!! sc is not checked for project shop");
     ui.click("( ) me");
     ui.hides("!! sc");
     assert_eq!(saved(), "job");
-    ui.click("[Y APPROVE]");
+    ui.click("[Y MOVE]");
     ui.shows("●  alfa me");
     assert_eq!(saved(), "me");
     let new = folder(&home, "me", &cwd).join("a.jsonl");

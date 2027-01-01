@@ -12,6 +12,7 @@ use super::App;
 use super::manage::warning;
 use super::merge::MergePopup;
 use super::rename::Rename;
+use crate::account::AccountPopup;
 use crate::bar::Action;
 use crate::cleanup::State;
 use crate::details::Report;
@@ -56,6 +57,8 @@ pub enum Popup {
     /// A session that is still open, by its key.
     CloseSession(String, Buttons),
     Merge(MergePopup),
+    /// Move a session to another account.
+    Account(Box<AccountPopup>),
     /// A new PR.
     Pull(Box<PullPopup>),
     /// A file that is not saved yet.
@@ -219,6 +222,7 @@ impl App {
                 Popup::Phone(popup) => popup.draw(f, &phone.0, &phone.1, paused),
                 Popup::Merge(popup) => popup.draw(f),
                 Popup::Pull(popup) => popup.draw(f),
+                Popup::Account(popup) => popup.draw(f),
                 Popup::Ask(ask) => ask.draw(f),
                 Popup::Git(popup) => popup.draw(f),
                 Popup::Limits(buttons) => {
@@ -262,6 +266,10 @@ impl App {
                 let answer = popup.on_key(k);
                 self.git_answered(answer);
             }
+            (Some(Popup::Account(popup)), _) => {
+                let answer = popup.on_key(k);
+                self.account_answered(answer);
+            }
             (Some(Popup::Pull(popup)), _) => {
                 let answer = popup.on_key(k);
                 self.pull_answered(answer);
@@ -285,7 +293,7 @@ impl App {
             }
             (Some(Popup::Limits(hits)), _) if matches!(k.code, KeyCode::Char('1'..='9')) => {
                 if let Some(session) = hits.switch_key(k.code) {
-                    self.ask_switch(session);
+                    self.ask_account(session);
                 }
             }
             (Some(Popup::Remote(popup)), _) => {
@@ -349,7 +357,7 @@ impl App {
             }
             Some(Popup::Limits(hits)) if down => {
                 if let Some(session) = hits.switch_at(pos) {
-                    self.ask_switch(session);
+                    self.ask_account(session);
                 } else if hits.language.contains(pos) {
                     self.next_language();
                 } else if hits.close.contains(pos) {
@@ -360,6 +368,10 @@ impl App {
             Some(Popup::Git(popup)) => {
                 let answer = popup.on_mouse(m);
                 self.git_answered(answer);
+            }
+            Some(Popup::Account(popup)) => {
+                let answer = popup.on_mouse(m);
+                self.account_answered(answer);
             }
             Some(Popup::Pull(popup)) => {
                 let answer = popup.on_mouse(m);

@@ -1,5 +1,6 @@
 //! Application state and input handling.
 
+mod account;
 mod alerts;
 mod batch;
 mod board;

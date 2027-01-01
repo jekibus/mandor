@@ -54,7 +54,7 @@ impl App {
             return Accounts::default();
         };
         let w = &p.worker;
-        if matches!(p.step, Step::Switch { .. }) {
+        if matches!(p.step, Step::Switch) {
             let missing = self.missing_project(&w.leader, &w.account);
             let missing = missing.filter(|_| p.about_leader());
             let missing =

@@ -1,5 +1,6 @@
 //! Mandor: manages many Claude Code sessions from one screen.
 
+mod account;
 mod app;
 mod awake;
 mod background;

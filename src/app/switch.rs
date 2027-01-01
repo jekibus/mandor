@@ -1,4 +1,5 @@
-//! Moves a leader or worker to another account. Always approved by the user in the Inbox.
+//! Moves a leader or worker to another account. Always approved by the user: in the Inbox when its
+//! limit is reached, or in the popup of `[ACCOUNT]`.
 
 use std::time::Duration;
 
@@ -10,9 +11,8 @@ use crate::claude;
 use crate::limits::FULL;
 use crate::store::Worker;
 
-const CONTINUE: &str = "You were moved to another account because the previous one reached its \
-limit. Continue where you left off. Background commands were stopped, so start the ones you still \
-need again.";
+const CONTINUE: &str = "You were moved to another account and stopped for that. Continue where \
+you left off. Background commands were stopped, so start the ones you still need again.";
 
 impl App {
     /// Other accounts to choose from. For a worker, only those checked for its project.
@@ -54,37 +54,13 @@ impl App {
         if !error.starts_with("rate_limit") || used.is_some_and(|used| used < FULL) {
             return false;
         }
-        self.propose_switch(w, account, true).is_ok()
+        self.propose_switch(w, account).is_ok()
     }
 
-    /// The [SWITCH] button in the limits popup. The proposal is shown right away.
-    pub(super) fn ask_switch(&mut self, session: usize) {
-        let Some(s) = self.sessions.get(session) else {
-            return;
-        };
-        let worker = s.worker.as_ref().and_then(|id| self.store.worker_by_id(id));
-        let w = match (worker, &s.leader) {
-            (Some(w), _) => w.clone(),
-            (None, Some(leader)) => leader_as_worker(leader),
-            (None, None) => return,
-        };
-        let account = match w.name.as_str() {
-            "" => self.store.leader_account(&w.leader).unwrap_or_default(),
-            _ => w.account.clone(),
-        };
-        match self.propose_switch(w, &account, false) {
-            Ok(()) => {
-                self.popups.clear();
-                self.open_inbox();
-            }
-            Err(e) => self.notice(&e),
-        }
-    }
-
-    fn propose_switch(&mut self, mut w: Worker, old: &str, stopped: bool) -> Result<()> {
+    fn propose_switch(&mut self, mut w: Worker, old: &str) -> Result<()> {
         let mut waiting = self.inbox.iter();
         let same = |p: &Proposal| {
-            matches!(p.step, Step::Switch { .. })
+            matches!(p.step, Step::Switch)
                 && (&p.worker.leader, &p.worker.session_id) == (&w.leader, &w.session_id)
         };
         if waiting.any(same) {
@@ -105,18 +81,13 @@ impl App {
             true => format!("Leader {}", self.store.leader_title(&w.leader)),
             false => format!("Worker {}", w.name),
         };
-        let mut text = match stopped {
-            true => format!("!! {who} stopped because account {old} reached its limit.\n\n"),
-            false => format!("{who} now uses account {old}.\n\n"),
-        };
+        let mut text = format!("!! {who} stopped because account {old} reached its limit.\n\n");
         text += "If you approve:\n\
 - The session stops and opens again on the account chosen above.\n\
 - Its whole conversation is sent through that account from then on.\n\
 - Claude asks you to confirm on its screen: \"Copy to ... and continue\", then \"Continue\". \
-Its first choice is Exit, so do not just press Enter. It may ask to trust the folder first.\n";
-        if stopped {
-            text += "- Mandor then asks it to continue where it left off.\n";
-        }
+Its first choice is Exit, so do not just press Enter. It may ask to trust the folder first.\n\
+- Mandor then asks it to continue where it left off.\n";
         if leader {
             text += &format!(
                 "- It can still read the project memory of {old}, but not change it.\n\
@@ -124,27 +95,24 @@ Its first choice is Exit, so do not just press Enter. It may ask to trust the fo
             );
         }
         text += &format!("\nThe old conversation stays on {old}.");
-        let proposal = Proposal {
+        self.add_proposal(Proposal {
             leader: String::new(),
             at: crate::text::now(),
             worker: w,
-            step: Step::Switch { stopped },
+            step: Step::Switch,
             note: String::new(),
             text,
-        };
-        if stopped {
-            self.add_proposal(proposal);
-        } else {
-            self.inbox.insert(0, proposal);
-        }
+        });
         Ok(())
     }
 
-    /// After approval. If it fails, the session is reopened on the old account.
+    /// After approval. If it fails, the session is reopened on the old account. `open`: open it
+    /// again. `halfway`: then ask it to go on.
     pub(super) fn switch(
         &mut self,
         w: Worker,
-        stopped: bool,
+        open: bool,
+        halfway: bool,
         done: impl FnOnce(&mut App, Result<String>) + Send + 'static,
     ) {
         let leader = w.name.is_empty();
@@ -189,13 +157,17 @@ Its first choice is Exit, so do not just press Enter. It may ask to trust the fo
         self.work(job, move |app, copied| {
             let copied = copied.and_then(|()| app.store.set_account(&w));
             app.workers.busy.remove(&w.session_id);
-            let opened = app.reopen_switched(&w, shown);
+            let opened = match open {
+                true => app.reopen_switched(&w, shown),
+                false => Ok(()),
+            };
             let result = copied.and(opened);
-            if result.is_ok()
+            if open
+                && result.is_ok()
                 && let Some(s) = app.sessions.last_mut()
             {
                 s.expect_question();
-                if stopped {
+                if halfway {
                     s.queue(CONTINUE);
                 }
             }

@@ -32,6 +32,8 @@ pub enum Click {
     DeleteRun(PathBuf, String),
     /// Give this leader another name.
     Rename,
+    /// Move this session to another account.
+    Account,
     /// Show all commands, or only some of them.
     Runs,
     /// Open its tab.
@@ -113,6 +115,16 @@ impl Page {
             row.buttons = vec![(button, None)];
             row.click = Some(Click::Runs);
         }
+    }
+
+    /// The account and its limits, with a button to change it.
+    pub fn account(&mut self, line: Vec<Span<'static>>) {
+        self.title("ACCOUNT");
+        if let Some(row) = self.rows.last_mut() {
+            row.buttons = vec![("[ACCOUNT]", None)];
+            row.click = Some(Click::Account);
+        }
+        self.line(line);
     }
 
     /// `text` with a button behind it. The whole line can be clicked.

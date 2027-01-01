@@ -50,6 +50,15 @@ impl App {
         self.find_report();
         let mut page = Page::new(area);
         self.about_session(&mut page);
+        let account = match &leader {
+            Some(leader) => self.store.leader_account(leader),
+            None => worker.as_ref().map(|w| w.account.clone()),
+        };
+        if let Some(account) = account {
+            let mut line = vec![Span::raw(format!("{account}  "))];
+            line.extend(limits::numbers(&self.limits.get(&account)));
+            page.account(line);
+        }
         if let Some(w) = &worker {
             let own = |a: &Worker| a.session_id == w.session_id;
             self.waiting_here(&mut page, own);
@@ -64,16 +73,6 @@ impl App {
         let s = &self.sessions[self.active];
         if let Some(text) = &s.report {
             page.report(text);
-        }
-        let account = match &leader {
-            Some(leader) => self.store.leader_account(leader),
-            None => worker.map(|w| w.account),
-        };
-        if let Some(account) = account {
-            page.title("ACCOUNT");
-            let mut line = vec![Span::raw(format!("{account}  "))];
-            line.extend(limits::numbers(&self.limits.get(&account)));
-            page.line(line);
         }
         page.title("FOLDER");
         page.text(
@@ -272,6 +271,7 @@ impl App {
                 // Swallowed, because the lines just moved under the mouse.
                 Some(Click::Run(..) | Click::ShowRun(..)) if !self.details.runs.settled() => {}
                 Some(Click::Rename) => self.ask_rename(),
+                Some(Click::Account) => self.ask_account(self.active),
                 Some(Click::Runs) => self.details.runs.toggle(),
                 Some(Click::Run(project, name)) => self.toggle_run(&project, &name),
                 Some(Click::DeleteRun(project, name)) => self.ask_delete_run(&project, &name),

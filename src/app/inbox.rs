@@ -28,10 +28,8 @@ pub enum Step {
     Commit(Commit),
     /// Several commits, the push, and the PR, approved once.
     Deliver(Bundle),
-    /// Move to the account in `worker.account`. `stopped`: it stopped at the usage limit.
-    Switch {
-        stopped: bool,
-    },
+    /// Move to the account in `worker.account`, because it stopped at the usage limit.
+    Switch,
     Sync,
     /// The commits that will be sent.
     Push(String),
@@ -104,7 +102,7 @@ impl Proposal {
     }
 
     pub fn switches(&self) -> bool {
-        matches!(self.step, Step::Switch { .. })
+        matches!(self.step, Step::Switch)
     }
 
     /// About the leader itself, so there is no worker to report on.
@@ -141,7 +139,7 @@ impl Proposal {
             Step::New(_) => "new worker",
             Step::Git(_) => "create git",
             Step::Continue => "worker for a PR",
-            Step::Switch { .. } => "switch account",
+            Step::Switch => "switch account",
             Step::Check(_) => "check before commits",
             Step::SetRun(_) => "add a command",
             Step::RunOff(_) => "remove a command",
@@ -262,7 +260,7 @@ impl App {
                 self.start_worker(worker, p.text, done);
             }
             Step::Git(task) => self.create_git(w, task, done),
-            Step::Switch { stopped } => self.switch(w, stopped, done),
+            Step::Switch => self.switch(w, true, true, done),
             Step::Check(command) => {
                 let result = self.store.set_check(&w.project, command);
                 done(self, result.map(|()| "The setting is saved.".into()));

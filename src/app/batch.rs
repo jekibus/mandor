@@ -16,7 +16,7 @@ impl Proposal {
             Step::New(_)
             | Step::Git(_)
             | Step::Continue
-            | Step::Switch { .. }
+            | Step::Switch
             | Step::Sync
             | Step::Push(_)
             | Step::Pr(_)
