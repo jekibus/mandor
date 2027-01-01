@@ -137,6 +137,18 @@ impl Store {
         self.config.bases.get(project).cloned()
     }
 
+    /// Where the user's last PR went, or else the last base branch.
+    pub fn last_target(&self, project: &Path) -> Option<String> {
+        let target = self.config.targets.get(project).cloned();
+        target.or_else(|| self.last_base(project))
+    }
+
+    pub fn set_target(&mut self, project: &Path, branch: &str) -> Result<()> {
+        let targets = &mut self.config.targets;
+        targets.insert(project.to_path_buf(), branch.into());
+        self.save()
+    }
+
     pub fn worker_by_id(&self, id: &str) -> Option<&Worker> {
         self.config.workers.iter().find(|w| w.session_id == id)
     }

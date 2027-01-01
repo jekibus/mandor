@@ -65,6 +65,7 @@ impl App {
             }
             Kind::Item => return self.item_entries(),
             Kind::Status => return self.status_entries(),
+            Kind::Pull => return self.pull_entries(),
             Kind::Branch => {}
         }
         let bases = self.inbox.first().and_then(|p| p.bases());
@@ -111,8 +112,10 @@ impl App {
                 self.pick_status(status);
             }
             search::Outcome::Open(Target::Branch(name)) => {
-                self.pick_base(name);
                 self.close_popup();
+                if !self.picked_pull(&name) {
+                    self.pick_base(name);
+                }
             }
         }
     }

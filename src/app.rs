@@ -27,6 +27,7 @@ mod mouse;
 mod new_issue;
 mod phone;
 mod popup;
+mod pull;
 mod remote;
 mod rename;
 mod rows;
@@ -268,6 +269,7 @@ impl App {
                 Some(Popup::Ask(ask)) => ask.paste(&text),
                 Some(Popup::Rename(rename)) => rename.paste(&text),
                 Some(Popup::Git(popup)) => popup.paste(&text),
+                Some(Popup::Pull(popup)) => popup.paste(&text),
                 Some(Popup::Remote(popup)) => popup.paste(&text),
                 Some(Popup::Phone(popup)) => popup.paste(&text),
                 Some(_) => {}

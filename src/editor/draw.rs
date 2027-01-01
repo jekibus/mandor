@@ -117,7 +117,8 @@ impl Editor {
     /// `typing`: the cursor is shown.
     pub fn draw(&mut self, f: &mut Frame, body: Rect, typing: bool) {
         let count = self.text.lines.len();
-        let gutter = count.to_string().len();
+        let digits = count.to_string().len();
+        let gutter = if self.plain { 0 } else { digits + 2 };
         // A cursor that was visible stays visible after the size changes.
         if self.body.as_size() != body.as_size() {
             let last = self.walk(self.top, self.body.height as isize - 1);
@@ -126,7 +127,7 @@ impl Editor {
         }
         self.body = body;
         // One column is kept for the cursor at the end of a full line.
-        self.width = usize::from(body.width).saturating_sub(gutter + 3).max(2);
+        self.width = usize::from(body.width).saturating_sub(gutter + 1).max(2);
         let room = isize::from(body.height as i16);
         if room == 0 {
             return;
@@ -150,7 +151,10 @@ impl Editor {
                 0 => (row.0 + 1).to_string(),
                 _ => String::new(),
             };
-            let number = Span::raw(format!("{number:>gutter$}  "));
+            let number = Span::raw(match self.plain {
+                true => String::new(),
+                false => format!("{number:>digits$}  "),
+            });
             let mut line = vec![match (self.mark, typing && at.0 == row.0) {
                 (Some(mark), _) if mark == row.0 => number.black().on_light_yellow(),
                 (_, true) => number,
@@ -159,7 +163,7 @@ impl Editor {
             line.extend(self.spans(row.0, from, to));
             lines.push(Line::from(line));
             if typing && row == at {
-                let x = body.x + (gutter + 2 + col) as u16;
+                let x = body.x + (gutter + col) as u16;
                 f.set_cursor_position(Position::new(x.min(body.right() - 1), body.y + y));
             }
             let next = self.walk(row, 1);

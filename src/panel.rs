@@ -27,6 +27,7 @@ pub enum Click {
     Review,
     Fix,
     Merge,
+    NewPr,
     Find,
     Refresh,
     /// Pick which status to show.
@@ -74,6 +75,8 @@ fn actions(kind: Kind, checked: usize) -> Vec<Vec<(Click, String, Style)>> {
         (Click::Find, "[FIND]".to_string(), Style::new()),
         (Click::Refresh, "[REFRESH]".to_string(), Style::new()),
     ];
+    let green = Style::new().fg(Color::LightGreen).bold();
+    let new = [(Click::NewPr, "[NEW PR]".to_string(), green)];
     match kind {
         Kind::Issues => {
             let name = match checked {
@@ -90,7 +93,7 @@ fn actions(kind: Kind, checked: usize) -> Vec<Vec<(Click, String, Style)>> {
                 button(Click::Fix, "FIX", any, Color::LightGreen),
                 button(Click::Merge, "MERGE", checked == 1, Color::LightYellow),
             ],
-            tools.to_vec(),
+            [&new[..], &tools].concat(),
         ],
     }
 }

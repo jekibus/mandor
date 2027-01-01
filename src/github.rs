@@ -1,4 +1,5 @@
-//! Reads issues and PRs through `gh`. Only `prs::merge`, `board`, `create`, and `change` change GitHub.
+//! Reads issues and PRs through `gh`. Only `prs::merge`, `board`, `create`,
+//! `change`, and `pull::open` change GitHub.
 
 mod board;
 mod change;
@@ -7,6 +8,7 @@ mod head;
 mod images;
 mod issues;
 mod prs;
+mod pull;
 mod read;
 
 use std::io::Write;
@@ -21,6 +23,7 @@ pub use self::create::{Draft, Ready};
 pub use self::head::Head;
 pub use self::images::images;
 pub use self::prs::Check;
+pub use self::pull::{Branches, Compare, NewPr, branches, compare};
 pub use self::read::check as check_read;
 
 /// Number of issues and PRs fetched at once.
@@ -76,6 +79,10 @@ pub struct Source {
     /// Check a change without making it.
     pub plan: fn(&Path, &Change) -> Result<Planned>,
     pub apply: fn(&Path, &Planned) -> Result<String>,
+    /// The open PR between two branches.
+    pub existing: fn(&Path, &str, &str) -> Result<Option<u64>>,
+    /// Create a PR, and return its address.
+    pub open: fn(&Path, &NewPr) -> Result<String>,
 }
 
 impl Default for Source {
@@ -90,6 +97,8 @@ impl Default for Source {
             create: create::create,
             plan: change::plan,
             apply: change::apply,
+            existing: pull::existing,
+            open: pull::open,
         }
     }
 }

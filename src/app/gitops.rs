@@ -46,7 +46,7 @@ impl App {
         self.projects().iter().any(|p| p == dir)
     }
 
-    fn runner(&self, dir: &Path) -> Runner {
+    pub(super) fn runner(&self, dir: &Path) -> Runner {
         let trash = self.store.base().join("trash");
         Runner::new(dir.into(), trash, self.checks.tracker.clone())
     }
@@ -142,12 +142,17 @@ impl App {
         self.work(job, move |app, (result, op)| app.git_done(dir, &op, result));
     }
 
-    fn git_done(&mut self, dir: PathBuf, op: &Op, result: Result<Done>) {
-        self.git.running.retain(|r| r.dir != dir);
+    /// Show the new state of files and commits soon.
+    pub(super) fn refresh_git(&mut self) {
         self.refresh_folders();
         let desks = self.center.desks.values_mut();
         let histories = desks.flat_map(Desk::histories);
         histories.for_each(|h| h.timer.hurry());
+    }
+
+    fn git_done(&mut self, dir: PathBuf, op: &Op, result: Result<Done>) {
+        self.git.running.retain(|r| r.dir != dir);
+        self.refresh_git();
         match result {
             Ok(Done::Text(text)) => {
                 if matches!(op, Op::Commit(..) | Op::Discard(_)) {

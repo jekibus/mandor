@@ -29,6 +29,8 @@ pub enum Kind {
     File,
     /// Base branch in the Inbox.
     Branch,
+    /// A branch of a new PR.
+    Pull,
     /// Issues or PRs in the right column.
     Item,
     /// Status of the issues to show in the right column.
@@ -74,6 +76,13 @@ impl Search {
     pub fn branches() -> Self {
         Self {
             kind: Kind::Branch,
+            ..Self::default()
+        }
+    }
+
+    pub fn pulls() -> Self {
+        Self {
+            kind: Kind::Pull,
             ..Self::default()
         }
     }
@@ -176,6 +185,7 @@ impl Search {
         f.render_widget(Clear, self.popup);
         let block = Block::bordered().title(match self.kind {
             Kind::Branch => " Pick a base branch ",
+            Kind::Pull => " Pick a branch ",
             Kind::Item => " Find an issue or PR ",
             Kind::Status => " Show issues with this status ",
             Kind::Open => " Find a session, leader, file, or text ",

@@ -85,6 +85,8 @@ struct Config {
     workers: Vec<Worker>,
     /// Last base branch for each project.
     bases: HashMap<PathBuf, String>,
+    /// Target of the last PR the user made for each project.
+    targets: HashMap<PathBuf, String>,
     /// Check command before a commit for each project.
     checks: HashMap<PathBuf, String>,
     /// Commands that leaders may run in each project.

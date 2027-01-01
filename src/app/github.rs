@@ -157,6 +157,7 @@ impl App {
             Click::Fix => {
                 self.ask_leader("Plan fixes for these GitHub pull requests", FIX)?;
             }
+            Click::NewPr => self.ask_pull(self.github.page.0.clone()),
             Click::Merge => {
                 let checked = &self.current().checked;
                 let Some(number) = checked.first().copied().filter(|_| checked.len() == 1) else {

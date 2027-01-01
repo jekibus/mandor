@@ -39,6 +39,8 @@ pub struct Editor {
     paint: Vec<Paint>,
     /// The content must not be changed.
     pub locked: bool,
+    /// Without line numbers, for short fields.
+    pub plain: bool,
     /// The user tried to change locked content.
     pub refused: bool,
     /// Top screen line: the text line, and which part of it if wrapped.
@@ -72,6 +74,7 @@ impl Editor {
             version: 0,
             paint: Vec::new(),
             locked: false,
+            plain: false,
             refused: false,
             top: (0, 0),
             follow: false,
@@ -90,6 +93,7 @@ impl Editor {
         self.cursor = self.text.clamp(old.cursor);
         (self.top, self.mark, self.follow) = (old.top, old.mark, old.follow);
         (self.width, self.body) = (old.width, old.body);
+        self.plain = old.plain;
         self.top.0 = self.top.0.min(self.text.lines.len() - 1);
     }
 

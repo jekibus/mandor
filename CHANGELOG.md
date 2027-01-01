@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.6 - 2027-01-01
+
+### Added
+- `[NEW PR]` in the PR list: make a PR yourself, from any branch to another.
+
 ## 0.3.5 - 2026-12-31
 
 ### Added

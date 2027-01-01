@@ -23,6 +23,7 @@ use crate::inbox::{InboxPopup, all};
 use crate::limits;
 use crate::manager::Manager;
 use crate::phone::popup::PhonePopup;
+use crate::pull::PullPopup;
 use crate::remote::popup::RemotePopup;
 use crate::run::Run;
 use crate::search::{Kind, Search};
@@ -55,6 +56,8 @@ pub enum Popup {
     /// A session that is still open, by its key.
     CloseSession(String, Buttons),
     Merge(MergePopup),
+    /// A new PR.
+    Pull(Box<PullPopup>),
     /// A file that is not saved yet.
     Ask(Box<Ask>),
     /// Menus and confirmations for git commands.
@@ -215,6 +218,7 @@ impl App {
                 Popup::Remote(popup) => popup.draw(f),
                 Popup::Phone(popup) => popup.draw(f, &phone.0, &phone.1, paused),
                 Popup::Merge(popup) => popup.draw(f),
+                Popup::Pull(popup) => popup.draw(f),
                 Popup::Ask(ask) => ask.draw(f),
                 Popup::Git(popup) => popup.draw(f),
                 Popup::Limits(buttons) => {
@@ -257,6 +261,10 @@ impl App {
             (Some(Popup::Git(popup)), _) => {
                 let answer = popup.on_key(k);
                 self.git_answered(answer);
+            }
+            (Some(Popup::Pull(popup)), _) => {
+                let answer = popup.on_key(k);
+                self.pull_answered(answer);
             }
             (Some(Popup::Report(report)), _) => {
                 if report.on_key(k) {
@@ -352,6 +360,10 @@ impl App {
             Some(Popup::Git(popup)) => {
                 let answer = popup.on_mouse(m);
                 self.git_answered(answer);
+            }
+            Some(Popup::Pull(popup)) => {
+                let answer = popup.on_mouse(m);
+                self.pull_answered(answer);
             }
             Some(Popup::Remote(popup)) => {
                 let choice = popup.on_mouse(m);

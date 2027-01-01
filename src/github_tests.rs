@@ -5,6 +5,7 @@ mod busy;
 mod change;
 mod create;
 mod details;
+mod pull;
 mod worker;
 
 use std::fs;

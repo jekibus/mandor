@@ -38,6 +38,7 @@ mod notify;
 mod panel;
 mod phone;
 mod process;
+mod pull;
 mod question;
 mod remote;
 mod run;
