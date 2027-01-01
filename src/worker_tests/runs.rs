@@ -116,7 +116,8 @@ fn service_with_buttons() {
     assert!(!run(&mut ui, "start", "dev").ok, "already running");
     let pid = || -> i32 {
         let text = fs::read_to_string(project.join(".env.pid")).unwrap();
-        text.trim().parse().unwrap()
+        // Empty for a moment while it is written again.
+        text.trim().parse().unwrap_or(0)
     };
     let alive = |pid: i32| unsafe { libc::kill(pid, 0) } == 0;
     let first = pid();
@@ -124,7 +125,7 @@ fn service_with_buttons() {
 
     let args = ["run", "restart", "dev", "--project", "shop"];
     assert!(ask(&mut ui, &args).ok);
-    wait("restarted", || pid() != first);
+    wait("restarted", || ![0, first].contains(&pid()));
     assert!(!alive(first), "its child stopped too");
     let second = pid();
     ui.click_in("● dev", "[STOP]");
