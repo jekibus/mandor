@@ -8,6 +8,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::{Kind, Op, Ref};
+use crate::language::{say, t};
 use crate::text::clip;
 
 const WIDTH: usize = 36;
@@ -55,12 +56,12 @@ impl Menu {
     pub fn commit(id: &str, refs: &[Ref], own: bool, at: Position) -> Self {
         let item = |text: &str, item| Some((text.to_string(), item));
         let mut rows = vec![
-            item("VIEW DIFF", Item::Commit(id.into())),
-            item("COPY SHA", Item::Copy(id.into())),
+            item(t("VIEW DIFF"), Item::Commit(id.into())),
+            item(t("COPY SHA"), Item::Copy(id.into())),
         ];
         if own {
-            rows.push(item("CREATE BRANCH...", Item::Branch(id.into())));
-            rows.push(item("CREATE TAG...", Item::Tag(id.into())));
+            rows.push(item(t("CREATE BRANCH..."), Item::Branch(id.into())));
+            rows.push(item(t("CREATE TAG..."), Item::Tag(id.into())));
             let count = rows.len();
             for r in refs {
                 let mut add = |verb: &str, op: fn(Ref) -> Op| {
@@ -68,30 +69,30 @@ impl Menu {
                     rows.push(Some((text, Item::Do(op(r.clone())))));
                 };
                 if !r.current {
-                    add("MERGE", Op::Merge);
-                    add("SWITCH", Op::Switch);
+                    add(t("MERGE"), Op::Merge);
+                    add(t("SWITCH"), Op::Switch);
                 }
                 if r.kind != Kind::Remote {
-                    add("PUSH", Op::Push);
+                    add(t("PUSH"), Op::Push);
                 }
             }
             if rows.len() > count {
                 rows.insert(count, None);
             }
             rows.push(None);
-            rows.push(item("REVERT", Item::Do(Op::Revert(id.into()))));
-            rows.push(item("RESET SOFT", Item::Do(Op::Soft(id.into()))));
-            rows.push(item("RESET HARD  !!", Item::Do(Op::Hard(id.into()))));
+            rows.push(item(t("REVERT"), Item::Do(Op::Revert(id.into()))));
+            rows.push(item(t("RESET SOFT"), Item::Do(Op::Soft(id.into()))));
+            rows.push(item(t("RESET HARD  !!"), Item::Do(Op::Hard(id.into()))));
         }
-        Self::new(format!(" Commit {id} "), rows, at)
+        Self::new(say!(" Commit {} ", id), rows, at)
     }
 
     pub fn change(path: &str, at: Position) -> Self {
         let discard = Item::Do(Op::Discard(vec![path.into()]));
         let rows = [
-            ("VIEW DIFF", Item::Diff(path.into())),
-            ("OPEN FILE", Item::File(path.into())),
-            ("DISCARD...", discard),
+            (t("VIEW DIFF"), Item::Diff(path.into())),
+            (t("OPEN FILE"), Item::File(path.into())),
+            (t("DISCARD..."), discard),
         ];
         let rows = rows.map(|(text, item)| Some((text.to_string(), item)));
         let name = path.rsplit('/').next().unwrap_or(path);

@@ -8,15 +8,15 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
 use super::{FULL, HIGH, Limits, Open, Usage, Window, remaining};
-use crate::language::Language;
+use crate::language::{Language, say, t};
 use crate::text::{ago, clip, now};
 
 const INFO: &str = "[INFO]";
 const NOTE: &str = "Numbers arrive when an account answers in Mandor. Use outside Mandor shows up \
 after that. Cost is Claude Code's estimate, not a bill.";
 
-const LANGUAGE: &str = "LANGUAGE is for answers of Claude, in sessions opened from now on, and \
-for messages on the phone. AUTO follows your chat.";
+const LANGUAGE: &str = "LANGUAGE is for the screen, messages on the phone, and answers of Claude \
+in sessions opened from now on. AUTO: English, and Claude follows your chat.";
 
 /// Height of the limits part. Zero if the left column is too short.
 pub fn height(accounts: usize, room: u16) -> u16 {
@@ -43,7 +43,7 @@ fn percent(w: Option<Window>) -> Span<'static> {
 /// How much of both limits is used.
 pub fn numbers(usage: &Usage) -> Vec<Span<'static>> {
     if usage.at == 0 {
-        return vec![Span::raw("no data yet").dim()];
+        return vec![Span::raw(t("no data yet")).dim()];
     }
     vec![
         Span::raw("5h ").dim(),
@@ -59,11 +59,11 @@ pub fn section(f: &mut Frame, area: Rect, limits: &Limits) {
     }
     let block = Block::new()
         .borders(Borders::RIGHT | Borders::TOP)
-        .title(" LIMITS ");
+        .title(t(" LIMITS "));
     f.render_widget(block, area);
-    let size = INFO.len() as u16;
+    let size = t(INFO).len() as u16;
     let button = Rect::new(area.right().saturating_sub(size + 2), area.y, size, 1);
-    f.render_widget(Paragraph::new(INFO), button.intersection(area));
+    f.render_widget(Paragraph::new(t(INFO)), button.intersection(area));
     for (i, name) in limits.names.iter().enumerate() {
         let usage = limits.get(name);
         let mut line = vec![Span::raw(format!(" {:<7}", clip(name, 7)))];
@@ -107,14 +107,14 @@ pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open], language: Langua
         let usage = limits.get(name);
         let head = Span::styled(format!("{:<10}", clip(name, 9)), Style::new().bold());
         if usage.at == 0 {
-            lines.push(Line::from(vec![head, Span::raw("no data yet").dim()]));
+            lines.push(Line::from(vec![head, Span::raw(t("no data yet")).dim()]));
             continue;
         }
         let window = |w: Option<Window>| {
             let left = w.map_or(0, |w| w.resets.saturating_sub(now()));
             match left {
                 0 => String::new(),
-                left => format!("  resets in {}", remaining(left)),
+                left => say!("  resets in {}", remaining(left)),
             }
         };
         let time = ago(now().saturating_sub(usage.at));
@@ -123,7 +123,7 @@ pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open], language: Langua
             Span::raw("5h "),
             percent(usage.five_hour),
             Span::raw(format!("{:<24}", window(usage.five_hour))),
-            Span::raw(format!("updated {time}")).dim(),
+            Span::raw(say!("updated {}", time)).dim(),
         ]));
         lines.push(Line::from(vec![
             Span::raw(format!("{:<10}7d ", "")),
@@ -134,7 +134,7 @@ pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open], language: Langua
     if !sessions.is_empty() {
         lines.extend([
             Line::default(),
-            Line::from("Estimated cost per open session").dim(),
+            Line::from(t("Estimated cost per open session")).dim(),
         ]);
     }
     let first = lines.len() as u16;
@@ -143,10 +143,10 @@ pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open], language: Langua
         lines.push(Line::from(format!("{cost:<10}{}", clip(name, 40))));
     }
     let rows = lines.len() as u16;
-    let size = Constraint::Length(rows + 9);
+    let size = Constraint::Length(rows + 10);
     let area = f.area().centered(Constraint::Length(68), size);
     f.render_widget(Clear, area);
-    let block = Block::bordered().title(" Limits ");
+    let block = Block::bordered().title(t(" Limits "));
     let inner = block.inner(area);
     f.render_widget(block, area);
     let part = |y: u16, height: u16| {
@@ -162,8 +162,8 @@ pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open], language: Langua
     let mut hits = Hits::default();
     for (n, (session, _, _)) in sessions.iter().enumerate() {
         let label = match n {
-            0..9 => format!("[{} SWITCH]", n + 1),
-            _ => "[SWITCH]".into(),
+            0..9 => say!("[{} SWITCH]", n + 1),
+            _ => t("[SWITCH]").into(),
         };
         let row = part(first + n as u16, 1);
         let width = label.len() as u16;
@@ -172,18 +172,18 @@ pub fn popup(f: &mut Frame, limits: &Limits, sessions: &[Open], language: Langua
         f.render_widget(Paragraph::new(label), button);
         hits.switches.push((*session, button));
     }
-    let note = Paragraph::new(NOTE).wrap(Wrap { trim: true }).dim();
+    let note = Paragraph::new(t(NOTE)).wrap(Wrap { trim: true }).dim();
     f.render_widget(note, part(rows + 1, 3));
-    let about = Paragraph::new(LANGUAGE).wrap(Wrap { trim: true }).dim();
-    f.render_widget(about, part(rows + 4, 2));
-    let close = "[ESC CLOSE]";
+    let about = Paragraph::new(t(LANGUAGE)).wrap(Wrap { trim: true }).dim();
+    f.render_widget(about, part(rows + 4, 3));
+    let close = t("[ESC CLOSE]");
     hits.close = Rect {
         y: inner.bottom().saturating_sub(1),
         width: close.len() as u16,
         ..part(0, 1)
     };
     f.render_widget(Paragraph::new(close), hits.close);
-    let label = language.button();
+    let label = t(language.button());
     hits.language = Rect {
         x: hits.close.right() + 2,
         width: label.len() as u16,

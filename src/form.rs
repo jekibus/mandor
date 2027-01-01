@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use ratatui::layout::Rect;
 
 use crate::folder::{self, Browser};
-use crate::language::Language;
+use crate::language::{Language, say, t};
 use crate::store::{Choices, MAX_WORKERS, Project};
 use crate::text::{leader_name, short_path};
 
@@ -145,13 +145,13 @@ impl Form {
         let enabled: Vec<&Project> = projects.filter(|p| p.enabled).collect();
         let short = |p: &Project| short_path(&p.path, &self.home, 40);
         if self.accounts.is_empty() {
-            self.error = "No accounts yet. Log in to one in a terminal first.".into();
+            self.error = t("No accounts yet. Log in to one in a terminal first.").into();
         } else if enabled.is_empty() {
-            self.error = "Check at least one project.".into();
+            self.error = t("Check at least one project.").into();
         } else if let Some(p) = enabled.iter().find(|p| !p.path.is_dir()) {
-            self.error = format!("Folder not found: {}", short(p));
+            self.error = say!("Folder not found: {}", short(p));
         } else if let Some(p) = enabled.iter().find(|p| p.worker_accounts.is_empty()) {
-            self.error = format!("Pick a worker account for {}", short(p));
+            self.error = say!("Pick a worker account for {}", short(p));
         } else {
             return Outcome::Start(self.name(), self.choices.clone());
         }

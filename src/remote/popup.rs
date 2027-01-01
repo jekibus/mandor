@@ -1,6 +1,7 @@
 //! The [REMOTE] popup: the address, the sites shared with that computer, and buttons to open or
 //! lock it.
 
+use crate::language::t;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Position, Rect};
@@ -47,7 +48,7 @@ impl RemotePopup {
         let size = (Constraint::Length(60), Constraint::Length(14));
         let area = f.area().centered(size.0, size.1);
         f.render_widget(Clear, area);
-        let block = Block::bordered().title(" Mandor on another computer ");
+        let block = Block::bordered().title(t(" Mandor on another computer "));
         let inner = block.inner(area);
         f.render_widget(block, area);
         let row = |y: u16, height: u16| {
@@ -55,8 +56,11 @@ impl RemotePopup {
             Rect::new(inner.x + 1, inner.y + y, width, height).intersection(inner)
         };
         let fields = [
-            ("SSH address, such as ana@192.168.1.20", &self.address),
-            ("Sites it may open through here: 10.0.0.5:8000", &self.sites),
+            (t("SSH address, such as ana@192.168.1.20"), &self.address),
+            (
+                t("Sites it may open through here: 10.0.0.5:8000"),
+                &self.sites,
+            ),
         ];
         for (i, (label, value)) in fields.into_iter().enumerate() {
             let at = i as u16 * 3;
@@ -79,26 +83,30 @@ impl RemotePopup {
         }
 
         let text = match () {
-            () if self.busy => "Connecting…",
-            () if self.sure => "This stops all leaders and workers there, and locks the vault.",
+            () if self.busy => t("Connecting…"),
+            () if self.sure => t("This stops all leaders and workers there, and locks the vault."),
             () if !self.note.is_empty() => &self.note,
             () if self.shared => {
-                "Its agents can open these sites while its window is open. SHARE OFF stops that."
+                t("Its agents can open these sites while its window is open. SHARE OFF stops that.")
             }
-            () => "OPEN shows it in a new window. It keeps working there when you close that.",
+            () => t("OPEN shows it in a new window. It keeps working there when you close that."),
         };
         f.render_widget(Paragraph::new(text).wrap(Wrap { trim: true }), row(6, 4));
 
-        let lock = if self.sure { "[Y LOCK]" } else { "[LOCK]" };
+        let lock = if self.sure {
+            t("[Y LOCK]")
+        } else {
+            t("[LOCK]")
+        };
         let (share, style) = match self.shared {
-            true => ("[SHARE OFF]", Style::new().fg(Color::LightCyan).bold()),
-            false => ("[SHARE]", Style::new()),
+            true => (t("[SHARE OFF]"), Style::new().fg(Color::LightCyan).bold()),
+            false => (t("[SHARE]"), Style::new()),
         };
         let all = [
-            (Choice::Open, "[ENTER OPEN]", Style::new().green().bold()),
+            (Choice::Open, t("[ENTER OPEN]"), Style::new().green().bold()),
             (Choice::Share, share, style),
             (Choice::Lock, lock, Style::new().red().bold()),
-            (Choice::Close, "[ESC CLOSE]", Style::new()),
+            (Choice::Close, t("[ESC CLOSE]"), Style::new()),
         ];
         self.buttons.clear();
         let mut x = inner.x + 1;

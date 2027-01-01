@@ -7,6 +7,7 @@ use anyhow::{anyhow, bail};
 use super::{App, Popup};
 use crate::claude;
 use crate::cleanup::{self, State};
+use crate::language::{self, say, t};
 use crate::manager::{Manager, Outcome};
 use crate::process::stop_owner;
 use crate::store::Worker;
@@ -17,7 +18,7 @@ impl App {
         let workers = self.store.all_workers().to_vec();
         for w in workers.clone() {
             let id = w.session_id.clone();
-            let job = move || State::read(&w).map_or_else(|e| format!("{e:#}"), |s| s.text());
+            let job = move || State::read(&w).map_or_else(|e| language::error(&e), |s| s.text());
             self.work(job, move |app, state| {
                 for popup in &mut app.popups {
                     if let Popup::Workers(manager) = popup {
@@ -91,7 +92,7 @@ impl App {
         }
         // Its terminals are in the folder that will be deleted.
         // Unsaved text is only dropped after the deletion succeeds.
-        let key = format!("worker {}", worker.session_id);
+        let key = say!("worker {}", worker.session_id);
         self.flush();
         self.center.desks.remove(&key);
         let w = worker.clone();
@@ -142,23 +143,23 @@ impl App {
 pub fn warning(state: &State, alive: bool, unsaved: usize, runs: &[(PathBuf, String)]) -> String {
     let mut text = String::new();
     if alive {
-        text += "The worker is still running and will be stopped. ";
+        text += t("The worker is still running and will be stopped. ");
     }
     if state.changed > 0 {
-        text += &format!("Uncommitted files that will be LOST: {}. ", state.changed);
+        text += &say!("Uncommitted files that will be LOST: {}. ", state.changed);
     }
     if unsaved > 0 {
-        text += &format!("Unsaved files that will be LOST: {unsaved}. ");
+        text += &say!("Unsaved files that will be LOST: {}. ", unsaved);
     }
     if state.unsent > 0 {
         let (count, kept) = (state.unsent, state.kept.join(", "));
-        text += &format!("Unpushed commits: {count}, kept on branch {kept}.");
+        text += &say!("Unpushed commits: {}, kept on branch {}.", count, kept);
     }
     if text.is_empty() {
-        text = "All work is already saved elsewhere.".into();
+        text = t("All work is already saved elsewhere.").into();
     }
     text = text.trim().into();
-    text += "\nIts Claude conversation is deleted too.";
+    text += t("\nIts Claude conversation is deleted too.");
     text + &run_names(runs)
 }
 
@@ -166,7 +167,7 @@ fn run_names(runs: &[(PathBuf, String)]) -> String {
     let names: Vec<_> = runs.iter().map(|(_, name)| name.as_str()).collect();
     match names.is_empty() {
         true => String::new(),
-        false => format!(
+        false => say!(
             "\nIts commands under RUN are removed too: {}.",
             names.join(", ")
         ),

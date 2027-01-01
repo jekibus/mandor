@@ -9,6 +9,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
 pub use self::status::{Status, spinner};
+use crate::language::t;
 use crate::store::Leader;
 use crate::text::{ago, clip, now};
 
@@ -34,11 +35,11 @@ pub enum Target {
 
 impl Target {
     /// Its buttons, from right to left.
-    fn buttons(&self) -> &'static [&'static str] {
+    fn buttons(&self) -> Vec<&'static str> {
         match self {
-            Self::Session(_) => &[CLOSE],
-            Self::Stopped(_) => &[DELETE, OPEN],
-            Self::More => &[MORE],
+            Self::Session(_) => vec![t(CLOSE)],
+            Self::Stopped(_) => vec![t(DELETE), t(OPEN)],
+            Self::More => vec![t(MORE)],
         }
     }
 }
@@ -109,7 +110,7 @@ pub fn click(left: Rect, pos: Position, rows: &[Row], old: usize, first: usize) 
     if index >= old || line >= old_rows(left, sessions) {
         return None;
     }
-    let hit = on(DELETE) && row % OLD == 1;
+    let hit = on(t(DELETE)) && row % OLD == 1;
     Some(if hit {
         Click::Delete(index)
     } else {
@@ -122,9 +123,9 @@ pub fn left(f: &mut Frame, area: Rect, sessions: &[Row], old: &[Leader], first: 
         return;
     }
     let title = if sessions.is_empty() {
-        " PAST LEADERS "
+        t(" PAST LEADERS ")
     } else {
-        " SESSIONS "
+        t(" SESSIONS ")
     };
     let block = Block::new()
         .borders(Borders::RIGHT | Borders::TOP)
@@ -150,7 +151,7 @@ pub fn left(f: &mut Frame, area: Rect, sessions: &[Row], old: &[Leader], first: 
             for button in buttons {
                 let size = button.len() as u16;
                 let x = right.saturating_sub(size);
-                let style = match *button == DELETE {
+                let style = match *button == t(DELETE) {
                     true => Style::new().light_red(),
                     false => Style::new(),
                 };
@@ -178,18 +179,18 @@ pub fn left(f: &mut Frame, area: Rect, sessions: &[Row], old: &[Leader], first: 
         row(f, y, Line::from(vec![Span::raw(first).dim(), dot, name]));
         row(f, y + 2, Line::from(gap).dim());
         let buttons = s.target.buttons();
-        let text = Span::styled(status.text(room(buttons)), status.style());
-        detail(f, y + 1, second, text, buttons);
+        let text = Span::styled(status.text(room(&buttons)), status.style());
+        detail(f, y + 1, second, text, &buttons);
     }
     let top = old_top(area, sessions.len());
     if old.is_empty() {
         if sessions.is_empty() {
-            row(f, top, Line::from(" None yet.").dim());
+            row(f, top, Line::from(t(" None yet.")).dim());
         }
         return;
     }
     if !sessions.is_empty() {
-        row(f, top - 1, Line::from(" PAST LEADERS").dim());
+        row(f, top - 1, Line::from(t(" PAST LEADERS")).dim());
     }
     let shown = old.iter().skip(first).take(old_rows(area, sessions.len()));
     for (i, l) in shown.enumerate() {
@@ -206,7 +207,7 @@ pub fn left(f: &mut Frame, area: Rect, sessions: &[Row], old: &[Leader], first: 
             y + 1,
             "    ",
             Span::raw(format!("{} · {time}", l.account)).dim(),
-            &[DELETE],
+            &[t(DELETE)],
         );
     }
 }

@@ -1,5 +1,6 @@
 //! Questions about unsaved files.
 
+use crate::language::{say, t};
 use std::path::PathBuf;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -46,9 +47,9 @@ pub struct Ask {
 impl Ask {
     pub fn new(key: u64, kind: Kind, name: &str, closing: bool) -> Self {
         let title = match kind {
-            Kind::Close => format!(" Save {name}? "),
-            Kind::Changed => format!(" {name} was changed on disk "),
-            Kind::Name(_) => format!(" Save {name} as "),
+            Kind::Close => say!(" Save {}? ", name),
+            Kind::Changed => say!(" {} was changed on disk ", name),
+            Kind::Name(_) => say!(" Save {} as ", name),
         };
         Self {
             key,
@@ -110,23 +111,26 @@ impl Ask {
         };
         let buttons = match &self.kind {
             Kind::Close => {
-                let text = "Your changes will be lost if you discard them.";
-                f.render_widget(Paragraph::new(text).wrap(Wrap { trim: true }), row(0, 3));
-                vec![(Choice::Save, "[S SAVE]"), (Choice::Discard, "[D DISCARD]")]
-            }
-            Kind::Changed => {
-                let text = "OVERWRITE replaces it with your version. \
-                            RELOAD drops your changes and shows the version on disk.";
+                let text = t("Your changes will be lost if you discard them.");
                 f.render_widget(Paragraph::new(text).wrap(Wrap { trim: true }), row(0, 3));
                 vec![
-                    (Choice::Overwrite, "[O OVERWRITE]"),
-                    (Choice::Reload, "[R RELOAD]"),
+                    (Choice::Save, t("[S SAVE]")),
+                    (Choice::Discard, t("[D DISCARD]")),
+                ]
+            }
+            Kind::Changed => {
+                let text = t("OVERWRITE replaces it with your version. \
+                            RELOAD drops your changes and shows the version on disk.");
+                f.render_widget(Paragraph::new(text).wrap(Wrap { trim: true }), row(0, 3));
+                vec![
+                    (Choice::Overwrite, t("[O OVERWRITE]")),
+                    (Choice::Reload, t("[R RELOAD]")),
                 ]
             }
             Kind::Name(dir) => {
                 let room = usize::from(row(0, 1).width);
                 let dir = crate::text::short_path(dir, "\0".as_ref(), room.saturating_sub(4));
-                f.render_widget(Paragraph::new(format!("in {dir}/")).dim(), row(0, 1));
+                f.render_widget(Paragraph::new(say!("in {}/", dir)).dim(), row(0, 1));
                 let input = row(1, 1);
                 // The end of it must be visible while typing.
                 let typed = crate::text::short_path(self.input.as_ref(), "\0".as_ref(), room - 8);
@@ -135,12 +139,12 @@ impl Ask {
                 f.set_cursor_position((input.x + 6 + width, input.y));
                 let error = Paragraph::new(self.error.as_str()).light_red();
                 f.render_widget(error, row(2, 1));
-                vec![(Choice::Save, "[ENTER SAVE]")]
+                vec![(Choice::Save, t("[ENTER SAVE]"))]
             }
         };
         let all = buttons
             .into_iter()
-            .chain([(Choice::Cancel, "[ESC CANCEL]")]);
+            .chain([(Choice::Cancel, t("[ESC CANCEL]"))]);
         let mut x = inner.x + 1;
         self.hits.clear();
         for (choice, text) in all {

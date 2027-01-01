@@ -7,6 +7,7 @@ use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph};
 
+use crate::language::{say, t};
 use crate::store::Worker;
 
 const CLOSE: &str = "[ESC CLOSE]";
@@ -52,7 +53,7 @@ impl Manager {
         let height = (self.rows.len() * 3 + 5).clamp(9, 40) as u16;
         let area = area.centered(Constraint::Max(90), Constraint::Max(height));
         f.render_widget(Clear, area);
-        let block = Block::bordered().title(format!(" Workers ({}) ", self.rows.len()));
+        let block = Block::bordered().title(say!(" Workers ({}) ", self.rows.len()));
         let inner = block.inner(area);
         f.render_widget(block, area);
 
@@ -62,7 +63,7 @@ impl Manager {
         self.first = self.first.max((self.selected + 1).saturating_sub(room));
         self.hits.clear();
         if self.rows.is_empty() {
-            let text = Paragraph::new(" No workers yet.").dim();
+            let text = Paragraph::new(t(" No workers yet.")).dim();
             f.render_widget(text, inner);
         }
         for (n, row) in self.rows.iter().enumerate().skip(self.first).take(room) {
@@ -81,7 +82,7 @@ impl Manager {
             f.render_widget(Line::from(vec![Span::styled(dot, color), name]), line(y));
             let project = w.project.file_name().unwrap_or_default().to_string_lossy();
             let state = match row.state.as_str() {
-                "" => "checking...",
+                "" => t("checking..."),
                 state => state,
             };
             let info = format!(
@@ -90,9 +91,9 @@ impl Manager {
                 w.account
             );
             f.render_widget(Line::from(info).dim(), line(y + 1));
-            let x = inner.right().saturating_sub(DELETE.len() as u16 + 1);
-            let delete = Rect::new(x, y, DELETE.len() as u16, 1).intersection(inner);
-            f.render_widget(Paragraph::new(DELETE).light_red(), delete);
+            let x = inner.right().saturating_sub(t(DELETE).len() as u16 + 1);
+            let delete = Rect::new(x, y, t(DELETE).len() as u16, 1).intersection(inner);
+            f.render_widget(Paragraph::new(t(DELETE)).light_red(), delete);
             let whole = Rect {
                 height: 2,
                 ..line(y)
@@ -101,10 +102,10 @@ impl Manager {
             self.hits.push((n, whole, delete));
         }
         let y = inner.bottom().saturating_sub(1);
-        self.close = Rect::new(inner.x + 1, y, CLOSE.len() as u16, 1).intersection(inner);
-        f.render_widget(Paragraph::new(CLOSE), self.close);
+        self.close = Rect::new(inner.x + 1, y, t(CLOSE).len() as u16, 1).intersection(inner);
+        f.render_widget(Paragraph::new(t(CLOSE)), self.close);
         let hint = Rect::new(inner.x + 15, y, inner.width.saturating_sub(15), 1);
-        let text = Paragraph::new("click or Enter: open   x: delete").dim();
+        let text = Paragraph::new(t("click or Enter: open   x: delete")).dim();
         f.render_widget(text, hint.intersection(inner));
     }
 

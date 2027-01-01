@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::language::{say, t};
 use crate::notifier;
 use crate::remote::news;
 
@@ -120,14 +121,14 @@ fn summary(items: &[Item]) -> Note {
     let mut parts = Vec::new();
     match proposals[..] {
         [] => {}
-        [(what, who)] => parts.push(format!("{who}: {what} needs your approval.")),
-        _ => parts.push(format!("{} proposals need your approval.", proposals.len())),
+        [(what, who)] => parts.push(say!("{}: {} needs your approval.", who, t(what))),
+        _ => parts.push(say!("{} proposals need your approval.", proposals.len())),
     }
     if !asking.is_empty() {
-        parts.push(format!("Waiting for your answer: {}.", asking.join(", ")));
+        parts.push(say!("Waiting for your answer: {}.", asking.join(", ")));
     }
     if parts.is_empty() {
-        parts.push("The leader finished answering.".into());
+        parts.push(t("The leader finished answering.").into());
     }
     Note {
         title,

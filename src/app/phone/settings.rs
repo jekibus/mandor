@@ -7,6 +7,7 @@ use serde_json::json;
 
 use super::super::{App, Popup};
 use crate::editor::clipboard;
+use crate::language::{self, say, t};
 use crate::phone::api::{self, Api};
 use crate::phone::popup::{Choice, PhonePopup, name};
 use crate::phone::{Config, Group};
@@ -87,12 +88,12 @@ impl App {
             }
             Choice::Copy(text) => {
                 thread::spawn(move || clipboard::copy(&text));
-                self.phone_note("Copied.".into());
+                self.phone_note(t("Copied.").into());
             }
             Choice::Test(project) => {
-                let text = format!("Test: this group gets the news of {}.", name(&project));
+                let text = say!("Test: this group gets the news of {}.", name(&project));
                 self.phone.say(&[project], &text);
-                self.phone_note("Sent. Look at your phone.".into());
+                self.phone_note(t("Sent. Look at your phone.").into());
             }
             Choice::Buttons(project) => {
                 if let Some(group) = self.phone.config.groups.get_mut(&project) {
@@ -122,7 +123,7 @@ impl App {
         };
         let token = popup.token.trim().to_string();
         if let Err(e) = api::check(&token) {
-            return popup.note = format!("{e:#}");
+            return popup.note = language::error(&e);
         }
         popup.busy = true;
         let api = Api { server, token };
@@ -135,7 +136,7 @@ impl App {
                 popup.busy = false;
                 let bot = match result {
                     Ok(me) => me["username"].as_str().unwrap_or_default().to_string(),
-                    Err(e) => return popup.note = format!("Telegram says: {}", e.text),
+                    Err(e) => return popup.note = say!("Telegram says: {}", e.text),
                 };
                 (popup.typing, popup.note) = (false, String::new());
                 popup.token.clear();
@@ -164,7 +165,7 @@ impl App {
         };
         let Some(owner) = from else {
             return self.phone_note(
-                "You are an anonymous admin in that group. Turn that off there, and try again."
+                t("You are an anonymous admin in that group. Turn that off there, and try again.")
                     .into(),
             );
         };
@@ -182,14 +183,14 @@ impl App {
         self.phone.connecting = None;
         if let Some(popup) = self.phone_popup() {
             popup.connecting = None;
-            popup.note = format!("Connected to {}.", group.title);
+            popup.note = say!("Connected to {}.", group.title);
         }
         let group = Group {
             buttons: false,
             commands: false,
             ..group
         };
-        let text = format!(
+        let text = say!(
             "Connected: this group gets the news of {}.",
             name(Path::new(&project))
         );

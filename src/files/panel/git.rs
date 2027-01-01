@@ -9,6 +9,7 @@ use ratatui::widgets::Paragraph;
 
 use super::{Click, Hits};
 use crate::files::Status;
+use crate::language::t;
 
 pub struct Buttons<'a> {
     /// Checked files.
@@ -44,13 +45,13 @@ impl Buttons<'_> {
             f.render_widget(Paragraph::new(text).light_yellow(), row);
             let used = (text.len() as u16 + 1).min(row.width);
             let rest = Rect::new(row.x + used, row.y, row.width - used, 1);
-            put(f, rest, hits, vec![(Click::Stop, "[STOP]")]);
+            put(f, rest, hits, vec![(Click::Stop, t("[STOP]"))]);
             return;
         }
         let all = vec![
-            (Click::Pull, "[PULL]"),
-            (Click::Push, "[PUSH]"),
-            (Click::Fetch, "[FETCH]"),
+            (Click::Pull, t("[PULL]")),
+            (Click::Push, t("[PUSH]")),
+            (Click::Fetch, t("[FETCH]")),
         ];
         put(f, row, hits, all);
     }
@@ -61,9 +62,9 @@ impl Buttons<'_> {
         }
         let all = status.changes.iter().all(|c| self.picked.contains(&c.path));
         let all = vec![
-            (Click::PickAll, if all { "[NONE]" } else { "[ALL]" }),
-            (Click::Commit, "[COMMIT]"),
-            (Click::Discard, "[DISCARD]"),
+            (Click::PickAll, if all { t("[NONE]") } else { t("[ALL]") }),
+            (Click::Commit, t("[COMMIT]")),
+            (Click::Discard, t("[DISCARD]")),
         ];
         put(f, row, hits, all);
     }

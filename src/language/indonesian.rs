@@ -1,7 +1,17 @@
 //! The only file with text that is not English: what Mandor writes in Indonesian.
 
+mod errors;
+mod failures;
+mod files;
+mod frame;
+mod github;
+mod inbox;
+mod popups;
+mod remote;
+mod same;
+
 /// English as in the code, and Indonesian. `{}` marks places for values, in the same order.
-pub const TEXTS: &[(&str, &str)] = &[
+pub const PHONE: &[(&str, &str)] = &[
     ("Question {} of {}", "Pertanyaan {} dari {}"),
     // Buttons.
     ("APPROVE", "SETUJU"),
@@ -63,7 +73,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Approve it on the computer.", "Setujui di komputer."),
     (
         "To do it here, turn on COMMANDS in [PHONE].",
-        "Supaya bisa di sini, nyalakan COMMANDS di [PHONE].",
+        "Supaya bisa di sini, nyalakan PERINTAH di [HP].",
     ),
     // Plans.
     ("PLAN", "RENCANA"),
@@ -130,7 +140,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Decide it on the computer.", "Putuskan di komputer."),
     (
         "Decide it on the computer, or turn on BUTTONS in [PHONE].",
-        "Putuskan di komputer, atau nyalakan BUTTONS di [PHONE].",
+        "Putuskan di komputer, atau nyalakan TOMBOL di [HP].",
     ),
     (
         "The vault locks in {} minutes, and something still waits for you.",
@@ -140,4 +150,18 @@ pub const TEXTS: &[(&str, &str)] = &[
         "{} failed. Look at it on the computer.",
         "{} gagal. Lihat di komputer.",
     ),
+];
+
+/// Errors, with `{}` for what is filled in. Only used when they are shown.
+pub const ERRORS: [&[(&str, &str)]; 2] = [errors::TEXTS, failures::TEXTS];
+
+pub const ALL: [&[(&str, &str)]; 8] = [
+    PHONE,
+    same::TEXTS,
+    frame::TEXTS,
+    popups::TEXTS,
+    files::TEXTS,
+    inbox::TEXTS,
+    github::TEXTS,
+    remote::TEXTS,
 ];

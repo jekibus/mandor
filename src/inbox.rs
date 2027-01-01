@@ -15,6 +15,7 @@ use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 use crate::app::{Accounts, Proposal};
 use crate::bases::Bases;
 use crate::github::LINES;
+use crate::language::{en, say, t};
 
 #[derive(Clone, PartialEq)]
 pub enum Choice {
@@ -29,9 +30,9 @@ pub enum Choice {
 }
 
 const BUTTONS: [(Choice, &str); 3] = [
-    (Choice::Later, "[ESC LATER]"),
-    (Choice::Reject, "[R REJECT]"),
-    (Choice::Approve, "[Y APPROVE]"),
+    (Choice::Later, en("[ESC LATER]")),
+    (Choice::Reject, en("[R REJECT]")),
+    (Choice::Approve, en("[Y APPROVE]")),
 ];
 
 #[derive(Default)]
@@ -52,13 +53,13 @@ const PART: &str = "━━ ";
 fn paint(text: &str) -> Text<'static> {
     let mut diff = false;
     let line = |line: &str| {
-        if line.starts_with("diff --git ") || line == LINES {
+        if line.starts_with("diff --git ") || line == t(LINES) {
             diff = true;
         } else if line.starts_with(PART) {
             diff = false;
         }
         let style = match line.as_bytes() {
-            _ if line == LINES => Style::new().bold(),
+            _ if line == t(LINES) => Style::new().bold(),
             [b'!', b'!', ..] => Style::new().fg(Color::Yellow).bold(),
             _ if !diff => Style::new(),
             [b'+', ..] => Style::new().fg(Color::Green),
@@ -77,27 +78,31 @@ fn head(p: &Proposal) -> String {
     let w = &p.worker;
     let project = w.project.display();
     if p.about_leader() {
-        return format!("Leader   {}", p.leader);
+        return say!("Leader   {}", p.leader);
     }
     // A proposal for a project, not from a worker.
     if w.name.is_empty() {
-        return format!("Project  {project}\nLeader   {}", p.leader);
+        return say!("Project  {}\nLeader   {}", project, p.leader);
     }
     if p.creates_git() {
-        return format!(
-            "Project  {project}\nWorker   {}\nLeader   {}",
-            w.name, p.leader
+        return say!(
+            "Project  {}\nWorker   {}\nLeader   {}",
+            project,
+            w.name,
+            p.leader
         );
     }
     let base = match p.bases() {
         Some(bases) => &bases.selected,
         None => w.base.as_deref().unwrap_or("?"),
     };
-    format!(
-        "Worker   {}, account {}\nProject  {project}\nBranch   {} from {base}\nLeader   {}",
+    say!(
+        "Worker   {}, account {}\nProject  {}\nBranch   {} from {}\nLeader   {}",
         w.name,
         w.account,
+        project,
         w.branch_label(),
+        base,
         p.leader
     )
 }
@@ -114,17 +119,17 @@ fn body(f: &mut Frame, text: &str, area: Rect, scroll: &mut u16) {
     f.render_widget(shown.scroll((*scroll, 0)), area);
     if total > area.height {
         let hint = Rect::new(area.x, area.bottom(), area.width, 1).intersection(f.area());
-        f.render_widget(Paragraph::new("scroll to read everything").dim(), hint);
+        f.render_widget(Paragraph::new(t("scroll to read everything")).dim(), hint);
     }
 }
 
 impl InboxPopup {
     pub fn draw(&mut self, f: &mut Frame, p: &Proposal, accounts: &Accounts, count: usize) {
-        let (title, text) = (p.title(), p.shown());
+        let (title, text) = (t(p.title()), p.shown());
         let area = f.area();
         let area = area.centered(Constraint::Max(110), Constraint::Percentage(90));
         f.render_widget(Clear, area);
-        let block = Block::bordered().title(format!(" Inbox ({count}): {title} "));
+        let block = Block::bordered().title(say!(" Inbox ({}): {} ", count, title));
         let inner = block.inner(area);
         f.render_widget(block, area);
 
@@ -153,9 +158,9 @@ impl InboxPopup {
         body(f, &text, part(top, room), &mut self.scroll);
 
         let mut left = x;
-        for (choice, label) in BUTTONS {
+        for (choice, label) in BUTTONS.map(|(choice, text)| (choice, t(text))) {
             let label = match choice {
-                Choice::Approve if p.creates_git() => "[Y CREATE GIT]",
+                Choice::Approve if p.creates_git() => t("[Y CREATE GIT]"),
                 _ => label,
             };
             let y = inner.bottom().saturating_sub(1);
@@ -182,8 +187,8 @@ impl InboxPopup {
             .intersection(area)
         };
         let title = match bases.local {
-            true => "Base branch",
-            false => "Base branch, also the PR target",
+            true => t("Base branch"),
+            false => t("Base branch, also the PR target"),
         };
         f.render_widget(Paragraph::new(title).dim(), row(0));
         f.render_widget(Paragraph::new(paint(&bases.note())), row(2));
@@ -212,7 +217,7 @@ impl InboxPopup {
             }
             button(&mut x, format!("{mark} {name}"), Choice::Base(name.clone()));
         }
-        button(&mut x, "[M MORE]".into(), Choice::MoreBases);
+        button(&mut x, t("[M MORE]").into(), Choice::MoreBases);
     }
 
     fn has_bases(&self) -> bool {

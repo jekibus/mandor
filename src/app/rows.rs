@@ -2,6 +2,7 @@
 
 use super::App;
 use crate::columns::{Branch, Row, Status, Target};
+use crate::language::say;
 use crate::store::Worker;
 
 /// The most stopped workers shown below one leader. The rest is behind `[MORE]`.
@@ -67,7 +68,7 @@ impl App {
         };
         let mut rows: Vec<_> = all.iter().take(most).map(one).collect();
         if all.len() > most {
-            rows.push(row(Target::More, format!("+{} more", all.len() - most)));
+            rows.push(row(Target::More, say!("+{} more", all.len() - most)));
         }
         rows
     }

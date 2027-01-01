@@ -11,6 +11,7 @@ mod fetch;
 mod files;
 mod gitops;
 mod init;
+mod language;
 mod layout;
 mod limits;
 mod manage;

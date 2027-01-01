@@ -8,6 +8,7 @@ mod remote;
 mod run;
 mod write;
 
+use crate::language::t;
 use std::path::PathBuf;
 
 pub use self::plan::{Plan, plan};
@@ -66,17 +67,17 @@ impl Op {
     /// Shown while it is running.
     pub fn doing(&self) -> &'static str {
         match self {
-            Self::Fetch => "fetching...",
-            Self::Pull => "pulling...",
-            Self::Push(_) => "pushing...",
-            Self::Merge(_) => "merging...",
-            Self::Switch(_) => "switching...",
-            Self::Revert(_) => "reverting...",
-            Self::Soft(_) | Self::Hard(_) => "resetting...",
-            Self::Branch(..) | Self::Tag(..) => "creating...",
-            Self::Discard(_) => "discarding...",
-            Self::Commit(..) => "committing...",
-            Self::Abort(_) => "aborting...",
+            Self::Fetch => t("fetching..."),
+            Self::Pull => t("pulling..."),
+            Self::Push(_) => t("pushing..."),
+            Self::Merge(_) => t("merging..."),
+            Self::Switch(_) => t("switching..."),
+            Self::Revert(_) => t("reverting..."),
+            Self::Soft(_) | Self::Hard(_) => t("resetting..."),
+            Self::Branch(..) | Self::Tag(..) => t("creating..."),
+            Self::Discard(_) => t("discarding..."),
+            Self::Commit(..) => t("committing..."),
+            Self::Abort(_) => t("aborting..."),
         }
     }
 }

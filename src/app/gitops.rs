@@ -14,6 +14,7 @@ use crate::files::{Click, Mode, Place};
 use crate::gitops::menu::{Item, Menu};
 use crate::gitops::popup::{Answer, GitPopup, Kind};
 use crate::gitops::{Done, Op, Ref, Runner, Running, plan};
+use crate::language::{say, t};
 
 /// How long the last command result is shown.
 const NOTE: Duration = Duration::from_secs(6);
@@ -95,7 +96,7 @@ impl App {
             Item::Copy(id) => match self.runner(&dir).git(&["rev-parse", &id]) {
                 Ok(full) => {
                     clipboard::copy(full.trim());
-                    self.git_note(dir, format!("Copied {id}."));
+                    self.git_note(dir, say!("Copied {}.", id));
                 }
                 Err(e) => self.notice(&e),
             },
@@ -164,14 +165,14 @@ impl App {
                 self.git_note(dir, text);
             }
             Ok(Done::Conflict(files)) => {
-                let mut text = String::from("These files have conflicts:\n");
+                let mut text = String::from(t("These files have conflicts:\n"));
                 for name in files.iter().take(NAMES) {
                     text += &format!("  {name}\n");
                 }
                 if files.len() > NAMES {
-                    text += &format!("  and {} more\n", files.len() - NAMES);
+                    text += &say!("  and {} more\n", files.len() - NAMES);
                 }
-                text += "Fix them, then COMMIT in the GIT tab,\nor ABORT there.";
+                text += t("Fix them, then COMMIT in the GIT tab,\nor ABORT there.");
                 self.notice(&anyhow!(text));
             }
             Ok(Done::Next(next)) if self.owns(&dir) => self.ask_git(dir, next),

@@ -6,13 +6,14 @@ use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
+use crate::language::{en, say, t};
 use crate::text::clip;
 
 /// The most lines written. The rest is in the dialog.
 const ROWS: usize = 5;
 const OPEN: &str = "[OPEN]";
 /// Tells a new user what this part is for.
-const EMPTY: [&str; 2] = [" Questions and approvals", " appear here."];
+const EMPTY: [&str; 2] = [en(" Questions and approvals"), en(" appear here.")];
 
 /// Height of the list with its title, and an empty line below it if there is room.
 /// `room` is what is left of the left column after the session list.
@@ -37,33 +38,33 @@ pub fn rows(count: usize, height: u16) -> usize {
 }
 
 /// `rows`: the type, and the worker or leader name.
-pub fn section(f: &mut Frame, area: Rect, inbox: &[(&str, String)]) {
+pub fn section(f: &mut Frame, area: Rect, inbox: &[(&'static str, String)]) {
     if area.is_empty() {
         return;
     }
     let block = Block::new().borders(Borders::RIGHT | Borders::TOP);
     if inbox.is_empty() {
-        f.render_widget(block.title(" INBOX "), area);
+        f.render_widget(block.title(t(" INBOX ")), area);
         let place = Rect::new(area.x, area.y + 1, area.width - 1, EMPTY.len() as u16);
-        let text = EMPTY.map(Line::from).to_vec();
+        let text = EMPTY.map(|text| Line::from(t(text))).to_vec();
         return f.render_widget(Paragraph::new(text).dim(), place.intersection(area));
     }
     let title = Span::styled(
-        format!(" INBOX ({}) ", inbox.len()),
+        say!(" INBOX ({}) ", inbox.len()),
         Style::new().fg(Color::LightYellow).bold(),
     );
     f.render_widget(block.title(title), area);
-    let size = OPEN.len() as u16;
+    let size = t(OPEN).len() as u16;
     let button = Rect::new(area.right().saturating_sub(size + 2), area.y, size, 1);
-    f.render_widget(Paragraph::new(OPEN), button.intersection(area));
+    f.render_widget(Paragraph::new(t(OPEN)), button.intersection(area));
 
     let rows = lines(inbox.len(), area.height);
     let width = usize::from(area.width.saturating_sub(2));
     for i in 0..rows {
-        let (kind, name) = &inbox[i];
+        let (kind, name) = (t(inbox[i].0), &inbox[i].1);
         let last = i + 1 == rows && inbox.len() > rows;
         let line = if last {
-            Line::from(format!(" +{} more", inbox.len() - i)).dim()
+            Line::from(say!(" +{} more", inbox.len() - i)).dim()
         } else {
             let room = width.saturating_sub(kind.len() + 2);
             let name = Span::raw(clip(name, room));

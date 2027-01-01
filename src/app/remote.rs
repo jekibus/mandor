@@ -1,6 +1,7 @@
 //! The [REMOTE] button.
 
 use super::{App, Popup};
+use crate::language;
 use crate::notify;
 use crate::remote::popup::{Choice, RemotePopup};
 use crate::remote::{self, Remote};
@@ -29,7 +30,7 @@ impl App {
             });
         match saved {
             Ok(known) => popup.shared = known.share,
-            Err(e) => return popup.note = format!("{e:#}"),
+            Err(e) => return popup.note = language::error(&e),
         }
         if choice == Choice::Share {
             popup.note.clear();
@@ -51,7 +52,7 @@ impl App {
                 (Some(i), result) => {
                     if let Popup::Remote(popup) = &mut app.popups[i] {
                         popup.busy = false;
-                        popup.note = result.unwrap_or_else(|e| format!("{e:#}"));
+                        popup.note = result.unwrap_or_else(|e| language::error(&e));
                     }
                 }
                 // Closed meanwhile. Only a failure still matters.

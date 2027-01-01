@@ -8,6 +8,7 @@ use crate::desk::{BOTTOM, Desk, FileTab, Tab};
 use crate::editor::Outcome;
 use crate::editor::ask::{Ask, Choice, Kind};
 use crate::files::{Doc, Mode, Viewer, read_bytes, save};
+use crate::language;
 
 impl App {
     /// A new file without a name. Until the view is split, always below Claude.
@@ -156,7 +157,7 @@ impl App {
             && let Err(e) = self.save_as(key, &typed)
         {
             if let Some(Popup::Ask(ask)) = self.popups.last_mut() {
-                ask.error = format!("{e:#}");
+                ask.error = language::error(&e);
             }
             return;
         }

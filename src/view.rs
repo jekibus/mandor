@@ -8,6 +8,7 @@ use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
+use crate::language::{say, t};
 use crate::text::wrap;
 
 const LEFT: u16 = 28;
@@ -185,9 +186,9 @@ pub fn choose(f: &mut Frame, title: &str, text: &str, yes: &str, other: &str) ->
     f.render_widget(text, body.intersection(inner));
 
     let no = if yes.is_empty() {
-        "[ESC CLOSE]"
+        t("[ESC CLOSE]")
     } else {
-        "[ESC CANCEL]"
+        t("[ESC CANCEL]")
     };
     let y = inner.y + rows + 1;
     let button = |x: u16, text: &str| Rect::new(x, y, text.len() as u16, 1).intersection(inner);
@@ -216,10 +217,10 @@ pub fn ended(f: &mut Frame, area: Rect, name: &str, reopen: bool) -> Buttons {
     let inner = block.inner(area);
     f.render_widget(block, area);
     let text = Rect::new(inner.x + 1, inner.y, inner.width.saturating_sub(1), 1);
-    let note = Paragraph::new(format!("Session {name} stopped.")).bold();
+    let note = Paragraph::new(say!("Session {} stopped.", name)).bold();
     f.render_widget(note, text.intersection(inner));
-    let yes = if reopen { "[ENTER REOPEN]" } else { "" };
-    let no = "[ESC CLOSE]";
+    let yes = if reopen { t("[ENTER REOPEN]") } else { "" };
+    let no = t("[ESC CLOSE]");
     let mut x = inner.x + 1;
     let mut button = |text: &str| {
         let area = Rect::new(x, inner.y + 1, text.len() as u16, 1).intersection(inner);

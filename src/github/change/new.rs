@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::{Act, Before, Call, Change, Planned};
 use crate::github::pull::{self, Compare, NewPr};
+use crate::language::{say, t};
 
 /// Compares the newest branches on GitHub. Commits that are only on this computer are left out.
 pub fn plan(project: &Path, repo: String, change: &Change, pr: &NewPr) -> Result<Planned> {
@@ -22,15 +23,20 @@ pub fn describe(repo: String, change: &Change, pr: &NewPr, found: &Compare) -> P
     let state = if pr.draft {
         "draft"
     } else {
-        "ready for review"
+        t("ready for review")
     };
-    let mut note = format!(
-        "Repo     {repo}\nFrom     {}\nTo       {}\nContent  {} commits, {} files\nPR       {state}",
-        pr.from, pr.to, found.commits, found.files
+    let mut note = say!(
+        "Repo     {}\nFrom     {}\nTo       {}\nContent  {} commits, {} files\nPR       {}",
+        repo,
+        pr.from,
+        pr.to,
+        found.commits,
+        found.files,
+        state
     );
     match &found.conflicts {
-        Some(files) if files.is_empty() => note += "\nConflict none",
-        Some(files) => note += &format!("\n!! CONFLICTS in {}", files.join(", ")),
+        Some(files) if files.is_empty() => note += t("\nConflict none"),
+        Some(files) => note += &say!("\n!! CONFLICTS in {}", files.join(", ")),
         None => {}
     }
     Planned {
@@ -38,9 +44,11 @@ pub fn describe(repo: String, change: &Change, pr: &NewPr, found: &Compare) -> P
         change: change.clone(),
         repo,
         note,
-        text: format!(
+        text: say!(
             "{}\n\n{}\n\n━━ Commits ━━\n{}",
-            pr.title, pr.body, found.list
+            pr.title,
+            pr.body,
+            found.list
         ),
         before: Before {
             head: found.head.clone(),

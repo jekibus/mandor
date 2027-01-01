@@ -5,6 +5,7 @@ use std::fs;
 use anyhow::{Context, Result, bail};
 
 use super::{Doing, Runner};
+use crate::language::say;
 use crate::text::now;
 
 const FROM: [&str; 2] = ["--pathspec-from-file=-", "--pathspec-file-nul"];
@@ -53,7 +54,7 @@ impl Runner {
             }
         }
         let head = self.git(&["log", "-1", "--format=%h %s"])?;
-        Ok(format!("Committed {}", head.trim()))
+        Ok(say!("Committed {}", head.trim()))
     }
 
     /// Files in the last commit are restored. New files move to `trash`.
@@ -88,8 +89,8 @@ impl Runner {
             self.on(&args, &old)?;
         }
         Ok(match paths {
-            [one] => format!("Discarded {one}."),
-            all => format!("Discarded {} files.", all.len()),
+            [one] => say!("Discarded {}.", one),
+            all => say!("Discarded {} files.", all.len()),
         })
     }
 }

@@ -11,6 +11,7 @@ use std::thread;
 use anyhow::{Context, Result, bail};
 
 use super::{Doing, Done, Kind, Op};
+use crate::language::{say, t};
 use crate::process::Tracker;
 
 /// Output shown on failure, for example from a hook.
@@ -125,7 +126,7 @@ impl Runner {
         let text = match op {
             Op::Fetch => {
                 self.git(&["fetch"])?;
-                "Fetched.".into()
+                t("Fetched.").into()
             }
             Op::Pull => return self.pull(),
             Op::Push(target) => {
@@ -136,7 +137,7 @@ impl Runner {
                     Kind::Tag => self.git(&["push", &remote, &spec])?,
                     _ => self.git(&["push", "-u", &remote, &spec])?,
                 };
-                format!("Pushed {} to {remote}.", target.name)
+                say!("Pushed {} to {}.", target.name, remote)
             }
             Op::Merge(from) => {
                 let kind = match from.kind {
@@ -147,7 +148,7 @@ impl Runner {
                 let into = self.branch().unwrap_or("HEAD".into());
                 let note = format!("Merge {kind} '{}' into {into}", from.name);
                 let done = self.git(&["merge", "-m", &note, &from.full()]);
-                return self.settled(done, format!("Merged {}.", from.name));
+                return self.settled(done, say!("Merged {}.", from.name));
             }
             Op::Switch(to) => self.switch(to)?,
             Op::Revert(id) => {
@@ -156,11 +157,11 @@ impl Runner {
                     args.extend(["-m", "1"]);
                 }
                 args.push(id);
-                return self.settled(self.git(&args), format!("Reverted {id}."));
+                return self.settled(self.git(&args), say!("Reverted {}.", id));
             }
             Op::Soft(id) => {
                 self.git(&["reset", "--soft", id])?;
-                format!("Soft reset to {id}.")
+                say!("Soft reset to {}.", id)
             }
             Op::Hard(id) => {
                 let stashed = self.dirty()? > 0;
@@ -173,25 +174,25 @@ impl Runner {
                 }
                 self.git(&["reset", "--hard", id])?;
                 match stashed {
-                    true => format!("Hard reset to {id}, changes are in git stash."),
-                    false => format!("Hard reset to {id}."),
+                    true => say!("Hard reset to {}, changes are in git stash.", id),
+                    false => say!("Hard reset to {}.", id),
                 }
             }
             Op::Branch(name, id) => {
                 self.check_name("heads", name)?;
                 self.git(&["branch", "--no-track", name, id])?;
-                format!("Created branch {name}.")
+                say!("Created branch {}.", name)
             }
             Op::Tag(name, id) => {
                 self.check_name("tags", name)?;
                 self.git(&["tag", name, id])?;
-                format!("Created tag {name}.")
+                say!("Created tag {}.", name)
             }
             Op::Commit(paths, message) => self.commit(paths, message)?,
             Op::Discard(paths) => self.discard(paths)?,
             Op::Abort(what) => {
                 self.git(&[what.name(), "--abort"])?;
-                format!("Aborted the {}.", what.name())
+                say!("Aborted the {}.", what.name())
             }
         };
         Ok(Done::Text(text))

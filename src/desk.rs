@@ -7,6 +7,7 @@ use std::time::Instant;
 
 pub use self::tab::{FileTab, HistoryTab, Running, Tab, Term};
 use crate::files::{Mode, Place};
+use crate::language::say;
 
 pub const TOP: usize = 0;
 pub const BOTTOM: usize = 1;
@@ -173,7 +174,7 @@ impl Desk {
 
     /// The smallest number not in use.
     pub fn term_name(&self) -> String {
-        let names = (1..).map(|n| format!("TERM {n}"));
+        let names = (1..).map(|n| say!("TERM {}", n));
         let mut free = names.filter(|name| self.terms().all(|t| t.name != *name));
         free.next().unwrap_or_default()
     }

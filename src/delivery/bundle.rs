@@ -5,6 +5,7 @@ use serde::Deserialize;
 
 use super::remote::{check_push, create_pr, push};
 use super::{Commit, changed_files, head, prepare, show};
+use crate::language::{en, many, say, t};
 use crate::store::Worker;
 use crate::worker::git;
 
@@ -96,7 +97,7 @@ pub fn prepare_bundle(w: &Worker, plan: Plan) -> Result<(Bundle, String)> {
         let files = git(dir, &args)?.lines().count();
         let message = part.message.trim();
         let title = message.lines().next().unwrap_or_default();
-        list += &format!("{}. {title}  ({})\n", n + 1, amount(files, "file"));
+        list += &format!("{}. {title}  ({})\n", n + 1, many(files, "file"));
         let changes = show(dir, &commit)?;
         details += &format!("\n{COMMIT}{} of {total} ━━\n{message}\n\n{changes}", n + 1);
         commits.push(commit);
@@ -106,7 +107,7 @@ pub fn prepare_bundle(w: &Worker, plan: Plan) -> Result<(Bundle, String)> {
         None => !changed_files(dir)?.is_empty(),
     };
     if left {
-        list += "\n!! Some changes are not part of this and stay uncommitted.\n";
+        list += t("\n!! Some changes are not part of this and stay uncommitted.\n");
     }
     let mut target = None;
     if plan.push || plan.pr.is_some() {
@@ -118,17 +119,17 @@ pub fn prepare_bundle(w: &Worker, plan: Plan) -> Result<(Bundle, String)> {
         args.extend(known.iter().map(String::as_str));
         let earlier = git(dir, &args)?;
         if !earlier.trim().is_empty() {
-            list += &format!("Commits made earlier are sent too:\n{earlier}");
+            list += &say!("Commits made earlier are sent too:\n{}", earlier);
         }
         target = Some(id);
     }
     if let Some(pr) = &plan.pr {
         let base = w.base.as_deref().unwrap_or("?");
-        list += &format!("\nNew PR into {base}: {}\n{}\n", pr.title, pr.body.trim());
+        list += &say!("\nNew PR into {}: {}\n{}\n", base, pr.title, pr.body.trim());
     }
     let mut steps = Vec::new();
     if total > 0 {
-        steps.push(amount(total, "commit"));
+        steps.push(many(total, "commit"));
     }
     steps.extend(target.is_some().then(|| "push".into()));
     steps.extend(plan.pr.is_some().then(|| "PR".into()));
@@ -144,11 +145,11 @@ pub fn prepare_bundle(w: &Worker, plan: Plan) -> Result<(Bundle, String)> {
 impl Bundle {
     pub fn title(&self) -> &'static str {
         match (self.commits.is_empty(), &self.push, &self.pr) {
-            (false, None, _) => "commits",
-            (false, Some(_), None) => "commits + push",
-            (false, Some(_), Some(_)) => "commits + push + PR",
-            (true, _, None) => "push",
-            (true, _, Some(_)) => "push + PR",
+            (false, None, _) => en("commits"),
+            (false, Some(_), None) => en("commits + push"),
+            (false, Some(_), Some(_)) => en("commits + push + PR"),
+            (true, _, None) => en("push"),
+            (true, _, Some(_)) => en("push + PR"),
         }
     }
 

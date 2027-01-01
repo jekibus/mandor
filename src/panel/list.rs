@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 
 use crate::github::Item;
+use crate::language::{self, say, t};
 use crate::text::ago;
 
 /// While this column is visible, its list is refreshed this often.
@@ -29,7 +30,7 @@ impl Mark {
 
     pub fn text(&self) -> String {
         match self {
-            Self::Planned => "planned".into(),
+            Self::Planned => t("planned").into(),
             Self::Worker(name) => format!("worker {name}"),
         }
     }
@@ -159,7 +160,7 @@ impl List {
     pub fn finish(&mut self, result: Result<Vec<Item>>) {
         self.loading = false;
         self.fetched = Some(Instant::now());
-        self.error = result.as_ref().err().map(|e| format!("{e:#}"));
+        self.error = result.as_ref().err().map(language::error);
         if let Ok(items) = result {
             let open = |n: &u64| items.iter().any(|i| i.number == *n);
             self.checked.retain(open);
@@ -169,9 +170,9 @@ impl List {
 
     pub fn state(&self) -> String {
         match (self.loading, self.fetched) {
-            (true, _) => "updating...".into(),
-            (_, Some(_)) if self.error.is_some() => "update failed".into(),
-            (_, Some(time)) => format!("updated {}", ago(time.elapsed().as_secs())),
+            (true, _) => t("updating...").into(),
+            (_, Some(_)) if self.error.is_some() => t("update failed").into(),
+            (_, Some(time)) => say!("updated {}", ago(time.elapsed().as_secs())),
             _ => String::new(),
         }
     }

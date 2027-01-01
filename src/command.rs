@@ -328,7 +328,9 @@ project already uses.";
 /// Instructions for a leader, added to the system prompt. `memories` are the memory folders
 /// of its projects.
 pub fn guide(program: &str, memories: &[PathBuf]) -> String {
-    let mut text = include_str!("leader.md").replace("MANDOR", program);
+    let mut text = crate::language::current()
+        .buttons(include_str!("leader.md"))
+        .replace("MANDOR", program);
     if !memories.is_empty() {
         text += "\nProject memory. Read MEMORY.md in these folders before assigning tasks:\n";
         for dir in memories {
@@ -343,6 +345,10 @@ one whose file was changed last, and ask the user if it is still unclear which o
 
 /// The guide of this version, for leaders whose conversation was made with an older one.
 pub fn latest_guide() -> Result<String> {
+    let base = crate::vault::base()?;
+    if let Ok(store) = crate::store::Store::load(&base, &base) {
+        crate::language::set(store.language());
+    }
     let link = crate::worker::Link::new(Path::new(""))?;
     Ok(guide(&link.program, &[]))
 }

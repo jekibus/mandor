@@ -9,6 +9,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::details::name;
 use super::{App, Popup};
+use crate::language::{self, t};
 use crate::store::Project;
 use crate::text::{clip, wrap};
 
@@ -96,7 +97,7 @@ impl Allowed {
         let height = Constraint::Length(CHROME + self.shown as u16);
         let area = f.area().centered(Constraint::Length(WIDTH), height);
         f.render_widget(Clear, area);
-        let block = Block::bordered().title(" Accounts for workers ");
+        let block = Block::bordered().title(t(" Accounts for workers "));
         let inner = block.inner(area);
         f.render_widget(block, area);
         self.hits.clear();
@@ -134,7 +135,7 @@ impl Allowed {
         }
         let y = inner.y + 2 + self.shown as u16;
         let (note, style) = match self.error.as_str() {
-            "" => (NOTE, Style::new().dim()),
+            "" => (t(NOTE), Style::new().dim()),
             error => (error, Style::new().fg(Color::LightRed)),
         };
         let lines = wrap(note, usize::from(inner.width.saturating_sub(2)));
@@ -144,8 +145,8 @@ impl Allowed {
         }
         let (mut x, y) = (x, inner.bottom().saturating_sub(1));
         for (choice, text, style) in [
-            (Choice::Cancel, "[ESC CANCEL]", Style::new()),
-            (Choice::Save, "[ENTER SAVE]", Style::new().green().bold()),
+            (Choice::Cancel, t("[ESC CANCEL]"), Style::new()),
+            (Choice::Save, t("[ENTER SAVE]"), Style::new().green().bold()),
         ] {
             let place = Rect::new(x, y, text.len() as u16, 1).intersection(inner);
             x += text.len() as u16 + 2;
@@ -196,7 +197,7 @@ impl App {
                     .store
                     .set_worker_accounts(&popup.leader, &popup.projects);
                 if let Err(e) = saved {
-                    popup.error = format!("{e:#}");
+                    popup.error = language::error(&e);
                     return;
                 }
                 let leader = popup.leader.clone();

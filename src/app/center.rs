@@ -12,6 +12,7 @@ use ratatui::widgets::Paragraph;
 
 use super::{App, size_of};
 use crate::desk::{BOTTOM, Desk, FileTab, TOP, Tab};
+use crate::language::t;
 use crate::session::Session;
 use crate::tabs::{self, Button};
 use crate::view::{self, Buttons};
@@ -221,7 +222,7 @@ impl App {
                     view::terminal(f, part.body, &screen.term, focused && typing);
                 }
                 None => {
-                    let text = " Open a file from the right, or a terminal with [+].";
+                    let text = t(" Open a file from the right, or a terminal with [+].");
                     f.render_widget(Paragraph::new(text).dim(), part.body);
                 }
             }

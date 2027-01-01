@@ -7,6 +7,7 @@ use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph};
 
+use crate::language::{say, t};
 use crate::text::clip;
 
 const CLOSE: &str = "[ESC CLOSE]";
@@ -58,7 +59,7 @@ impl List {
         let height = (entries.len() as u16 + 4 + extra).min(area.height * 9 / 10);
         let area = area.centered(Constraint::Max(110), Constraint::Length(height));
         f.render_widget(Clear, area);
-        let block = Block::bordered().title(format!(" Inbox: {} waiting ", entries.len()));
+        let block = Block::bordered().title(say!(" Inbox: {} waiting ", entries.len()));
         let inner = block.inner(area);
         f.render_widget(block, area);
         let row = |y: u16| Rect::new(inner.x + 1, y, inner.width.saturating_sub(2), 1);
@@ -67,13 +68,13 @@ impl List {
 
         let widest = |size: fn(&Entry) -> usize| entries.iter().map(size).max().unwrap_or(0);
         let columns = (
-            widest(|e| e.kind.len()),
+            widest(|e| t(e.kind).len()),
             widest(|e| e.name.chars().count()).min(NAME),
         );
         let bottom = inner.bottom().saturating_sub(1 + extra);
         if alone {
             let place = row(bottom + 1).intersection(inner);
-            f.render_widget(Paragraph::new(ALONE).dim(), place);
+            f.render_widget(Paragraph::new(t(ALONE)).dim(), place);
         }
         self.room = usize::from(bottom.saturating_sub(inner.y + 1));
         if std::mem::take(&mut self.follow) {
@@ -96,21 +97,21 @@ impl List {
             let place = Rect::new(inner.x + 1 + x, bottom, text.len() as u16, 1);
             place.intersection(inner)
         };
-        self.close = button(0, CLOSE);
-        self.open = button(CLOSE.len() as u16 + 2, OPEN);
-        f.render_widget(Paragraph::new(CLOSE), self.close);
-        f.render_widget(Paragraph::new(OPEN).light_green().bold(), self.open);
+        self.close = button(0, t(CLOSE));
+        self.open = button(t(CLOSE).len() as u16 + 2, t(OPEN));
+        f.render_widget(Paragraph::new(t(CLOSE)), self.close);
+        f.render_widget(Paragraph::new(t(OPEN)).light_green().bold(), self.open);
         // Not above the button that approves in the next popup, because of double clicks.
-        let mut from = (CLOSE.len() + OPEN.len() + 5) as u16;
+        let mut from = (t(CLOSE).len() + t(OPEN).len() + 5) as u16;
         self.all = Rect::ZERO;
         if several {
-            self.all = button(from, ALL);
-            f.render_widget(Paragraph::new(ALL).green().bold(), self.all);
-            from += ALL.len() as u16 + 3;
+            self.all = button(from, t(ALL));
+            f.render_widget(Paragraph::new(t(ALL)).green().bold(), self.all);
+            from += t(ALL).len() as u16 + 3;
         }
         if end > 0 {
-            let note = Paragraph::new("scroll for more").dim();
-            f.render_widget(note, button(from, "scroll for more"));
+            let note = Paragraph::new(t("scroll for more")).dim();
+            f.render_widget(note, button(from, t("scroll for more")));
         }
     }
 
@@ -168,7 +169,7 @@ fn line(entry: &Entry, on: bool, (kind, name): (usize, usize), width: usize) -> 
     let room = width.saturating_sub(kind + title.chars().count() + entry.time.len() + 4);
     let detail = clip(&entry.detail.replace('\t', " "), room);
     Line::from(vec![
-        Span::styled(format!("{:<kind$} ", entry.kind), color),
+        Span::styled(format!("{:<kind$} ", t(entry.kind)), color),
         Span::styled(title, style),
         Span::raw(format!(" {detail:<room$}  ")),
         Span::raw(entry.time.clone()).dim(),

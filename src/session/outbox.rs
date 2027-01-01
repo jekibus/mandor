@@ -6,6 +6,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Input, Session};
+use crate::language::en;
 
 /// How long to wait before making sure a message was sent.
 const CONFIRM: Duration = Duration::from_secs(2);
@@ -52,8 +53,8 @@ impl Session {
             return None;
         }
         Some(match self.screen().input() {
-            Input::Hidden => "question",
-            _ => "notice",
+            Input::Hidden => en("question"),
+            _ => en("notice"),
         })
     }
 

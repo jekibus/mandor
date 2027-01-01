@@ -70,6 +70,7 @@ use self::workers::Workers;
 use crate::awake::Awake;
 use crate::bar::{self, Action};
 use crate::columns;
+use crate::language;
 use crate::limits::Limits;
 use crate::notify::Alerts;
 use crate::phone::Config;
@@ -119,6 +120,7 @@ pub struct App {
 
 impl App {
     pub fn new(store: Store, spawner: Spawner, full: Rect) -> Self {
+        language::set(store.language());
         let limits = Limits::load(store.base(), store.accounts());
         let phone = Phone::new(Config::load(store.base()));
         Self {

@@ -7,6 +7,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use super::{App, Popup};
 use crate::github::{Compare, Kind, NewPr, branches, compare};
 use crate::gitops::{Runner, Running};
+use crate::language::{self, say, t};
 use crate::pull::{Answer, Found, PullPopup, Stage};
 use crate::search::{Entry, Search, Target};
 
@@ -50,7 +51,7 @@ impl App {
                     (popup.branches, popup.stage) = (found, Stage::Form);
                     app.compare_pull(project);
                 }
-                Err(e) => popup.stage = Stage::Done(" Cannot create a PR ", format!("{e:#}")),
+                Err(e) => popup.stage = Stage::Done(t(" Cannot create a PR "), language::error(&e)),
             }
         });
     }
@@ -80,7 +81,7 @@ impl App {
             if (&popup.branches.from, &popup.branches.to) == (&from, &to) {
                 popup.compared(match found {
                     Ok(found) => Found::Ready(found),
-                    Err(e) => Found::No(format!("{e:#}")),
+                    Err(e) => Found::No(language::error(&e)),
                 });
             }
         });
@@ -145,7 +146,7 @@ impl App {
         let runner = self.runner(&project);
         self.git.running.push(Running {
             dir: project.clone(),
-            text: "creating a PR...",
+            text: t("creating a PR..."),
             runner: runner.clone(),
         });
         let open = self.github.source.open;
@@ -176,9 +177,9 @@ impl App {
     fn pull_created(&mut self, result: Result<String>, sent: bool, project: PathBuf, pr: NewPr) {
         match result {
             Ok(url) => {
-                let text = format!("{} goes to {}.\n{url}", pr.from, pr.to);
+                let text = say!("{} goes to {}.\n{}", pr.from, pr.to, url);
                 if let Some(popup) = self.pull_popup(&project) {
-                    popup.stage = Stage::Done(" PR created ", text);
+                    popup.stage = Stage::Done(t(" PR created "), text);
                 }
                 if let Err(e) = self.store.set_target(&project, &pr.to) {
                     self.notice(&e);

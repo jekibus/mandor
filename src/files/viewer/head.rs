@@ -6,6 +6,7 @@ use ratatui::style::Stylize;
 use ratatui::widgets::{Block, Borders, Paragraph};
 
 use super::{Button, Mode, Viewer};
+use crate::language::t;
 use crate::text::short_path;
 
 impl Viewer {
@@ -20,19 +21,19 @@ impl Viewer {
         let key = |key: &'static str| if editing { "" } else { key };
         let mut all = Vec::new();
         if editing && self.doc.dirty() {
-            all.push((Button::Save, label("^S", "SAVE")));
+            all.push((Button::Save, label("^S", t("SAVE"))));
         }
         match self.mode {
             Mode::Full if self.doc.untitled => {}
-            Mode::Full => all.push((Button::Mode, label("", "DIFF"))),
-            Mode::Diff => all.push((Button::Mode, label("D", "FULL"))),
+            Mode::Full => all.push((Button::Mode, label("", t("DIFF")))),
+            Mode::Diff => all.push((Button::Mode, label("D", t("FULL")))),
             Mode::Commit => {}
         }
         if more {
-            all.push((Button::Previous, label(key("←"), "PREV")));
-            all.push((Button::Next, label(key("→"), "NEXT")));
+            all.push((Button::Previous, label("←", t("PREV"))));
+            all.push((Button::Next, label("→", t("NEXT"))));
         }
-        all.push((Button::Close, label(key("ESC"), "CLOSE")));
+        all.push((Button::Close, label(key("ESC"), t("CLOSE"))));
         let size = |text: &str| text.chars().count() as u16;
         let total: u16 = all.iter().map(|(_, t)| size(t) + 1).sum();
         let mut x = area.right().saturating_sub(total).max(area.x);
@@ -45,7 +46,7 @@ impl Viewer {
             f.render_widget(Block::new().borders(Borders::TOP), rest);
             if self.doc.conflict() {
                 let room = Rect::new(rest.x, rest.y, x.saturating_sub(rest.x), 1);
-                let note = Paragraph::new("changed on disk ").light_yellow();
+                let note = Paragraph::new(t("changed on disk ")).light_yellow();
                 f.render_widget(note, room.intersection(rest));
             }
         }

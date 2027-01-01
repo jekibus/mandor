@@ -1,5 +1,6 @@
 //! Pull, and switching to a branch that may only exist on the remote.
 
+use crate::language::{say, t};
 use anyhow::{Context, Result, bail};
 
 use super::{Done, Kind, Op, Ref, Runner};
@@ -38,7 +39,7 @@ impl Runner {
         self.git(&["fetch"])?;
         let behind = self.count(&["HEAD..@{u}"])?;
         if behind == 0 {
-            return Ok(Done::Text("Already up to date.".into()));
+            return Ok(Done::Text(t("Already up to date.").into()));
         }
         if self.count(&["@{u}..HEAD"])? > 0 {
             return Ok(Done::Next(Op::Merge(Ref {
@@ -48,14 +49,14 @@ impl Runner {
             })));
         }
         self.git(&["merge", "--ff-only", "@{u}"])?;
-        Ok(Done::Text(format!("Pulled {behind} commits.")))
+        Ok(Done::Text(say!("Pulled {} commits.", behind)))
     }
 
     pub(super) fn switch(&self, to: &Ref) -> Result<String> {
         let name = match to.kind {
             Kind::Tag => {
                 self.git(&["switch", "--detach", &to.full()])?;
-                return Ok(format!("Opened tag {}, without a branch.", to.name));
+                return Ok(say!("Opened tag {}, without a branch.", to.name));
             }
             Kind::Local => to.name.clone(),
             Kind::Remote => self.split(&to.name).context("unknown remote")?.1,
@@ -68,6 +69,6 @@ impl Runner {
         } else {
             self.git(&["switch", "-c", &name, "--track", &to.full()])?;
         }
-        Ok(format!("Switched to {name}."))
+        Ok(say!("Switched to {}.", name))
     }
 }

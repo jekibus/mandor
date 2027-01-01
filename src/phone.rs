@@ -6,6 +6,7 @@ pub mod parts;
 pub mod popup;
 pub mod quiz;
 
+use crate::language::say;
 use std::collections::BTreeMap;
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::Write;
@@ -130,7 +131,7 @@ pub fn without_code(text: &str) -> String {
     }
     let mut out = kept.join("\n").trim().to_string();
     if files > 0 {
-        out += &format!("\n\n{files} files, +{plus} -{minus}");
+        out += &say!("\n\n{} files, +{} -{}", files, plus, minus);
     }
     out
 }

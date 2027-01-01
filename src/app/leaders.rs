@@ -5,6 +5,7 @@ use anyhow::Result;
 use super::center::key;
 use super::{App, Popup};
 use crate::files::Mode;
+use crate::language::say;
 use crate::search::{self, Entry, Kind, Target};
 use crate::session::Session;
 use crate::store::{Choices, Leader};
@@ -37,7 +38,7 @@ impl App {
             target: Target::Session(i),
         });
         let old = self.old_leaders().into_iter().map(|l| Entry {
-            text: format!("○  {} {}  past leader", l.title(), l.account),
+            text: say!("○  {} {}  past leader", l.title(), l.account),
             target: Target::Leader(l.name),
         });
         sessions.chain(old).collect()

@@ -1,5 +1,6 @@
 //! Tidies up text for display and for folder names.
 
+use crate::language::{say, t};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -82,12 +83,12 @@ pub fn now() -> u64 {
 /// How long ago. Without "ago", so that it fits in the left column.
 pub fn ago(seconds: u64) -> String {
     match seconds {
-        0..60 => "just now".into(),
-        60..3600 => format!("{}m ago", seconds / 60),
-        3600..86_400 => format!("{}h ago", seconds / 3600),
+        0..60 => t("just now").into(),
+        60..3600 => say!("{}m ago", seconds / 60),
+        3600..86_400 => say!("{}h ago", seconds / 3600),
         // Leaders from an older version did not record the time.
         s if s > 20 * 365 * 86_400 => String::new(),
-        s => format!("{}d ago", s / 86_400),
+        s => say!("{}d ago", s / 86_400),
     }
 }
 
@@ -95,7 +96,9 @@ pub fn ago(seconds: u64) -> String {
 pub fn short_time(seconds: u64) -> String {
     match seconds {
         0..60 => String::new(),
-        _ => ago(seconds).trim_end_matches(" ago").into(),
+        60..3600 => say!("{}m", seconds / 60),
+        3600..86_400 => say!("{}h", seconds / 3600),
+        _ => say!("{}d", seconds / 86_400),
     }
 }
 

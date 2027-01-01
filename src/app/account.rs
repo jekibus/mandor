@@ -3,13 +3,12 @@
 
 use std::collections::VecDeque;
 
-use anyhow::anyhow;
-
 use super::inbox::Step;
 use super::switch::leader_as_worker;
 use super::{App, Popup};
 use crate::account::{Account, AccountPopup, Answer, Item};
 use crate::columns::Status;
+use crate::language::say;
 use crate::session::Input;
 use crate::store::Worker;
 
@@ -34,7 +33,7 @@ impl App {
                 "" => self.missing_project(&main.worker.leader, name),
                 _ => None,
             };
-            let missing = missing.map(|p| format!("!! {name} is not checked for project {p}."));
+            let missing = missing.map(|p| say!("!! {} is not checked for project {}.", name, p));
             Account {
                 name: name.clone(),
                 usage: self.limits.get(name),
@@ -121,7 +120,7 @@ impl App {
         });
         self.switch(w, item.open, item.halfway, move |app, result| {
             if let Err(e) = result {
-                app.notice(&anyhow!("{}: {e:#}", item.name));
+                app.notice(&e.context(item.name));
             }
             app.move_next(left);
         });

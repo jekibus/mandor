@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::diff::diff;
 use super::{Act, Before, Call, Change, Edit, LINES, Planned, Release, Verdict};
 use crate::github::Kind;
+use crate::language::{say, t};
 
 /// CI runs that can be started again.
 const FAILED: [&str; 4] = ["failure", "timed_out", "cancelled", "startup_failure"];
@@ -75,12 +76,19 @@ pub fn plan(call: Call, change: &Change) -> Result<Planned> {
     let (item, before) = read(call, &repo, &change)?;
     let n = change.number;
     let what = if change.kind == Kind::Prs {
-        "PR"
+        t("PR")
     } else {
-        "Issue"
+        t("Issue")
     };
-    let state = if before.open { "open" } else { "closed" };
-    let mut note = format!("Repo     {repo}\n{what:<8} #{n} {} ({state})", before.title);
+    let state = if before.open { t("open") } else { t("closed") };
+    let mut note = say!(
+        "Repo     {}\n{} #{} {} ({})",
+        repo,
+        format!("{what:<8}"),
+        n,
+        before.title,
+        state
+    );
     let mut shown = String::new();
     match &mut change.act {
         Act::Edit(edit) => {
@@ -101,7 +109,7 @@ pub fn plan(call: Call, change: &Change) -> Result<Planned> {
                 bail!("#{n} is already closed");
             }
             if let Some(reason) = reason {
-                note += &format!("\nReason   {}", reason.replace('_', " "));
+                note += &say!("\nReason   {}", reason.replace('_', " "));
             }
         }
         Act::Reopen if before.open => bail!("#{n} is already open"),
@@ -123,20 +131,20 @@ pub fn plan(call: Call, change: &Change) -> Result<Planned> {
             if own && *verdict != Verdict::Comment {
                 bail!("GitHub only allows --verdict comment on the user's own PR");
             }
-            note += &format!(
+            note += &say!(
                 "\nVerdict  {}",
                 match verdict {
-                    Verdict::Comment => "comment only",
+                    Verdict::Comment => t("comment only"),
                     Verdict::Approve =>
-                        "APPROVE\n!! Others may be able to merge the PR after this.",
-                    Verdict::Changes => "CHANGES REQUESTED, which can block the merge",
+                        t("APPROVE\n!! Others may be able to merge the PR after this."),
+                    Verdict::Changes => t("CHANGES REQUESTED, which can block the merge"),
                 }
             );
             shown.clone_from(body);
         }
         Act::Rerun => match before.runs.len() {
             0 => bail!("PR #{n} has no failed CI that can run again"),
-            count => note += &format!("\nCI       {count} failed, only failed jobs run again"),
+            count => note += &say!("\nCI       {} failed, only failed jobs run again", count),
         },
         _ => {}
     }
@@ -184,18 +192,18 @@ fn check_names(call: Call, repo: &str, item: &Value, edit: &mut Edit) -> Result<
 fn people(edit: &Edit) -> String {
     let mut text = String::new();
     let row = |name: &str, add: &[String], remove: &[String]| {
-        let add = add.iter().map(|v| format!("add {v}"));
+        let add = add.iter().map(|v| say!("add {}", v));
         let all: Vec<_> = add
-            .chain(remove.iter().map(|v| format!("remove {v}")))
+            .chain(remove.iter().map(|v| say!("remove {}", v)))
             .collect();
         match all.is_empty() {
             true => String::new(),
             false => format!("\n{name:<8} {}", all.join(", ")),
         }
     };
-    text += &row("Labels", &edit.label, &edit.unlabel);
-    text += &row("Assigned", &edit.assign, &edit.unassign);
-    text + &row("Reviewer", &edit.reviewer, &[])
+    text += &row(t("Labels"), &edit.label, &edit.unlabel);
+    text += &row(t("Assigned"), &edit.assign, &edit.unassign);
+    text + &row(t("Reviewer"), &edit.reviewer, &[])
 }
 
 fn changed(before: &Before, edit: &Edit) -> Result<String> {
@@ -217,7 +225,7 @@ fn changed(before: &Before, edit: &Edit) -> Result<String> {
     match lines.is_empty() {
         true if names.iter().all(|l| l.is_empty()) => bail!("this is already what it says"),
         true => Ok(lines),
-        false => Ok(format!("{LINES}\n{lines}")),
+        false => Ok(format!("{}\n{lines}", t(LINES))),
     }
 }
 
@@ -243,17 +251,22 @@ fn plan_release(call: Call, repo: String, change: &Change, wanted: &Release) -> 
     let message = text(&commit["commit"]["message"]);
     let subject = message.lines().next().unwrap_or_default();
     let kind = match (wanted.draft, wanted.prerelease) {
-        (true, _) => "draft, only visible to people who can write",
+        (true, _) => t("draft, only visible to people who can write"),
         (_, true) => "pre-release",
-        _ => "published as the latest version",
+        _ => t("published as the latest version"),
     };
     let short: String = sha.chars().take(8).collect();
-    let mut note = format!(
-        "Repo     {repo}\nTag      {}\nFrom     {}: {short} {subject}\nRelease  {kind}",
-        wanted.tag, wanted.target
+    let mut note = say!(
+        "Repo     {}\nTag      {}\nFrom     {}: {} {}\nRelease  {}",
+        repo,
+        wanted.tag,
+        wanted.target,
+        short,
+        subject,
+        kind
     );
     if !wanted.draft {
-        note += "\n!! A new tag can start a deploy.";
+        note += t("\n!! A new tag can start a deploy.");
     }
     let release = Release {
         target: sha,

@@ -7,6 +7,8 @@ use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::widgets::Paragraph;
 
+use crate::language::{en, t};
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
     Leader,
@@ -27,19 +29,19 @@ pub enum Action {
 }
 
 const BUTTONS: [(Action, &str, &str); 12] = [
-    (Action::Leader, "F1", "LEADER"),
-    (Action::Left, "F2", "LEFT"),
-    (Action::Right, "F3", "RIGHT"),
-    (Action::Search, "F4", "FIND"),
-    (Action::New, "F5", "NEW"),
-    (Action::Inbox, "F6", "INBOX"),
-    (Action::Workers, "F7", "WORKER"),
-    (Action::Alerts, "F8", "NOTIF"),
+    (Action::Leader, "F1", en("LEADER")),
+    (Action::Left, "F2", en("LEFT")),
+    (Action::Right, "F3", en("RIGHT")),
+    (Action::Search, "F4", en("FIND")),
+    (Action::New, "F5", en("NEW")),
+    (Action::Inbox, "F6", en("INBOX")),
+    (Action::Workers, "F7", en("WORKER")),
+    (Action::Alerts, "F8", en("NOTIF")),
     // Without a key, because the other keys belong to Claude Code.
-    (Action::Awake, "", "AWAKE"),
-    (Action::Phone, "", "PHONE"),
-    (Action::Remote, "", "REMOTE"),
-    (Action::Quit, "^Q", "QUIT"),
+    (Action::Awake, "", en("AWAKE")),
+    (Action::Phone, "", en("PHONE")),
+    (Action::Remote, "", en("REMOTE")),
+    (Action::Quit, "^Q", en("QUIT")),
 ];
 
 pub fn from_key(k: &KeyEvent) -> Option<Action> {
@@ -81,7 +83,9 @@ fn buttons(area: Rect) -> Vec<(Action, Rect, String)> {
     ];
     // On a very narrow screen there is only room for what is needed all the time.
     let room = |action| !matches!(action, Action::Remote | Action::Phone) || area.width >= 36;
-    let mut all = BUTTONS.to_vec();
+    let mut all = BUTTONS
+        .map(|(action, key, label)| (action, key, t(label)))
+        .to_vec();
     all.retain(|b| works_here(b.0) && room(b.0));
     let texts = styles.map(|(gap, style)| {
         let texts = all.iter().map(|(_, key, label)| style(key, label));
@@ -141,10 +145,14 @@ pub fn draw(f: &mut Frame, area: Rect, on: &[Action]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::language::{Language, set};
 
     #[test]
     fn every_button_fits_and_is_clickable() {
-        for width in [30, 40, 60, 80, 112, 120] {
+        let languages = [Language::English, Language::Indonesian];
+        let widths = [30, 40, 60, 80, 112, 120].map(|w| languages.map(|l| (w, l)));
+        for (width, language) in widths.into_iter().flatten() {
+            set(language);
             let area = Rect::new(0, 9, width, 1);
             for (action, rect, text) in buttons(area) {
                 assert_eq!(usize::from(rect.width), text.len(), "{action:?} in {width}");

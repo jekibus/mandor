@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::files::{History, Mode, Timer, Viewer};
+use crate::language::{say, t};
 use crate::run::State;
 use crate::session::Session;
 
@@ -111,21 +112,21 @@ impl Tab {
     /// `worker`: the tab is in a worker's session.
     pub fn title(&self, worker: bool) -> String {
         match self {
-            Self::Claude if worker => "WORKER".into(),
-            Self::Claude => "MANDOR".into(),
+            Self::Claude if worker => t("WORKER").into(),
+            Self::Claude => t("MANDOR").into(),
             Self::Term(term) if term.run.is_some() => {
                 format!("{} {}", term.state().mark(), term.name)
             }
             Self::Term(term) => term.name.clone(),
-            Self::History(_) => "GIT TREE".into(),
+            Self::History(_) => t("GIT TREE").into(),
             Self::File(tab) => {
                 let path = &tab.viewer.path;
                 let name = path.rsplit('/').next().unwrap_or(path);
                 match tab.viewer.mode {
                     _ if tab.viewer.doc.dirty() => format!("● {name}"),
                     Mode::Full => name.into(),
-                    Mode::Diff => format!("DIFF {name}"),
-                    Mode::Commit => format!("COMMIT {name}"),
+                    Mode::Diff => say!("DIFF {}", name),
+                    Mode::Commit => say!("COMMIT {}", name),
                 }
             }
         }

@@ -11,6 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
 use super::Config;
+use crate::language::{say, t};
 use crate::text::clip;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -144,14 +145,14 @@ impl PhonePopup {
 
     fn note(&self, or: &str) -> String {
         match (self.busy, self.note.is_empty()) {
-            (true, _) => "Connecting…".into(),
+            (true, _) => t("Connecting…").into(),
             (_, true) => or.into(),
             (_, false) => self.note.clone(),
         }
     }
 
     fn draw_token(&mut self, f: &mut Frame, config: &Config) {
-        let area = Self::frame(f, " Phone: connect a Telegram bot ".into(), 70, 13);
+        let area = Self::frame(f, t(" Phone: connect a Telegram bot ").into(), 70, 13);
         let row = |y: u16, height: u16| {
             Rect {
                 y: area.y + y,
@@ -160,18 +161,21 @@ impl PhonePopup {
             }
             .intersection(area)
         };
-        f.render_widget(Paragraph::new(STEPS).wrap(Wrap { trim: true }), row(0, 5));
+        f.render_widget(
+            Paragraph::new(t(STEPS)).wrap(Wrap { trim: true }),
+            row(0, 5),
+        );
         let hidden = "•".repeat(self.token.chars().count().min(50));
-        let field = format!("Token: {hidden}█");
+        let field = say!("Token: {}█", hidden);
         f.render_widget(Paragraph::new(field).style(Color::LightCyan), row(6, 1));
         let note = Paragraph::new(self.note("")).wrap(Wrap { trim: true });
         f.render_widget(note, row(7, 2));
         let back = match config.token.is_empty() {
-            true => ("[ESC CLOSE]", Choice::Close),
-            false => ("[ESC BACK]", Choice::Back),
+            true => (t("[ESC CLOSE]"), Choice::Close),
+            false => (t("[ESC BACK]"), Choice::Back),
         };
         let x = self.put(f, area, 0, 10, back.0, back.1);
-        self.put(f, area, x, 10, "[ENTER SAVE]", Choice::Save);
+        self.put(f, area, x, 10, t("[ENTER SAVE]"), Choice::Save);
     }
 
     fn draw_connect(&mut self, f: &mut Frame, config: &Config, project: &Path, code: &str) {
@@ -188,7 +192,7 @@ impl PhonePopup {
         let text = 7 + used + 2;
         let room = f.area().height.saturating_sub(2) >= image.len() as u16 + text;
         let shown = if room { image.len() as u16 } else { 0 };
-        let title = format!(" Phone: a group for {} ", name(project));
+        let title = say!(" Phone: a group for {} ", name(project));
         let area = Self::frame(f, title, 76, shown + text + 2);
         let row = |y: u16, height: u16| {
             Rect {
@@ -199,10 +203,10 @@ impl PhonePopup {
             .intersection(area)
         };
         let how = match room {
-            true => "Scan this with your phone, and pick the group:",
-            false => {
-                "Open this link on your phone, and pick the group (a taller window shows a code to scan):"
-            }
+            true => t("Scan this with your phone, and pick the group:"),
+            false => t(
+                "Open this link on your phone, and pick the group (a taller window shows a code to scan):",
+            ),
         };
         f.render_widget(Paragraph::new(how).wrap(Wrap { trim: true }), row(0, 2));
         f.render_widget(Paragraph::new(image), row(1, shown));
@@ -212,13 +216,13 @@ impl PhonePopup {
             row(y, 1),
         );
         let command = format!("/start@{} {code}", config.bot);
-        let hint = "Is the bot already in the group? Then send this there:";
+        let hint = t("Is the bot already in the group? Then send this there:");
         f.render_widget(Paragraph::new(hint), row(y + 1, 1));
         f.render_widget(
             Paragraph::new(command.as_str()).style(Color::LightCyan),
             row(y + 2, 1),
         );
-        let note = self.note("Waiting for the group…");
+        let note = self.note(t("Waiting for the group…"));
         f.render_widget(
             Paragraph::new(note).wrap(Wrap { trim: true }),
             row(y + 3, 2),
@@ -226,31 +230,26 @@ impl PhonePopup {
         y += 5;
         if !groups.is_empty() {
             f.render_widget(
-                Paragraph::new("Or a group that is already connected:"),
+                Paragraph::new(t("Or a group that is already connected:")),
                 row(y, 1),
             );
             for (n, (other, group)) in groups.into_iter().take(4).enumerate() {
-                let label = format!("[USE {}]", clip(&group.title, 50));
+                let label = say!("[USE {}]", clip(&group.title, 50));
                 let choice = Choice::Use(project.into(), other.clone());
                 self.put(f, area, 0, y + 1 + n as u16, &label, choice);
             }
         }
         let y = area.height.saturating_sub(1);
-        let x = self.put(f, area, 0, y, "[ESC BACK]", Choice::Back);
-        let x = self.put(f, area, x, y, "[COPY LINK]", Choice::Copy(link));
-        self.put(f, area, x, y, "[COPY COMMAND]", Choice::Copy(command));
+        let x = self.put(f, area, 0, y, t("[ESC BACK]"), Choice::Back);
+        let x = self.put(f, area, x, y, t("[COPY LINK]"), Choice::Copy(link));
+        self.put(f, area, x, y, t("[COPY COMMAND]"), Choice::Copy(command));
     }
 
     fn draw_list(&mut self, f: &mut Frame, config: &Config, projects: &[PathBuf], paused: bool) {
         let rows = projects
             .len()
             .clamp(1, usize::from(f.area().height.saturating_sub(13)).max(1));
-        let area = Self::frame(
-            f,
-            format!(" Phone: @{} ", config.bot),
-            102,
-            rows as u16 + 11,
-        );
+        let area = Self::frame(f, say!(" Phone: @{} ", config.bot), 102, rows as u16 + 11);
         let row = |y: u16, height: u16| {
             Rect {
                 y: area.y + y,
@@ -262,7 +261,7 @@ impl PhonePopup {
         self.first = self.first.min(projects.len() - rows.min(projects.len()));
         if projects.is_empty() {
             f.render_widget(
-                Paragraph::new("No projects yet. Open a leader first."),
+                Paragraph::new(t("No projects yet. Open a leader first.")),
                 row(0, 1),
             );
         }
@@ -271,37 +270,39 @@ impl PhonePopup {
             f.render_widget(Paragraph::new(clip(&name(project), 20)), row(y, 1));
             let place = Rect::new(area.x + 22, area.y + y, 16, 1).intersection(area);
             let Some(group) = config.groups.get(project) else {
-                f.render_widget(Paragraph::new("not connected").style(Color::Gray), place);
-                self.put(f, area, 39, y, "[CONNECT]", own(Choice::Connect));
+                f.render_widget(Paragraph::new(t("not connected")).style(Color::Gray), place);
+                self.put(f, area, 39, y, t("[CONNECT]"), own(Choice::Connect));
                 continue;
             };
             f.render_widget(Paragraph::new(clip(&group.title, 15)), place);
-            let x = self.put(f, area, 39, y, "[TEST]", own(Choice::Test));
+            let x = self.put(f, area, 39, y, t("[TEST]"), own(Choice::Test));
             let label = if group.buttons {
-                "[BUTTONS ON]"
+                t("[BUTTONS ON]")
             } else {
-                "[BUTTONS OFF]"
+                t("[BUTTONS OFF]")
             };
             let x = self.put(f, area, x, y, label, own(Choice::Buttons));
-            let x = self.put(f, area, x, y, "[REMOVE]", own(Choice::Off));
+            let x = self.put(f, area, x, y, t("[REMOVE]"), own(Choice::Off));
             if group.buttons {
                 let label = match group.commands {
-                    true => "[COMMANDS ON]",
-                    false => "[COMMANDS OFF]",
+                    true => t("[COMMANDS ON]"),
+                    false => t("[COMMANDS OFF]"),
                 };
                 self.put(f, area, x, y, label, own(Choice::Commands));
             }
         }
-        let about = "A group gets how many things wait for you while you are away. With BUTTONS ON it \
+        let about = t(
+            "A group gets how many things wait for you while you are away. With BUTTONS ON it \
 also gets titles, tasks, and questions, and you can decide there. Everybody in the group and \
 Telegram can read them. Only you can press. With COMMANDS ON you can also approve new commands there: \
-turn on two-step verification in Telegram first. PAUSE stops all messages until you leave Mandor.";
+turn on two-step verification in Telegram first. PAUSE stops all messages until you leave Mandor.",
+        );
         let text = Paragraph::new(self.note(about)).wrap(Wrap { trim: true });
         f.render_widget(text, row(rows as u16 + 1, 6));
         let y = area.height.saturating_sub(1);
-        let x = self.put(f, area, 0, y, "[ESC CLOSE]", Choice::Close);
-        let x = self.put(f, area, x, y, "[CHANGE BOT]", Choice::Change);
-        let pause = if paused { PAUSED } else { "[PAUSE]" };
+        let x = self.put(f, area, 0, y, t("[ESC CLOSE]"), Choice::Close);
+        let x = self.put(f, area, x, y, t("[CHANGE BOT]"), Choice::Change);
+        let pause = if paused { PAUSED } else { t("[PAUSE]") };
         self.put(f, area, x, y, pause, Choice::Pause);
     }
 

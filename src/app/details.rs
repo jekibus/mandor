@@ -16,6 +16,7 @@ use crate::columns::Status;
 use crate::details::{self, Click, Page, Report};
 use crate::files::Tab;
 use crate::github::Kind;
+use crate::language::{many, say, t};
 use crate::limits;
 use crate::panel::{List, tone};
 use crate::session::Session;
@@ -33,10 +34,6 @@ pub(super) struct Details {
 pub(super) fn name(path: &Path) -> String {
     let name = path.file_name().unwrap_or(path.as_os_str());
     name.to_string_lossy().into_owned()
-}
-
-fn count(n: usize, what: &str) -> String {
-    format!("{n} {what}{}", if n == 1 { "" } else { "s" })
 }
 
 impl App {
@@ -57,7 +54,7 @@ impl App {
         if let Some(account) = account {
             let mut line = vec![Span::raw(format!("{account}  "))];
             line.extend(limits::numbers(&self.limits.get(&account)));
-            page.head("ACCOUNT", "[ACCOUNT]", Click::Account);
+            page.head(t("ACCOUNT"), t("[ACCOUNT]"), Click::Account);
             page.line(line);
         }
         if let Some(w) = &worker {
@@ -75,7 +72,7 @@ impl App {
         if let Some(text) = &s.report {
             page.report(text);
         }
-        page.title("FOLDER");
+        page.title(t("FOLDER"));
         page.text(
             &short_path(&s.cwd, self.store.home(), usize::MAX),
             Style::new(),
@@ -97,7 +94,7 @@ impl App {
         let s = &self.sessions[self.active];
         let status = Status::of(s);
         match s.leader {
-            Some(_) => page.name(&s.name, "[RENAME]", Click::Rename),
+            Some(_) => page.name(&s.name, t("[RENAME]"), Click::Rename),
             None => page.text(&s.name, Style::new().bold()),
         }
         page.text(&status.text(page.width), status.style());
@@ -111,13 +108,13 @@ impl App {
             return;
         }
         let leader = self.sessions[self.active].leader.is_some();
-        page.title("WAITING FOR YOU");
+        page.title(t("WAITING FOR YOU"));
         for (i, p) in all {
             let text = match leader && !p.about_leader() {
-                true => format!("{} {}", p.title(), p.label()),
-                false => p.title().into(),
+                true => format!("{} {}", t(p.title()), p.label()),
+                false => t(p.title()).into(),
             };
-            page.button(&text, "[OPEN]", Click::Proposal(i));
+            page.button(&text, t("[OPEN]"), Click::Proposal(i));
         }
     }
 
@@ -125,7 +122,7 @@ impl App {
         let Some(issues) = w.issues.as_ref().filter(|i| !i.numbers.is_empty()) else {
             return;
         };
-        page.title("ISSUES");
+        page.title(t("ISSUES"));
         let list = self.list_of(&issues.project, Kind::Issues);
         for number in &issues.numbers {
             // Only open issues are in the list.
@@ -134,7 +131,7 @@ impl App {
             let room = page.width.saturating_sub(number.len());
             let title = match item {
                 Some(item) => Span::raw(clip(&item.title, room)),
-                None if list.items.is_some() => Span::raw("not in the open list").dim(),
+                None if list.items.is_some() => Span::raw(t("not in the open list")).dim(),
                 None => Span::raw(""),
             };
             let number = Span::styled(number, Color::LightCyan);
@@ -147,27 +144,27 @@ impl App {
     }
 
     fn branch_part(&mut self, page: &mut Page, w: &Worker) {
-        page.title("BRANCH");
+        page.title(t("BRANCH"));
         let mut text = w.branch_label();
         if let Some(base) = &w.base {
-            text += &format!(" from {base}");
+            text += &say!(" from {}", base);
         }
         page.text(&text, Style::new());
         if let Some(place) = self.place() {
             self.load_folder(&place, Tab::Git);
             let folder = self.files.folders.get(&place);
             if let Some(status) = folder.and_then(|f| f.status.as_ref()) {
-                let files = count(status.changes.len(), "file");
+                let files = many(status.changes.len(), "file");
                 let text = match status.commits {
-                    Some(n) => format!("{} · {files} changed", count(n, "commit")),
-                    None => format!("{files} changed"),
+                    Some(n) => say!("{} · {} changed", many(n, "commit"), files),
+                    None => say!("{} changed", files),
                 };
                 page.line(text);
             }
         }
         if !w.earlier.is_empty() {
             page.text(
-                &format!("earlier: {}", w.earlier.join(", ")),
+                &say!("earlier: {}", w.earlier.join(", ")),
                 Style::new().dim(),
             );
         }
@@ -178,7 +175,7 @@ impl App {
         if w.local {
             return;
         }
-        page.title("PR");
+        page.title(t("PR"));
         let list = self.list_of(&w.project, Kind::Prs);
         let all = list.items().iter();
         let own = |b: &String| w.holds(b);
@@ -187,9 +184,9 @@ impl App {
             .peekable();
         if own.peek().is_none() {
             let text = match (&list.items, &list.error) {
-                (Some(_), _) => "No open PR.",
-                (None, Some(_)) => "GitHub could not be read.",
-                (None, None) => "Loading...",
+                (Some(_), _) => t("No open PR."),
+                (None, Some(_)) => t("GitHub could not be read."),
+                (None, None) => t("Loading..."),
             };
             return page.line(Line::from(text).dim());
         }
@@ -209,15 +206,15 @@ impl App {
         let all = self.store.leaders();
         let max = all.iter().find(|l| l.name == leader);
         let max = max.map_or(0, |l| l.max_workers);
-        page.title(&format!("WORKERS {open} open, at most {max}"));
+        page.title(&say!("WORKERS {} open, at most {}", open, max));
         if workers.is_empty() {
-            page.line(Line::from("None yet.").dim());
+            page.line(Line::from(t("None yet.")).dim());
         }
         for w in workers {
             let status = session(&w).map_or(Status::stopped(), Status::of);
             page.worker(&w.name, &status, w.session_id.clone());
         }
-        page.head("PROJECTS", "[ACCOUNTS]", Click::Allowed);
+        page.head(t("PROJECTS"), t("[ACCOUNTS]"), Click::Allowed);
         for path in self.store.projects(leader) {
             let accounts = self.store.worker_accounts(leader, &path);
             page.project(&name(&path), &accounts.join(" "));

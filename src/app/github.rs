@@ -15,6 +15,7 @@ use super::popup::Popup;
 use crate::files::Tab;
 use crate::github::{self, Item, Kind, Look, Source};
 use crate::ipc::Reply;
+use crate::language::t;
 use crate::panel::{self, Click, Hits, List, Mark};
 use crate::search::{Entry, Search, Target};
 use crate::session::Input;
@@ -212,7 +213,7 @@ impl App {
                         1 => String::new(),
                         count => format!(" +{}", count - 1),
                     };
-                    let state = if self.is_active(w) { "" } else { " stopped" };
+                    let state = if self.is_active(w) { "" } else { t(" stopped") };
                     Mark::Worker(format!("{}{more}{state}", w.name))
                 }
                 None if self.store.planned(project, number) => Mark::Planned,

@@ -3,6 +3,7 @@
 use anyhow::Result;
 
 use super::{Kind, Op, Runner};
+use crate::language::{say, t};
 use crate::text::clip;
 
 const TITLE: usize = 44;
@@ -17,47 +18,47 @@ pub struct Plan {
 
 fn commits(count: usize) -> String {
     match count {
-        1 => "1 commit".into(),
-        n => format!("{n} commits"),
+        1 => t("1 commit").into(),
+        n => say!("{} commits", n),
     }
 }
 
 /// `None` means it runs right away.
 pub fn plan(git: &Runner, op: &Op) -> Result<Option<Plan>> {
-    let here = git.branch().unwrap_or("(no branch)".into());
+    let here = git.branch().unwrap_or(t("(no branch)").into());
     let (title, lines, button) = match op {
         Op::Merge(from) => {
             let new = git.count(&[&format!("HEAD..{}", from.full())])?;
             let own = git.count(&[&format!("{}..HEAD", from.full())])?;
-            let mut lines = vec![format!("{} from {}.", commits(new), from.name)];
+            let mut lines = vec![say!("{} from {}.", commits(new), from.name)];
             if own > 0 && new > 0 {
-                lines.push(format!("{here} has {} of its own.", commits(own)));
+                lines.push(say!("{} has {} of its own.", here, commits(own)));
             }
-            (format!("Merge into {here}?"), lines, "[Y MERGE]")
+            (say!("Merge into {}?", here), lines, t("[Y MERGE]"))
         }
         Op::Push(target) => {
             let remote = git.remote(target);
             let sent = format!("refs/remotes/{remote}/{}", target.name);
             let line = match target.kind {
-                Kind::Tag => "One tag.".into(),
+                Kind::Tag => t("One tag.").into(),
                 _ => match git.count(&[&target.full(), &format!("^{sent}")]) {
-                    Ok(0) => "Nothing new since the last fetch.".into(),
+                    Ok(0) => t("Nothing new since the last fetch.").into(),
                     Ok(n) => format!("{}.", commits(n)),
-                    Err(_) => format!("New branch on {remote}."),
+                    Err(_) => say!("New branch on {}.", remote),
                 },
             };
-            let title = format!("Push {} to {remote}?", target.name);
-            (title, vec![line], "[Y PUSH]")
+            let title = say!("Push {} to {}?", target.name, remote);
+            (title, vec![line], t("[Y PUSH]"))
         }
         Op::Revert(id) => {
             let mut lines = vec![
                 subject(git, id)?,
-                format!("Adds a new commit to {here} that undoes it."),
+                say!("Adds a new commit to {} that undoes it.", here),
             ];
             if git.parents(id)? > 1 {
-                lines.push("It is a merge: everything it brought in is undone.".into());
+                lines.push(t("It is a merge: everything it brought in is undone.").into());
             }
-            (format!("Revert {id}?"), lines, "[Y REVERT]")
+            (say!("Revert {}?", id), lines, t("[Y REVERT]"))
         }
         Op::Soft(id) | Op::Hard(id) => {
             let hard = matches!(op, Op::Hard(_));
@@ -66,43 +67,51 @@ pub fn plan(git: &Runner, op: &Op) -> Result<Option<Plan>> {
             let unsent = git.count(&[&range, "--not", "--remotes"])?;
             let mut lines = vec![subject(git, id)?];
             lines.push(match hard {
-                true => format!("{} removed from {here}.", commits(gone)),
-                false => format!("{} undone, the changes stay in files.", commits(gone)),
+                true => say!("{} removed from {}.", commits(gone), here),
+                false => say!("{} undone, the changes stay in files.", commits(gone)),
             });
             if git
                 .git(&["merge-base", "--is-ancestor", id, "HEAD"])
                 .is_err()
             {
-                lines.push(format!("!! This commit is not part of {here}."));
+                lines.push(say!("!! This commit is not part of {}.", here));
             }
             if gone > unsent {
-                lines.push(format!("!! Already pushed: {}.", gone - unsent));
+                lines.push(say!("!! Already pushed: {}.", gone - unsent));
             }
             let dirty = if hard { git.dirty()? } else { 0 };
             if dirty > 0 {
-                lines.push(format!("Uncommitted files go to git stash: {dirty}."));
+                lines.push(say!("Uncommitted files go to git stash: {}.", dirty));
             }
             match hard {
-                true => (format!("HARD reset {here} to {id}?"), lines, "[Y RESET]"),
-                false => (format!("Soft reset {here} to {id}?"), lines, "[Y RESET]"),
+                true => (
+                    say!("HARD reset {} to {}?", here, id),
+                    lines,
+                    t("[Y RESET]"),
+                ),
+                false => (
+                    say!("Soft reset {} to {}?", here, id),
+                    lines,
+                    t("[Y RESET]"),
+                ),
             }
         }
         Op::Discard(paths) => {
             let mut lines: Vec<_> = paths.iter().take(NAMES).map(|p| clip(p, TITLE)).collect();
             if paths.len() > NAMES {
-                lines.push(format!("and {} more", paths.len() - NAMES));
+                lines.push(say!("and {} more", paths.len() - NAMES));
             }
-            lines.push("Edits are LOST. New files go to ~/.mandor/trash.".into());
+            lines.push(t("Edits are LOST. New files go to ~/.mandor/trash.").into());
             let title = match paths.len() {
-                1 => "Discard changes in 1 file?".into(),
-                n => format!("Discard changes in {n} files?"),
+                1 => t("Discard changes in 1 file?").into(),
+                n => say!("Discard changes in {} files?", n),
             };
-            (title, lines, "[Y DISCARD]")
+            (title, lines, t("[Y DISCARD]"))
         }
         Op::Abort(what) => {
-            let line = "Conflict fixes made so far will be lost.".into();
-            let title = format!("Abort the {}?", what.name());
-            (title, vec![line], "[Y ABORT]")
+            let line = t("Conflict fixes made so far will be lost.").into();
+            let title = say!("Abort the {}?", what.name());
+            (title, vec![line], t("[Y ABORT]"))
         }
         Op::Fetch | Op::Pull | Op::Switch(_) => return Ok(None),
         Op::Branch(..) | Op::Tag(..) | Op::Commit(..) => return Ok(None),

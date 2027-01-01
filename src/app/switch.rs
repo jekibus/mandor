@@ -8,6 +8,7 @@ use anyhow::{Context, Result, bail};
 use super::App;
 use super::inbox::{Proposal, Step};
 use crate::claude;
+use crate::language::{say, t};
 use crate::limits::FULL;
 use crate::store::Worker;
 
@@ -78,23 +79,28 @@ impl App {
         };
         w.account = new;
         let who = match leader {
-            true => format!("Leader {}", self.store.leader_title(&w.leader)),
-            false => format!("Worker {}", w.name),
+            true => say!("Leader {}", self.store.leader_title(&w.leader)),
+            false => say!("Worker {}", w.name),
         };
-        let mut text = format!("!! {who} stopped because account {old} reached its limit.\n\n");
-        text += "If you approve:\n\
+        let mut text = say!(
+            "!! {} stopped because account {} reached its limit.\n\n",
+            who,
+            old
+        );
+        text += t("If you approve:\n\
 - The session stops and opens again on the account chosen above.\n\
 - Its whole conversation is sent through that account from then on.\n\
 - Claude asks you to confirm on its screen: \"Copy to ... and continue\", then \"Continue\". \
 Its first choice is Exit, so do not just press Enter. It may ask to trust the folder first.\n\
-- Mandor then asks it to continue where it left off.\n";
+- Mandor then asks it to continue where it left off.\n");
         if leader {
-            text += &format!(
-                "- It can still read the project memory of {old}, but not change it.\n\
-- New memories are saved on the new account.\n"
+            text += &say!(
+                "- It can still read the project memory of {}, but not change it.\n\
+- New memories are saved on the new account.\n",
+                old
             );
         }
-        text += &format!("\nThe old conversation stays on {old}.");
+        text += &say!("\nThe old conversation stays on {}.", old);
         self.add_proposal(Proposal {
             leader: String::new(),
             at: crate::text::now(),

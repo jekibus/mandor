@@ -14,6 +14,7 @@ pub use self::found::{files, text};
 use self::found::{has_all, words};
 pub use self::query::Query;
 use crate::files::Hit;
+use crate::language::{say, t};
 use crate::text::{clip, short_path};
 
 const ROWS: usize = 12;
@@ -184,12 +185,12 @@ impl Search {
         self.popup = f.area().centered(size.0, size.1);
         f.render_widget(Clear, self.popup);
         let block = Block::bordered().title(match self.kind {
-            Kind::Branch => " Pick a base branch ",
-            Kind::Pull => " Pick a branch ",
-            Kind::Item => " Find an issue or PR ",
-            Kind::Status => " Show issues with this status ",
-            Kind::Open => " Find a session, leader, file, or text ",
-            Kind::File => " Find a file or text ",
+            Kind::Branch => t(" Pick a base branch "),
+            Kind::Pull => t(" Pick a branch "),
+            Kind::Item => t(" Find an issue or PR "),
+            Kind::Status => t(" Show issues with this status "),
+            Kind::Open => t(" Find a session, leader, file, or text "),
+            Kind::File => t(" Find a file or text "),
         });
         let inner = block.inner(self.popup);
         f.render_widget(block, self.popup);
@@ -211,7 +212,7 @@ impl Search {
                 Target::File(path) => {
                     let room = usize::from(inner.width).saturating_sub(8);
                     let path = short_path(path.as_ref(), "\0".as_ref(), room);
-                    format!(" file  {path}")
+                    say!(" file  {}", path)
                 }
                 Target::Text(hit) => {
                     let room = usize::from(inner.width).saturating_sub(9);
@@ -219,7 +220,7 @@ impl Search {
                     let path = short_path(hit.path.as_ref(), "\0".as_ref(), room / 2);
                     let used = path.chars().count() + line.len();
                     let text = clip(&entry.text, room.saturating_sub(used));
-                    format!(" text  {path}{line}  {text}")
+                    say!(" text  {}{}  {}", path, line, text)
                 }
                 _ => format!(" {}", entry.text),
             });
@@ -230,10 +231,10 @@ impl Search {
             });
         }
         if self.busy && lines.len() < ROWS {
-            lines.push(Line::from(" searching in files...").dim());
+            lines.push(Line::from(t(" searching in files...")).dim());
         }
         if lines.is_empty() {
-            lines.push(Line::from(" no matches").dim());
+            lines.push(Line::from(t(" no matches")).dim());
         }
         f.render_widget(Paragraph::new(lines), self.list);
 
@@ -242,6 +243,6 @@ impl Search {
             ..row(ROWS as u16 + 1)
         }
         .intersection(inner);
-        f.render_widget(Paragraph::new("[ESC CLOSE]"), self.close);
+        f.render_widget(Paragraph::new(t("[ESC CLOSE]")), self.close);
     }
 }

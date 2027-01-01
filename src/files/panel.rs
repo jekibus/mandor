@@ -15,6 +15,7 @@ pub use self::git::Buttons;
 use super::{Change, Status, Tree};
 use crate::columns::spinner;
 use crate::gitops::Doing;
+use crate::language::{say, t};
 use crate::text::{clip, short_path};
 
 /// Column width, with its border, that fits the full tab names.
@@ -79,8 +80,8 @@ pub fn tabs(f: &mut Frame, area: Rect, on: Tab) -> Hits {
     f.render_widget(Block::new().borders(Borders::LEFT | Borders::TOP), top);
     let mut x = area.x + 1;
     let names = match area.width {
-        WIDE.. => ["FILE", "GIT", "GITHUB", "DETAILS"],
-        _ => ["FILE", "GIT", "GH", "INFO"],
+        WIDE.. => [t("FILE"), t("GIT"), t("GITHUB"), t("DETAILS")],
+        _ => [t("FILE"), t("GIT"), t("GH"), t("INFO")],
     };
     let all = [Tab::File, Tab::Git, Tab::GitHub, Tab::Details];
     for (tab, name) in all.into_iter().zip(names) {
@@ -125,11 +126,11 @@ fn opening(deep: usize, path: &str, width: usize) -> Line<'static> {
     const NOTE: &str = " OPENING";
     let name = path.rsplit('/').next().unwrap_or(path);
     let indent = "  ".repeat(deep);
-    let room = width.saturating_sub(indent.len() + 2 + NOTE.len());
+    let room = width.saturating_sub(indent.len() + 2 + t(NOTE).len());
     Line::from(vec![
         Span::raw(format!("{indent}{} ", spinner())).light_yellow(),
         Span::raw(format!("{:<room$}", clip(name, room))).dim(),
-        Span::raw(NOTE).light_yellow(),
+        Span::raw(t(NOTE)).light_yellow(),
     ])
 }
 
@@ -152,16 +153,16 @@ pub fn draw(f: &mut Frame, area: Rect, page: &Page, first: &mut usize, hits: &mu
         }
     }
     let mut bottom = inner.bottom().saturating_sub(1);
-    let mut buttons = vec![(Click::Refresh, "[REFRESH]")];
+    let mut buttons = vec![(Click::Refresh, t("[REFRESH]"))];
     if page.tree.is_some() {
-        buttons.insert(0, (Click::Find, "[FIND]"));
+        buttons.insert(0, (Click::Find, t("[FIND]")));
     }
     let mut place = row(bottom);
     place = git::put(f, place, hits, buttons);
 
     if let Some((buttons, status)) = page.buttons.as_ref().zip(page.status) {
         if let Some(doing) = status.doing {
-            git::put(f, place, hits, vec![(Click::Abort(doing), "[ABORT]")]);
+            git::put(f, place, hits, vec![(Click::Abort(doing), t("[ABORT]"))]);
         }
         bottom = bottom.saturating_sub(1);
         buttons.bottom(f, row(bottom), hits, status);
@@ -239,8 +240,8 @@ fn summary(status: &Status, page: &Page) -> [String; 2] {
         lines.map(pick).sum()
     };
     let mut branch = match (status.branch.as_str(), page.base) {
-        ("", _) => "(no branch)".into(),
-        (name, Some(base)) => format!("{name} from {base}"),
+        ("", _) => t("(no branch)").into(),
+        (name, Some(base)) => say!("{} from {}", name, base),
         (name, None) => name.to_string(),
     };
     if let (Some(_), Some((ahead, behind))) = (&page.buttons, status.apart) {
@@ -251,12 +252,12 @@ fn summary(status: &Status, page: &Page) -> [String; 2] {
     }
     if let Some(doing) = status.doing {
         let left = status.changes.iter().filter(|c| c.kind == 'U').count();
-        return [branch, format!("In a {}, conflicts: {left}", doing.name())];
+        return [branch, say!("In a {}, conflicts: {}", doing.name(), left)];
     }
     let total = match status.changes.len() {
-        0 => "No changes.".into(),
+        0 => t("No changes.").into(),
         n => {
-            let files = if n == 1 { "file" } else { "files" };
+            let files = if n == 1 { t("file") } else { t("files") };
             format!("{n} {files} +{} -{}", count(|l| l.0), count(|l| l.1))
         }
     };
@@ -272,7 +273,7 @@ fn change(c: &Change, width: usize, on: bool, picked: Option<bool>) -> Line<'sta
     };
     let (added, removed) = match c.lines {
         Some((added, removed)) => (format!(" +{added}"), format!(" -{removed}")),
-        None => (" binary".into(), String::new()),
+        None => (t(" binary").into(), String::new()),
     };
     let room = width.saturating_sub(mark.len() + 2 + added.len() + removed.len());
     // The file name matters most, so the front of the path is cut.

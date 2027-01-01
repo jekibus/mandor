@@ -1,5 +1,6 @@
 //! List of open PRs, and merging at the user's request.
 
+use crate::language::{en, say, t};
 use std::collections::HashMap;
 use std::path::Path;
 use std::thread;
@@ -111,19 +112,22 @@ fn ci(runs: &[Run]) -> Ci {
 
 fn ci_text(ci: Ci) -> &'static str {
     match ci {
-        Ci::Missing => "no CI",
-        Ci::Running => "CI running",
-        Ci::Failed => "CI failed",
-        Ci::Passed => "CI passed",
+        Ci::Missing => en("no CI"),
+        Ci::Running => en("CI running"),
+        Ci::Failed => en("CI failed"),
+        Ci::Passed => en("CI passed"),
     }
 }
+
+/// Also compared, so it is only translated when it is shown.
+const CHANGES: &str = en("changes requested");
 
 fn review_text(reviews: &[Review]) -> &'static str {
     let has = |state: &str| reviews.iter().any(|r| r.state == state);
     match (has("CHANGES_REQUESTED"), has("APPROVED")) {
-        (true, _) => "changes requested",
-        (_, true) => "approved",
-        _ => "no review yet",
+        (true, _) => CHANGES,
+        (_, true) => en("approved"),
+        _ => en("no review yet"),
     }
 }
 
@@ -141,13 +145,13 @@ fn parse(text: &str) -> Result<Vec<Item>> {
         let conflict = pr.mergeable == "CONFLICTING";
         let mut parts = vec![ci_text(ci), review];
         if conflict {
-            parts.insert(0, "conflict");
+            parts.insert(0, en("conflict"));
         }
         if pr.is_draft {
-            parts.insert(0, "draft");
+            parts.insert(0, en("draft"));
         }
         let tone = match ci {
-            _ if conflict || review == "changes requested" => Tone::Bad,
+            _ if conflict || review == CHANGES => Tone::Bad,
             Ci::Failed => Tone::Bad,
             Ci::Running => Tone::Wait,
             _ if pr.is_draft => Tone::Wait,
@@ -156,7 +160,10 @@ fn parse(text: &str) -> Result<Vec<Item>> {
         Item {
             number: pr.number,
             title: pr.title,
-            status: Some((parts.join(" · "), tone)),
+            status: Some((
+                parts.into_iter().map(t).collect::<Vec<_>>().join(" · "),
+                tone,
+            )),
             branch: (!pr.is_cross_repository).then_some(pr.head_ref_name),
             who: Vec::new(),
         }
@@ -204,16 +211,18 @@ fn judge(full: Full) -> Result<Check> {
     let count = full.commits.len();
     let text = vec![
         pr.title.clone(),
-        format!(
-            "{} · {count} commits · by {}",
-            pr.head_ref_name, full.author.login
+        say!(
+            "{} · {} commits · by {}",
+            pr.head_ref_name,
+            count,
+            full.author.login
         ),
-        format!(
+        say!(
             "{} · no conflicts · {}",
-            ci_text(ci),
-            review_text(&pr.latest_reviews)
+            t(ci_text(ci)),
+            t(review_text(&pr.latest_reviews))
         ),
-        "!! Merging may start a deploy.".into(),
+        t("!! Merging may start a deploy.").into(),
     ];
     Ok(Check {
         number: pr.number,

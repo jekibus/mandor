@@ -6,6 +6,7 @@ use super::Popup;
 use crate::app::App;
 use crate::form;
 use crate::inbox::Choice;
+use crate::language;
 use crate::search::Search;
 
 impl App {
@@ -72,7 +73,7 @@ impl App {
             form::Outcome::Start(name, choices) => self.start_leader(&name, choices),
         };
         match (result, self.popups.last_mut()) {
-            (Err(e), Some(Popup::Form(form))) => form.error = format!("{e:#}"),
+            (Err(e), Some(Popup::Form(form))) => form.error = language::error(&e),
             _ => self.popups.clear(),
         }
     }

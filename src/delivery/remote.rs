@@ -6,6 +6,7 @@ use anyhow::{Context, Result, bail};
 
 use super::{changed_files, head, merging};
 use crate::github::gh;
+use crate::language::{say, t};
 use crate::store::Worker;
 use crate::worker::git;
 
@@ -68,8 +69,9 @@ pub(super) fn check_push(w: &Worker, id: &str) -> Result<(String, Vec<String>)> 
         bail!("there are no commits to push yet");
     }
     let pr = w.pr.as_ref().map(|pr| format!(" (PR #{})", pr.number));
-    let text = format!(
-        "Push to origin/{target}{}, up to date with origin/{}.",
+    let text = say!(
+        "Push to origin/{}{}, up to date with origin/{}.",
+        target,
         pr.unwrap_or_default(),
         base(w)?
     );
@@ -91,7 +93,7 @@ pub fn prepare_push(w: &Worker) -> Result<(String, String)> {
     let log = git(&w.worktree, &log)?;
     let left = match clean(&w.worktree)? {
         true => "",
-        false => "\n!! Some changes are uncommitted and will not be pushed.\n",
+        false => t("\n!! Some changes are uncommitted and will not be pushed.\n"),
     };
     let text = format!("{line}\n{left}{log}");
     Ok((id, text))
@@ -120,7 +122,13 @@ pub fn prepare_sync(w: &Worker) -> Result<String> {
             let args = ["log", "--no-color", "--format=%h %an: %s", &range];
             let log = git(&w.worktree, &args)?;
             let into = w.branch_label();
-            text += &format!("Merge {behind} commits from origin/{name} into {into}.\n\n{log}\n");
+            text += &say!(
+                "Merge {} commits from origin/{} into {}.\n\n{}\n",
+                behind,
+                name,
+                into,
+                log
+            );
         }
     }
     if text.is_empty() {

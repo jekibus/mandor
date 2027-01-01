@@ -8,6 +8,7 @@ use ratatui::widgets::Paragraph;
 
 use super::App;
 use crate::bar;
+use crate::language::{say, t};
 use crate::notify::{News, Place};
 use crate::session::Session;
 use crate::text::{ago, clip, now};
@@ -63,7 +64,7 @@ impl App {
     /// An answer in the session being viewed is not news.
     pub(super) fn finished(&mut self, name: &str, place: Place) {
         if self.session_at(&place) != Some(self.active) {
-            self.add_news(format!("{name} finished"), false, place);
+            self.add_news(say!("{} finished", name), false, place);
         }
     }
 
@@ -79,26 +80,26 @@ impl App {
             0 => {}
             n => parts.push((
                 Some(Go::Working),
-                Span::raw(format!("{n} working")).light_green(),
+                Span::raw(say!("{} working", n)).light_green(),
             )),
         }
         let color = Style::new().fg(Color::LightMagenta).bold();
         match count(asks) {
             0 => {}
-            1 => parts.push((Some(Go::Asking), Span::styled("1 needs answer", color))),
+            1 => parts.push((Some(Go::Asking), Span::styled(t("1 needs answer"), color))),
             n => parts.push((
                 Some(Go::Asking),
-                Span::styled(format!("{n} need answer"), color),
+                Span::styled(say!("{} need answer", n), color),
             )),
         }
         match count(waits) {
             n if n > 0 && parts.is_empty() => {
-                parts.push((Some(Go::Waiting), Span::raw(format!("{n} waiting")).dim()));
+                parts.push((Some(Go::Waiting), Span::raw(say!("{} waiting", n)).dim()));
             }
             _ => {}
         }
         if self.awake.holding() {
-            parts.push((None, Span::raw("awake").dim()));
+            parts.push((None, Span::raw(t("awake")).dim()));
         }
         let join = JOIN.chars().count();
         let used: usize = parts.iter().map(|(_, p)| p.width() + join).sum();

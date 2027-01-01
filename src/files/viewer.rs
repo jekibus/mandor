@@ -2,6 +2,7 @@
 
 mod head;
 
+use crate::language::{self, t};
 use anyhow::Result;
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
@@ -101,7 +102,7 @@ impl Viewer {
     }
 
     pub fn finish(&mut self, loaded: Loaded) {
-        self.error = loaded.as_ref().err().map(|e| format!("{e:#}"));
+        self.error = loaded.as_ref().err().map(language::error);
         match loaded {
             Ok(Some((hash, Content::Bytes(bytes)))) => self.doc.read(hash, &bytes),
             Ok(Some((seen, Content::Rows(rows)))) => (self.seen, self.rows) = (seen, Some(rows)),
@@ -156,9 +157,9 @@ impl Viewer {
         }
         let note = match (&self.rows, &self.error) {
             (_, Some(error)) => Some((error.as_str(), Style::new().fg(Color::LightRed))),
-            (None, _) => Some(("loading...", Style::new().dim())),
+            (None, _) => Some((t("loading..."), Style::new().dim())),
             (Some(rows), _) if rows.is_empty() => {
-                Some(("No changes in this file.", Style::new().dim()))
+                Some((t("No changes in this file."), Style::new().dim()))
             }
             _ => None,
         };

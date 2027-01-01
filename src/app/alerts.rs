@@ -4,6 +4,7 @@ use super::App;
 use super::inbox::Proposal;
 use super::summary::works;
 use super::switch::leader_as_worker;
+use crate::language::{say, t};
 use crate::notifier;
 use crate::notify::{self, Kind, Note, Place};
 
@@ -79,7 +80,7 @@ impl App {
         if !muted {
             let note = Note {
                 title: "Mandor".into(),
-                body: "Notifications are on.".into(),
+                body: t("Notifications are on.").into(),
                 place: None,
             };
             self.send_note(note, false);
@@ -155,7 +156,7 @@ impl App {
                 self.alerts.add(Kind::Done, title, title, place);
             }
             "StopFailure" => {
-                self.add_news(format!("{title} stopped by an error"), true, place.clone());
+                self.add_news(say!("{} stopped by an error", title), true, place.clone());
                 let account = self.store.leader_account(leader).unwrap_or_default();
                 if !self.failed(leader_as_worker(leader), &account, text) {
                     self.alerts.add(Kind::Question, title, title, place);

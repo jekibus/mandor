@@ -1,5 +1,6 @@
 //! Another name for a leader, with `[RENAME]` in `[DETAILS]`.
 
+use crate::language::{self, say, t};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Position, Rect};
@@ -55,7 +56,7 @@ impl Rename {
             .area()
             .centered(Constraint::Length(62), Constraint::Length(7));
         f.render_widget(Clear, area);
-        let block = Block::bordered().title(" Rename session ");
+        let block = Block::bordered().title(t(" Rename session "));
         let inner = block.inner(area);
         f.render_widget(block, area);
         let row = |y: u16| {
@@ -66,18 +67,18 @@ impl Rename {
         let room = usize::from(row(0).width).saturating_sub(7);
         let skip = self.input.chars().count().saturating_sub(room);
         let shown: String = self.input.chars().skip(skip).collect();
-        let field = Paragraph::new(format!("Name: {shown}█")).style(Color::LightCyan);
+        let field = Paragraph::new(say!("Name: {}█", shown)).style(Color::LightCyan);
         f.render_widget(field, row(0));
         let note = match self.error.as_str() {
-            "" => Paragraph::new(HINT).dim(),
+            "" => Paragraph::new(t(HINT)).dim(),
             error => Paragraph::new(error).light_red(),
         };
         f.render_widget(note, row(2));
         self.hits.clear();
         let mut x = inner.x + 1;
         for (choice, text, style) in [
-            (Choice::Cancel, "[ESC CANCEL]", Style::new()),
-            (Choice::Save, "[ENTER SAVE]", Style::new().green().bold()),
+            (Choice::Cancel, t("[ESC CANCEL]"), Style::new()),
+            (Choice::Save, t("[ENTER SAVE]"), Style::new().green().bold()),
         ] {
             let place = Rect::new(x, inner.y + 4, text.len() as u16, 1).intersection(inner);
             x += text.len() as u16 + 2;
@@ -112,7 +113,7 @@ impl App {
             Some(Choice::Save) => {
                 let leader = rename.leader.clone();
                 if let Err(e) = self.store.rename_leader(&leader, &rename.input) {
-                    rename.error = format!("{e:#}");
+                    rename.error = language::error(&e);
                     return;
                 }
                 let title = self.store.leader_title(&leader);

@@ -9,6 +9,7 @@ use ratatui::text::Line;
 
 use super::App;
 use crate::details::{Click, Page};
+use crate::language::{say, t};
 use crate::run::{Run, State};
 
 /// The most commands shown before `[MORE]`. Running ones are always shown.
@@ -86,10 +87,10 @@ impl App {
         let active = all.filter(|r| running(r)).count();
         let few = active.max(SHOWN);
         match (total > few, self.details.runs.all) {
-            (false, _) => page.title("RUN"),
-            (true, true) => page.head("RUN", "[LESS]", Click::Runs),
+            (false, _) => page.title(t("RUN")),
+            (true, true) => page.head(t("RUN"), t("[LESS]"), Click::Runs),
             (true, false) => {
-                page.head(&format!("RUN {few} of {total}"), "[MORE]", Click::Runs);
+                page.head(&say!("RUN {} of {}", few, total), t("[MORE]"), Click::Runs);
                 let mut room = few - active;
                 for (_, runs) in &mut groups {
                     runs.retain(|r| {
@@ -101,7 +102,7 @@ impl App {
             }
         }
         if total == 0 {
-            page.line(Line::from("Ask the leader to add commands.").dim());
+            page.line(Line::from(t("Ask the leader to add commands.")).dim());
         }
         let mut order = Vec::new();
         for (path, runs) in groups {

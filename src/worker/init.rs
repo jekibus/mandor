@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 
 use super::{git, git_with, repo};
+use crate::language::{many, say, t};
 
 /// Never saved in the first commit: possible secrets, and packages that can be installed again.
 const SKIP: &str = "\
@@ -140,8 +141,8 @@ fn content(project: &Path, has_git: bool) -> Result<Content> {
 
 fn size(bytes: u64) -> String {
     match bytes / (1024 * 1024) {
-        0 => "less than 1 MB".into(),
-        mb => format!("{mb} MB"),
+        0 => t("less than 1 MB").into(),
+        mb => say!("{} MB", mb),
     }
 }
 
@@ -154,7 +155,7 @@ fn names(title: &str, names: &[String]) -> String {
         text += &format!("\n  {name}");
     }
     if names.len() > SHOWN {
-        text += &format!("\n  and {} more", names.len() - SHOWN);
+        text += &say!("\n  and {} more", names.len() - SHOWN);
     }
     text
 }
@@ -169,26 +170,25 @@ pub fn question(project: &Path) -> Result<Option<String>> {
     let bytes = found.files.iter().filter_map(|n| Some(meta(n).ok()?.len()));
     let (problem, ask) = match has_git {
         true => (
-            "The git in this folder is still empty",
-            "Make its first commit",
+            t("The git in this folder is still empty"),
+            t("Make its first commit"),
         ),
-        false => ("This folder has no git", "Create git here"),
+        false => (t("This folder has no git"), t("Create git here")),
     };
-    let mut text = format!(
-        "{problem}, so workers cannot use it.\n\n{ask}? {} ({}) will be saved in the first \
+    let mut text = say!(
+        "{}, so workers cannot use it.\n\n{}? {} ({}) will be saved in the first \
 commit.\nOnly on this laptop: nothing is uploaded, and your files do not change.",
-        match found.files.len() {
-            1 => "1 file".into(),
-            n => format!("{n} files"),
-        },
-        size(bytes.sum()),
+        problem,
+        ask,
+        many(found.files.len(), "file"),
+        size(bytes.sum())
     );
     text += &names(
-        "!! Not saved, because they may hold secrets or can be made again:",
+        t("!! Not saved, because they may hold secrets or can be made again:"),
         &found.skipped,
     );
     text += &names(
-        "!! Not saved, because they have their own git:",
+        t("!! Not saved, because they have their own git:"),
         &found.repos,
     );
     Ok(Some(text))

@@ -4,6 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use ratatui::style::{Color, Style};
 
+use crate::language::{say, t};
 use crate::session::Session;
 use crate::text::{now, short_time};
 
@@ -38,7 +39,7 @@ impl Status {
     pub fn stopped() -> Self {
         Self {
             mark: "○",
-            ..Self::new("stopped", Color::DarkGray)
+            ..Self::new(t("stopped"), Color::DarkGray)
         }
     }
 
@@ -84,15 +85,15 @@ fn label(
         ..status
     };
     match (exit, working) {
-        (Some(code), _) => Status::new(format!("stopped ({code})"), Color::Red),
-        _ if attention => strong(Status::new("NEEDS ANSWER", Color::LightMagenta)),
-        _ if checking => Status::new("checking", Color::Cyan),
+        (Some(code), _) => Status::new(say!("stopped ({})", code), Color::Red),
+        _ if attention => strong(Status::new(t("NEEDS ANSWER"), Color::LightMagenta)),
+        _ if checking => Status::new(t("checking"), Color::Cyan),
         (_, Some(true)) => Status {
             mark: spinner(),
-            ..strong(Status::new("WORKING", Color::LightGreen))
+            ..strong(Status::new(t("WORKING"), Color::LightGreen))
         },
-        (_, None) if busy => Status::new("active", Color::Green),
-        _ => Status::new("waiting", Color::Yellow),
+        (_, None) if busy => Status::new(t("active"), Color::Green),
+        _ => Status::new(t("waiting"), Color::Yellow),
     }
 }
 

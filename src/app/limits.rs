@@ -4,6 +4,7 @@ use anyhow::{Context, Result};
 
 use super::inbox::Step;
 use super::{App, Popup};
+use crate::language::{say, t};
 use crate::limits;
 
 /// Accounts shown in the Inbox for a new worker.
@@ -58,7 +59,7 @@ impl App {
             let missing = self.missing_project(&w.leader, &w.account);
             let missing = missing.filter(|_| p.about_leader());
             let missing =
-                missing.map(|p| format!("!! {} is not checked for project {p}.", w.account));
+                missing.map(|p| say!("!! {} is not checked for project {}.", w.account, p));
             return Accounts {
                 choices: self.limits.choices(&self.other_accounts(w)),
                 warning: missing.or(self.limits.warning(&w.account)),
@@ -70,8 +71,8 @@ impl App {
         let choices = self.store.worker_accounts(&w.leader, &w.project);
         let warning = self.limits.warning(&w.account).map(|text| {
             let hint = match choices.len() {
-                0 | 1 => "No other account is checked for this project.",
-                _ => "Pick another one, or approve to keep it.",
+                0 | 1 => t("No other account is checked for this project."),
+                _ => t("Pick another one, or approve to keep it."),
             };
             format!("{text} {hint}")
         });

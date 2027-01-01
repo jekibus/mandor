@@ -10,6 +10,7 @@ use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear, Paragraph};
 
+use crate::language::{say, t};
 use crate::search::Query;
 use crate::text::short_path;
 
@@ -152,7 +153,7 @@ impl Browser {
 
     pub fn draw(&mut self, f: &mut Frame, popup: Rect) {
         f.render_widget(Clear, popup);
-        let block = Block::bordered().title(" Add project: open its folder, then PICK ");
+        let block = Block::bordered().title(t(" Add project: open its folder, then PICK "));
         let inner = block.inner(popup);
         f.render_widget(block, popup);
         let row = |y: u16| Rect::new(inner.x, inner.y + y, inner.width, 1).intersection(inner);
@@ -160,10 +161,7 @@ impl Browser {
 
         let path = short_path(&self.dir, &self.home, width.saturating_sub(1));
         f.render_widget(Paragraph::new(path).bold(), row(0));
-        f.render_widget(
-            Paragraph::new(format!("Find: {}", self.query.text())),
-            row(1),
-        );
+        f.render_widget(Paragraph::new(say!("Find: {}", self.query.text())), row(1));
         let cursor = inner.x + 6 + Line::from(self.query.text()).width() as u16;
         f.set_cursor_position((cursor.min(inner.right()), inner.y + 1));
 
@@ -191,9 +189,9 @@ impl Browser {
             .dir
             .file_name()
             .map_or("/".into(), |n| n.to_string_lossy());
-        let pick = format!("[TAB PICK {name}]");
+        let pick = say!("[TAB PICK {}]", name);
         let bottom = row(inner.height.saturating_sub(1));
-        let cancel = "[ESC CANCEL]";
+        let cancel = t("[ESC CANCEL]");
         self.cancel = Rect {
             width: cancel.len() as u16,
             ..bottom

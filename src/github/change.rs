@@ -18,7 +18,7 @@ use super::pull::NewPr;
 use super::{Kind, gh};
 
 /// Above the changed lines of a text. The Inbox colours what follows.
-pub const LINES: &str = "━━ Changed lines ━━";
+pub const LINES: &str = crate::language::en("━━ Changed lines ━━");
 
 /// What the leader wrote.
 #[derive(Clone, Debug, PartialEq)]

@@ -16,6 +16,7 @@ use super::jobs::respond;
 use super::{App, size_of};
 use crate::desk::{Running, TOP, Tab, Term};
 use crate::ipc::Reply;
+use crate::language::say;
 use crate::process::{stop_all, tree};
 use crate::remote::{bridge, news};
 use crate::run::{Run, State, Wish};
@@ -82,7 +83,7 @@ impl App {
             bail!("{name} is already running, read its output with run log");
         }
         if run.ask {
-            let text = format!(
+            let text = say!(
                 "Run this now in the project folder:\n\n    {}\n\n\
 !! It runs outside the sandbox, with all your rights and internet, as in your own terminal.",
                 run.command

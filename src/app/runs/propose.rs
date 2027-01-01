@@ -7,6 +7,7 @@ use anyhow::{Result, bail};
 use super::owner;
 use crate::app::App;
 use crate::app::inbox::{Proposal, Step};
+use crate::language::{say, t};
 use crate::run::Run;
 
 impl App {
@@ -45,7 +46,7 @@ impl App {
             let Some(worker) = all.find(|w| w.name == *name) else {
                 bail!("there is no worker {name}");
             };
-            only = format!(" It is removed when you delete the worker {name}.");
+            only = say!(" It is removed when you delete the worker {}.", name);
             run.worker = Some(worker.session_id);
         }
         let old = self.known(&project, &run.name).ok();
@@ -53,21 +54,26 @@ impl App {
             return Ok("Nothing to change: this command is already approved.".into());
         }
         let when = match run.ask {
-            true => "Every start by a leader needs your approval.",
-            false => "Leaders of this project may then start and stop it without asking again.",
+            true => t("Every start by a leader needs your approval."),
+            false => t("Leaders of this project may then start and stop it without asking again."),
         };
         let kind = match run.service {
-            true => "It keeps running until it is stopped.",
-            false => "It ends by itself.",
+            true => t("It keeps running until it is stopped."),
+            false => t("It ends by itself."),
         };
         let old = old.map_or(String::new(), |old| {
-            format!("It replaces: {}\n\n", old.command)
+            say!("It replaces: {}\n\n", old.command)
         });
-        let text = format!(
-            "Add this command to the project, as \"{}\":\n\n    {}\n\n{old}{when} {kind}{only}\n\n\
+        let text = say!(
+            "Add this command to the project, as \"{}\":\n\n    {}\n\n{}{} {}{}\n\n\
 !! It runs outside the sandbox, with all your rights and internet, as in your own terminal.\n\
 !! The leader can read everything it prints.",
-            run.name, run.command
+            run.name,
+            run.command,
+            old,
+            when,
+            kind,
+            only
         );
         self.add_run_proposal(leader, project, Step::SetRun(run), text)
     }
@@ -79,8 +85,9 @@ impl App {
         name: &str,
     ) -> Result<String> {
         let run = self.known(&project, name)?;
-        let text = format!(
-            "Remove the command \"{name}\" from the project:\n\n    {}",
+        let text = say!(
+            "Remove the command \"{}\" from the project:\n\n    {}",
+            name,
             run.command
         );
         self.add_run_proposal(leader, project, Step::RunOff(name.into()), text)

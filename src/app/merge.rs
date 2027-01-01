@@ -8,6 +8,7 @@ use ratatui::Frame;
 use super::App;
 use super::popup::Popup;
 use crate::github::{Check, Kind};
+use crate::language::{self, say, t};
 use crate::text::clip;
 use crate::view::{self, Buttons};
 
@@ -32,14 +33,14 @@ pub struct MergePopup {
 impl MergePopup {
     pub fn draw(&mut self, f: &mut Frame) {
         let number = self.number;
-        let wait = |what: &str| (format!(" Merge #{number} "), what.to_string(), "");
+        let wait = |what: &str| (say!(" Merge #{} ", number), what.to_string(), "");
         let (title, text, yes) = match &self.step {
-            Step::Checking => wait("Checking the PR..."),
-            Step::Merging => wait("Merging..."),
+            Step::Checking => wait(t("Checking the PR...")),
+            Step::Merging => wait(t("Merging...")),
             Step::Ready(check) => {
                 let lines: Vec<_> = check.text.iter().map(|l| clip(l, WIDTH)).collect();
-                let title = format!(" Merge #{number} into {}? ", check.base);
-                (title, lines.join("\n"), "[Y MERGE]")
+                let title = say!(" Merge #{} into {}? ", number, check.base);
+                (title, lines.join("\n"), t("[Y MERGE]"))
             }
             Step::Done(title, text) => (format!(" {title} "), text.clone(), ""),
         };
@@ -65,7 +66,7 @@ impl App {
             if let Some(popup) = app.merge_popup(&project, number).filter(waits) {
                 popup.step = match result {
                     Ok(check) => Step::Ready(check),
-                    Err(e) => Step::Done("Cannot merge", format!("{e:#}")),
+                    Err(e) => Step::Done(t("Cannot merge"), language::error(&e)),
                 };
             }
         });
@@ -101,12 +102,12 @@ impl App {
         self.load(&page);
         match (result, self.merge_popup(project, number)) {
             (Ok(()), Some(popup)) => {
-                let text = format!("PR #{number} is merged into {}.", check.base);
-                popup.step = Step::Done("Merged", text);
+                let text = say!("PR #{} is merged into {}.", number, check.base);
+                popup.step = Step::Done(t("Merged"), text);
             }
-            (Err(e), Some(popup)) => popup.step = Step::Done("Not merged", format!("{e:#}")),
+            (Err(e), Some(popup)) => popup.step = Step::Done(t("Not merged"), language::error(e)),
             // The popup was closed, but a failure must still be visible.
-            (Err(e), None) => self.notice(&anyhow::anyhow!("PR #{number}: {e:#}")),
+            (Err(e), None) => self.notice(&anyhow::anyhow!("PR #{number}: {}", language::error(e))),
             (Ok(()), None) => {}
         }
     }

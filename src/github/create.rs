@@ -1,5 +1,6 @@
 //! Creates an issue that a leader proposed, after the user approved it.
 
+use crate::language::{say, t};
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
@@ -83,17 +84,24 @@ impl Ready {
     /// Everything about it except its title and body, for the Inbox.
     pub fn note(&self) -> String {
         let labels = match self.draft.labels.is_empty() {
-            true => "none".into(),
+            true => t("none").into(),
             false => self.draft.labels.join(", "),
         };
         let column = match &self.column {
-            Some(c) => format!("{} on {}", c.status, c.board),
-            None => "not set".into(),
+            Some(c) => say!("{} on {}", c.status, c.board),
+            None => t("not set").into(),
         };
-        let person = if self.draft.mine { "you" } else { "nobody" };
-        format!(
-            "Repo     {}\nLabels   {labels}\nStatus   {column}\nAssigned {person}",
-            self.repo
+        let person = if self.draft.mine {
+            t("you")
+        } else {
+            t("nobody")
+        };
+        say!(
+            "Repo     {}\nLabels   {}\nStatus   {}\nAssigned {}",
+            self.repo,
+            labels,
+            column,
+            person
         )
     }
 }

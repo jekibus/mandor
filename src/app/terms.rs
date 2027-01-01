@@ -5,6 +5,7 @@ use anyhow::Result;
 use super::center::parts;
 use super::{App, Popup, size_of};
 use crate::desk::{BOTTOM, Desk, Tab, Term};
+use crate::language::say;
 use crate::session::Spec;
 use crate::view::Buttons;
 
@@ -21,7 +22,7 @@ impl App {
     pub(super) fn open_shell(&mut self) -> Result<()> {
         let names = (1..).map(|n| match n {
             1 => "terminal".to_string(),
-            n => format!("terminal {n}"),
+            n => say!("terminal {}", n),
         });
         let mut free = names.filter(|name| self.sessions.iter().all(|s| s.name != *name));
         self.open(&Spec {

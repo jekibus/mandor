@@ -9,6 +9,7 @@ use std::time::Duration;
 use anyhow::{Result, bail};
 
 use crate::delivery::{changed_files, unsent};
+use crate::language::{say, t};
 use crate::store::Worker;
 use crate::worker::{git, repo};
 
@@ -55,13 +56,13 @@ impl State {
     pub fn text(&self) -> String {
         let mut parts = Vec::new();
         if self.changed > 0 {
-            parts.push(format!("{} uncommitted", self.changed));
+            parts.push(say!("{} uncommitted", self.changed));
         }
         if self.unsent > 0 {
-            parts.push(format!("{} unpushed", self.unsent));
+            parts.push(say!("{} unpushed", self.unsent));
         }
         if parts.is_empty() {
-            parts.push("clean".into());
+            parts.push(t("clean").into());
         }
         parts.push(match self.kilobytes / 1024 {
             0 => "< 1 MB".into(),
@@ -139,7 +140,7 @@ pub fn remove(w: &Worker, seen: &State) -> Result<String> {
     }
     Ok(match now.kept.is_empty() {
         true => String::new(),
-        false => format!(
+        false => say!(
             "Kept, because of unpushed commits: {}.",
             now.kept.join(", ")
         ),

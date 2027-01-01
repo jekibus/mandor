@@ -4,6 +4,7 @@ use anyhow::anyhow;
 
 use super::center::key;
 use super::{App, Popup};
+use crate::language::{say, t};
 use crate::process::{stop_all, tree};
 use crate::view::Buttons;
 
@@ -23,37 +24,40 @@ impl App {
     /// Title and text of the question.
     pub(super) fn close_question(&self, wanted: &str) -> (String, String) {
         let Some(s) = self.sessions.iter().find(|s| key(s) == wanted) else {
-            return (" Close session? ".into(), "It has already stopped.".into());
+            return (
+                t(" Close session? ").into(),
+                t("It has already stopped.").into(),
+            );
         };
         let mut lines = Vec::new();
         if s.busy() {
-            lines.push("Claude is still working and will be cut off.".to_string());
+            lines.push(t("Claude is still working and will be cut off.").to_string());
         }
         if s.leader.is_some() || s.worker.is_some() {
-            lines.push("Its conversation is saved.".into());
+            lines.push(t("Its conversation is saved.").into());
         }
         if let Some(leader) = &s.leader {
-            lines.push("Open it again from PAST LEADERS.".into());
+            lines.push(t("Open it again from PAST LEADERS.").into());
             let mut all = self.store.workers(leader);
             all.retain(|w| self.session_of(w).is_some_and(|i| self.sessions[i].alive()));
             if !all.is_empty() {
-                lines.push(format!("Workers that keep running: {}.", all.len()));
-                lines.push("It reads their results once it is open again.".into());
+                lines.push(say!("Workers that keep running: {}.", all.len()));
+                lines.push(t("It reads their results once it is open again.").into());
             }
         }
         if s.worker.is_some() {
-            lines.push("Open it again below its leader, or with [F7 WORKER].".into());
+            lines.push(t("Open it again below its leader, or with [F7 WORKER].").into());
         }
         let runs = self.runs_of(wanted);
         if !runs.is_empty() {
             let names: Vec<_> = runs.into_iter().map(|(_, name)| name).collect();
-            lines.push(format!("Its commands that stop too: {}.", names.join(", ")));
+            lines.push(say!("Its commands that stop too: {}.", names.join(", ")));
         }
         let terminals = self.terminals_of(wanted);
         if terminals > 0 {
-            lines.push(format!("Its terminals that keep running: {terminals}."));
+            lines.push(say!("Its terminals that keep running: {}.", terminals));
         }
-        (format!(" Close {}? ", s.name), lines.join("\n"))
+        (say!(" Close {}? ", s.name), lines.join("\n"))
     }
 
     /// Stop Claude and everything it started. Terminals of the user are left alone.

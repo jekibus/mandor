@@ -22,6 +22,7 @@ use crate::form::Form;
 use crate::gitops::popup::GitPopup;
 use crate::inbox::batch::Batch;
 use crate::inbox::{InboxPopup, all};
+use crate::language::{self, say, t};
 use crate::limits;
 use crate::manager::Manager;
 use crate::phone::popup::PhonePopup;
@@ -104,7 +105,7 @@ impl App {
     }
 
     pub(super) fn notice(&mut self, error: &anyhow::Error) {
-        let text = format!("{error:#}");
+        let text = language::error(error);
         self.popups.push(Popup::Notice(text, Buttons::default()));
     }
 
@@ -147,7 +148,7 @@ impl App {
         for popup in &mut self.popups {
             match popup {
                 Popup::CloseSession(_, buttons) => {
-                    *buttons = view::confirm(f, &closing.0, &closing.1, "[Y CLOSE]");
+                    *buttons = view::confirm(f, &closing.0, &closing.1, t("[Y CLOSE]"));
                 }
                 Popup::All(list) => list.draw(f, &waiting, several, alone),
                 Popup::Batch(batch) => batch.draw(f),
@@ -168,57 +169,57 @@ impl App {
                     let alive = workers.contains(&worker.session_id);
                     let runs = self.store.runs_for(&worker.session_id);
                     let text = warning(state, alive, unsaved, &runs);
-                    let title = format!(" Delete worker {}? ", worker.name);
-                    *buttons = view::confirm(f, &title, &text, "[Y DEL]");
+                    let title = say!(" Delete worker {}? ", worker.name);
+                    *buttons = view::confirm(f, &title, &text, t("[Y DEL]"));
                 }
                 Popup::DeleteRun(asked, buttons) => {
                     let run = &asked.1;
-                    let text = format!(
+                    let text = say!(
                         "{}\n\nOnly the command is removed, no files.",
                         clip(&run.command, COMMAND)
                     );
-                    let title = format!(" Remove command {}? ", run.name);
-                    *buttons = view::confirm(f, &title, &text, "[Y DEL]");
+                    let title = say!(" Remove command {}? ", run.name);
+                    *buttons = view::confirm(f, &title, &text, t("[Y DEL]"));
                 }
                 Popup::Quit(buttons) => {
-                    let mut text = format!("Running sessions: {alive}.");
+                    let mut text = say!("Running sessions: {}.", alive);
                     if terminals > 0 {
-                        text += &format!("\nOpen terminals: {terminals}.");
+                        text += &say!("\nOpen terminals: {}.", terminals);
                     }
                     if busy {
-                        text += "\nA git command is still running.";
+                        text += t("\nA git command is still running.");
                     }
                     if unsaved > 0 {
-                        text += &format!("\nUnsaved files: {unsaved}, kept for next time.");
+                        text += &say!("\nUnsaved files: {}, kept for next time.", unsaved);
                     }
                     text += match crate::vault::inside() {
-                        true => "\nQUIT stops everything and locks the vault.",
-                        false => "\nQUIT stops everything.",
+                        true => t("\nQUIT stops everything and locks the vault."),
+                        false => t("\nQUIT stops everything."),
                     };
                     let mut other = "";
                     if detach {
-                        text += "\nDETACH keeps it working. Type mandor to come back.";
-                        other = "[D DETACH]";
+                        text += t("\nDETACH keeps it working. Type mandor to come back.");
+                        other = t("[D DETACH]");
                     }
-                    *buttons = view::choose(f, " Quit Mandor? ", &text, "[Y QUIT]", other);
+                    *buttons = view::choose(f, t(" Quit Mandor? "), &text, t("[Y QUIT]"), other);
                 }
                 Popup::Delete(name, buttons) => {
-                    let mut text = String::from(
+                    let mut text = String::from(t(
                         "Its Claude conversations are deleted too.\nThis cannot be undone.",
-                    );
+                    ));
                     if unsaved > 0 {
-                        text += &format!("\nUnsaved files that will be LOST: {unsaved}.");
+                        text += &say!("\nUnsaved files that will be LOST: {}.", unsaved);
                     }
                     *buttons = view::confirm(
                         f,
-                        &format!(" Delete {}? ", self.store.leader_title(name)),
+                        &say!(" Delete {}? ", self.store.leader_title(name)),
                         &text,
-                        "[Y DEL]",
+                        t("[Y DEL]"),
                     );
                 }
                 Popup::CloseTerm(_, buttons) => {
-                    let text = "A program is still running in it and will be stopped.";
-                    *buttons = view::confirm(f, " Close this terminal? ", text, "[Y CLOSE]");
+                    let text = t("A program is still running in it and will be stopped.");
+                    *buttons = view::confirm(f, t(" Close this terminal? "), text, t("[Y CLOSE]"));
                 }
                 Popup::Rename(rename) => rename.draw(f),
                 Popup::Allowed(popup) => popup.draw(f),
@@ -232,7 +233,9 @@ impl App {
                 Popup::Limits(buttons) => {
                     *buttons = limits::popup(f, &self.limits, &costs, language)
                 }
-                Popup::Notice(text, buttons) => *buttons = view::confirm(f, " Failed ", text, ""),
+                Popup::Notice(text, buttons) => {
+                    *buttons = view::confirm(f, t(" Failed "), text, "")
+                }
             }
         }
     }

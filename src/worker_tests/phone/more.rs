@@ -138,8 +138,10 @@ fn writes_in_the_chosen_language() {
     ui.click("[INFO]");
     ui.click("[LANGUAGE AUTO]");
     ui.click("[LANGUAGE ENGLISH]");
-    ui.shows("[LANGUAGE INDONESIA]");
-    ui.click("[ESC CLOSE]");
+    // The screen changes at once, and keeps the same keys.
+    ui.shows("[BAHASA INDONESIA]");
+    ui.click("[ESC TUTUP]");
+    ui.shows("KOTAK MASUK");
     let store = Store::load(&home, &home.join(".mandor")).unwrap();
     assert_eq!(store.language(), Language::Indonesian);
     propose(&mut ui, "login");

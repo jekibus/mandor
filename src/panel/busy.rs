@@ -1,5 +1,6 @@
 //! Issues a worker is busy with, above the status filter because the filter does not apply to them.
 
+use crate::language::{say, t};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Style, Stylize};
@@ -26,11 +27,11 @@ pub fn draw(f: &mut Frame, area: Rect, list: &List, hits: &mut Hits) -> u16 {
     };
     let few = if list.all_busy { items.len() } else { FEW };
     let shown = few.min(usize::from(room / ROWS)).min(items.len());
-    let title = format!("IN PROGRESS {}", items.len());
+    let title = say!("IN PROGRESS {}", items.len());
     let button = match items.len() - shown {
-        _ if list.all_busy => Some("[LESS]".to_string()),
+        _ if list.all_busy => Some(t("[LESS]").to_string()),
         0 => None,
-        hidden => Some(format!("[MORE {hidden}]")),
+        hidden => Some(say!("[MORE {}]", hidden)),
     };
     let top = Rect { height: 1, ..area };
     let size = title.len() as u16 + 1;

@@ -12,6 +12,7 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use super::menu::{Item, Menu};
 use super::{Op, Plan};
 use crate::editor::{Editor, Outcome};
+use crate::language::{say, t};
 use crate::view::{self, Buttons};
 
 const WIDTH: u16 = 72;
@@ -151,16 +152,22 @@ impl GitPopup {
                 self.buttons = view::confirm(f, &plan.title, &plan.text, plan.button);
                 return;
             }
-            Kind::Name { tag: true, id, .. } => (format!(" New tag at {id} "), "[ENTER CREATE]", 1),
-            Kind::Name { id, .. } => (format!(" New branch at {id} "), "[ENTER CREATE]", 1),
+            Kind::Name { tag: true, id, .. } => {
+                (say!(" New tag at {} ", id), t("[ENTER CREATE]"), 1)
+            }
+            Kind::Name { id, .. } => (say!(" New branch at {} ", id), t("[ENTER CREATE]"), 1),
             Kind::Commit { merging: true, .. } => {
-                (" Finish the merge ".into(), "[^S COMMIT]", MESSAGE)
+                (t(" Finish the merge ").into(), t("[^S COMMIT]"), MESSAGE)
             }
             Kind::Commit { paths, .. } => {
-                let files = if paths.len() == 1 { "file" } else { "files" };
+                let files = if paths.len() == 1 {
+                    t("file")
+                } else {
+                    t("files")
+                };
                 (
-                    format!(" Commit {} {files} ", paths.len()),
-                    "[^S COMMIT]",
+                    say!(" Commit {} {} ", paths.len(), files),
+                    t("[^S COMMIT]"),
                     MESSAGE,
                 )
             }
@@ -174,7 +181,7 @@ impl GitPopup {
         let body = Rect { height, ..inner }.intersection(inner);
         match &mut self.kind {
             Kind::Name { typed, .. } => {
-                f.render_widget(Paragraph::new(format!(" Name: {typed}")), body);
+                f.render_widget(Paragraph::new(say!(" Name: {}", typed)), body);
                 let x = body.x + 7 + Line::from(typed.as_str()).width() as u16;
                 f.set_cursor_position((x.min(body.right()), body.y));
             }
@@ -182,8 +189,8 @@ impl GitPopup {
                 text.draw(f, body, true);
                 if text.text.is_empty() {
                     let hint = match merging {
-                        true => "Leave empty to use the message from git.",
-                        false => "Title on the first line, then an empty line and details.",
+                        true => t("Leave empty to use the message from git."),
+                        false => t("Title on the first line, then an empty line and details."),
                     };
                     let place = Rect {
                         x: body.x + 5,
@@ -206,7 +213,7 @@ impl GitPopup {
         f.render_widget(Block::new().borders(Borders::TOP).dim(), line);
         let button =
             |x: u16, text: &str| Rect::new(x, y + 1, text.len() as u16, 1).intersection(inner);
-        let no = "[ESC CANCEL]";
+        let no = t("[ESC CANCEL]");
         self.buttons.yes = button(inner.x + 1, yes);
         self.buttons.no = button(self.buttons.yes.right() + 2, no);
         f.render_widget(Paragraph::new(yes), self.buttons.yes);

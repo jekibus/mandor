@@ -8,6 +8,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::{body, head};
 use crate::app::Proposal;
+use crate::language::{say, t};
 
 const CANCEL: &str = "[ESC CANCEL]";
 
@@ -29,7 +30,13 @@ pub struct Batch {
 
 /// All that the user sees of one proposal.
 pub fn page(p: &Proposal) -> String {
-    format!("{}: {}\n{}\n\n{}", p.title(), p.label(), head(p), p.shown())
+    format!(
+        "{}: {}\n{}\n\n{}",
+        t(p.title()),
+        p.label(),
+        head(p),
+        p.shown()
+    )
 }
 
 impl Batch {
@@ -38,14 +45,14 @@ impl Batch {
         let count = proposals.len();
         let mut text = String::new();
         for p in proposals {
-            text += &format!("{}: {}\n", p.title(), p.label());
+            text += &format!("{}: {}\n", t(p.title()), p.label());
         }
         if left > 0 {
-            text += &format!("\nNot included, to decide one by one: {left}.\n");
+            text += &say!("\nNot included, to decide one by one: {}.\n", left);
         }
         let pages: Vec<_> = proposals.iter().map(|p| page(p)).collect();
         for (page, n) in pages.iter().zip(1..) {
-            text += &format!("\n━━ {n} of {count} ━━\n{}\n", page.trim_end());
+            text += &say!("\n━━ {} of {} ━━\n{}\n", n, count, page.trim_end());
         }
         Self {
             pages,
@@ -61,7 +68,7 @@ impl Batch {
         let area = area.centered(Constraint::Max(110), Constraint::Percentage(90));
         f.render_widget(Clear, area);
         let count = self.pages.len();
-        let block = Block::bordered().title(format!(" Approve these {count}? "));
+        let block = Block::bordered().title(say!(" Approve these {}? ", count));
         let inner = block.inner(area);
         f.render_widget(block, area);
         let x = inner.x + 1;
@@ -75,10 +82,10 @@ impl Batch {
 
         let y = inner.bottom().saturating_sub(1);
         let button = |x: u16, text: &str| Rect::new(x, y, text.len() as u16, 1).intersection(inner);
-        let yes = format!("[Y APPROVE {count}]");
-        self.cancel = button(x, CANCEL);
-        self.approve = button(x + CANCEL.len() as u16 + 2, &yes);
-        f.render_widget(Paragraph::new(CANCEL), self.cancel);
+        let yes = say!("[Y APPROVE {}]", count);
+        self.cancel = button(x, t(CANCEL));
+        self.approve = button(x + t(CANCEL).len() as u16 + 2, &yes);
+        f.render_widget(Paragraph::new(t(CANCEL)), self.cancel);
         f.render_widget(Paragraph::new(yes).green().bold(), self.approve);
     }
 

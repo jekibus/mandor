@@ -10,6 +10,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::language::say;
 use crate::text::now;
 pub use view::{Hits, height, numbers, popup, section};
 
@@ -162,7 +163,13 @@ impl Limits {
         let (used, window, resets) = self.get(account).worst()?;
         let left = remaining(resets.saturating_sub(now()));
         (used >= FULL).then(|| {
-            format!("!! {account} has used {used}% of its {window} limit, resets in {left}.")
+            say!(
+                "!! {} has used {}% of its {} limit, resets in {}.",
+                account,
+                used,
+                window,
+                left
+            )
         })
     }
 }

@@ -13,14 +13,15 @@ use super::{App, Popup};
 use crate::bases::Bases;
 use crate::github::Head;
 use crate::ipc::Reply;
+use crate::language::say;
 use crate::store::{Issues, Pr, Task, Worker};
 use crate::worker;
 
 /// What the user reads before approving.
 fn note(head: &Head) -> String {
-    let mut text = format!("PR #{} by {}: {}", head.number, head.author, head.title);
+    let mut text = say!("PR #{} by {}: {}", head.number, head.author, head.title);
     if !head.mine {
-        text += &format!(
+        text += &say!(
             "\n!! This PR belongs to {}. Pushes you approve later go to their branch.",
             head.author
         );

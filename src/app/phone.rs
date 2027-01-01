@@ -17,6 +17,7 @@ use self::plan::{Plan, Typing};
 use super::App;
 use crate::inbox::batch::page;
 use crate::ipc::Reply;
+use crate::language::say;
 use crate::notify::Place;
 use crate::phone::api::{Api, Failure, SERVER};
 use crate::phone::parts::split;
@@ -352,7 +353,7 @@ impl App {
                     moved = e.moved.map(|to| (s.group.chat, to));
                     if s.tries == TRIES {
                         failed = true;
-                        let news = format!("The phone was not told: {}", e.text);
+                        let news = say!("The phone was not told: {}", e.text);
                         self.add_news(news, true, Place::Inbox);
                     }
                 }

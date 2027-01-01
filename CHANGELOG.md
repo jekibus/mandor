@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.7 - 2027-01-01
+
+### Added
+- `[LANGUAGE INDONESIA]` now changes the whole screen: buttons, questions, and errors. Keys stay the same.
+- Leaders name the buttons as you see them, once you open them again.
+
 ## 0.3.6 - 2027-01-01
 
 ### Added

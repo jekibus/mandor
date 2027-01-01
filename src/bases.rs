@@ -4,6 +4,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 
+use crate::language::{say, t};
 use crate::worker::git;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -88,15 +89,16 @@ impl Bases {
         let mut notes = Vec::new();
         match &self.suggested {
             Some(name) if !self.names.contains(name) => {
-                notes.push(format!(
-                    "!! The leader suggested {name}, but that branch does not exist."
+                notes.push(say!(
+                    "!! The leader suggested {}, but that branch does not exist.",
+                    name
                 ));
             }
-            Some(name) => notes.push(format!("Suggested by the leader: {name}.")),
+            Some(name) => notes.push(say!("Suggested by the leader: {}.", name)),
             None => {}
         }
         if self.local {
-            notes.push("!! No remote: push and PR are not available.".into());
+            notes.push(t("!! No remote: push and PR are not available.").into());
         }
         notes.join(" ")
     }

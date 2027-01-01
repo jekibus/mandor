@@ -174,6 +174,7 @@ impl Store {
 
     pub fn set_language(&mut self, language: Language) -> Result<()> {
         self.config.language = language;
+        crate::language::set(language);
         self.save()
     }
 

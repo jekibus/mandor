@@ -14,6 +14,7 @@ use super::jobs::respond;
 use crate::check::{self, Check, Outcome};
 use crate::delivery;
 use crate::ipc::Reply;
+use crate::language::{say, t};
 use crate::process::{MARKER, Tracker};
 use crate::session::lock;
 use crate::store::Worker;
@@ -61,9 +62,9 @@ impl Checks {
 }
 
 fn passed(command: &str, seconds: u64, whole: bool) -> String {
-    let mut text = format!("Check    {command} · passed · {seconds}s");
+    let mut text = say!("Check    {} · passed · {}s", command, seconds);
     if !whole {
-        text += "\n!! The check ran on the whole folder. The proposal holds only part of it.";
+        text += t("\n!! The check ran on the whole folder. The proposal holds only part of it.");
     }
     text
 }
@@ -103,7 +104,7 @@ impl App {
             return Ok("This commit waits for the check that is already running.".into());
         }
         let Some(command) = self.store.check(&p.worker.project).cloned() else {
-            p.note = "!! No check is set for this project.".into();
+            p.note = t("!! No check is set for this project.").into();
             self.add_proposal(p);
             return Ok(format!(
                 "{waiting} No check is set for this project. If its rules name one, such as lint \
@@ -112,7 +113,7 @@ and tests, propose it once with the same mandor program: check set --project <fo
             ));
         };
         if skip {
-            p.note = format!("!! The leader skipped the check ({command}).");
+            p.note = say!("!! The leader skipped the check ({}).", command);
             self.add_proposal(p);
             return Ok(waiting);
         }
@@ -174,7 +175,7 @@ Ask the worker to fix it, then propose it again. Last output:\n{}",
             let whole = p.commit().is_some_and(|c| c.whole());
             p.note = passed(command, seconds, whole);
             if changed {
-                p.note += "\n!! Files changed while the check was running.";
+                p.note += t("\n!! Files changed while the check was running.");
             }
             self.add_proposal(p);
         }
@@ -217,14 +218,19 @@ user's approval in the Inbox."
         if waiting.any(|p| matches!(p.step, Step::Check(_)) && p.worker.project == project) {
             bail!("another check proposal for this project is still waiting for the user");
         }
-        let old = old.map_or("none".into(), |c| format!("`{c}`"));
+        let old = old.map_or(t("none").into(), |c| say!("`{}`", c));
         let text = match &command {
-            Some(command) => format!(
-                "Run this before every commit in this project:\n\n    {command}\n\n\
+            Some(command) => say!(
+                "Run this before every commit in this project:\n\n    {}\n\n\
 A commit goes to the Inbox only if it passes. It runs in the worker's folder, can only write \
-there, and has no internet.\n\nCurrent check: {old}"
+there, and has no internet.\n\nCurrent check: {}",
+                command,
+                old
             ),
-            None => format!("!! Stop checking commits in this project.\n\nCurrent check: {old}"),
+            None => say!(
+                "!! Stop checking commits in this project.\n\nCurrent check: {}",
+                old
+            ),
         };
         self.add_proposal(Proposal {
             leader: String::new(),

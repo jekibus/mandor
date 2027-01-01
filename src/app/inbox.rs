@@ -7,6 +7,7 @@ use crate::bases::Bases;
 use crate::delivery::{self, Bundle, Commit};
 use crate::github::{Kind, Planned, Ready};
 use crate::inbox::InboxPopup;
+use crate::language::{en, say, t};
 use crate::notify::Place;
 use crate::run::Run;
 use crate::store::{Task, Worker};
@@ -136,20 +137,20 @@ impl Proposal {
 
     pub fn title(&self) -> &'static str {
         match &self.step {
-            Step::New(_) => "new worker",
-            Step::Git(_) => "create git",
-            Step::Continue => "worker for a PR",
-            Step::Switch => "switch account",
-            Step::Check(_) => "check before commits",
-            Step::SetRun(_) => "add a command",
-            Step::RunOff(_) => "remove a command",
-            Step::StartRun(_) => "run a command",
-            Step::Commit(_) => "commit",
+            Step::New(_) => en("new worker"),
+            Step::Git(_) => en("create git"),
+            Step::Continue => en("worker for a PR"),
+            Step::Switch => en("switch account"),
+            Step::Check(_) => en("check before commits"),
+            Step::SetRun(_) => en("add a command"),
+            Step::RunOff(_) => en("remove a command"),
+            Step::StartRun(_) => en("run a command"),
+            Step::Commit(_) => en("commit"),
             Step::Deliver(bundle) => bundle.title(),
-            Step::Sync => "merge base branch",
-            Step::Push(_) => "push",
-            Step::Pr(_) => "new PR",
-            Step::Issue(_) => "new issue",
+            Step::Sync => en("merge base branch"),
+            Step::Push(_) => en("push"),
+            Step::Pr(_) => en("new PR"),
+            Step::Issue(_) => en("new issue"),
             Step::Change(planned) => planned.change.name(),
         }
     }
@@ -217,12 +218,12 @@ impl App {
         let done = move |app: &mut App, result: Result<String>| {
             app.awake.tasks -= usize::from(long);
             if long {
-                let what = if title == "new PR" { "PR" } else { title };
-                let (end, bad) = match &result {
-                    Ok(_) => ("done", false),
-                    Err(_) => ("failed", true),
+                let what = if title == "new PR" { "PR" } else { t(title) };
+                let (news, bad) = match &result {
+                    Ok(_) => (say!("{} done for {}", what, owner), false),
+                    Err(_) => (say!("{} failed for {}", what, owner), true),
                 };
-                app.add_news(format!("{what} {end} for {owner}"), bad, place);
+                app.add_news(news, bad, place);
             }
             if sends {
                 app.items_of(&(w.project.clone(), Kind::Prs)).hurry();

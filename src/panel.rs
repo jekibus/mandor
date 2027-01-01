@@ -16,6 +16,7 @@ use self::item::draw_item;
 pub use self::item::tone;
 pub use self::list::{JOIN, List, Mark};
 use crate::github::{Kind, LIMIT};
+use crate::language::{say, t};
 use crate::text::clip;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -72,16 +73,16 @@ fn actions(kind: Kind, checked: usize) -> Vec<Vec<(Click, String, Style)>> {
     };
     let any = checked > 0;
     let tools = [
-        (Click::Find, "[FIND]".to_string(), Style::new()),
-        (Click::Refresh, "[REFRESH]".to_string(), Style::new()),
+        (Click::Find, t("[FIND]").to_string(), Style::new()),
+        (Click::Refresh, t("[REFRESH]").to_string(), Style::new()),
     ];
     let green = Style::new().fg(Color::LightGreen).bold();
-    let new = [(Click::NewPr, "[NEW PR]".to_string(), green)];
+    let new = [(Click::NewPr, t("[NEW PR]").to_string(), green)];
     match kind {
         Kind::Issues => {
             let name = match checked {
-                0 => "PLAN".to_string(),
-                n => format!("PLAN {n}"),
+                0 => t("PLAN").to_string(),
+                n => say!("PLAN {}", n),
             };
             let mut row = vec![button(Click::Plan, &name, any, Color::LightGreen)];
             row.extend(tools);
@@ -89,9 +90,9 @@ fn actions(kind: Kind, checked: usize) -> Vec<Vec<(Click, String, Style)>> {
         }
         Kind::Prs => vec![
             vec![
-                button(Click::Review, "REVIEW", any, Color::LightGreen),
-                button(Click::Fix, "FIX", any, Color::LightGreen),
-                button(Click::Merge, "MERGE", checked == 1, Color::LightYellow),
+                button(Click::Review, t("REVIEW"), any, Color::LightGreen),
+                button(Click::Fix, t("FIX"), any, Color::LightGreen),
+                button(Click::Merge, t("MERGE"), checked == 1, Color::LightYellow),
             ],
             [&new[..], &tools].concat(),
         ],
@@ -101,8 +102,8 @@ fn actions(kind: Kind, checked: usize) -> Vec<Vec<(Click, String, Style)>> {
 /// What a status is called on screen.
 pub fn status_name(status: Option<&str>) -> &str {
     match status {
-        None => "ALL",
-        Some("") => "NONE",
+        None => t("ALL"),
+        Some("") => t("NONE"),
         Some(name) => name,
     }
 }
@@ -117,7 +118,7 @@ pub fn draw(
 ) -> Hits {
     let mut hits = Hits::default();
     let block = Block::new().borders(Borders::LEFT | Borders::TOP);
-    let block = block.title(" GITHUB ");
+    let block = block.title(t(" GITHUB "));
     let inner = block.inner(area);
     f.render_widget(block, area);
     let width = usize::from(inner.width.saturating_sub(1));
@@ -149,7 +150,7 @@ pub fn draw(
         };
         (Click::Tab(this), name, style)
     };
-    let tabs = vec![tab(Kind::Issues, "ISSUES"), tab(Kind::Prs, "PRS")];
+    let tabs = vec![tab(Kind::Issues, t("ISSUES")), tab(Kind::Prs, t("PRS"))];
     hits.buttons(f, row(y), tabs);
     f.render_widget(Paragraph::new(list.state()).dim(), row(y + 1));
     y += 3;
@@ -163,7 +164,7 @@ pub fn draw(
     }
     if issues && list.has_board() {
         let name = status_name(list.status.as_deref());
-        let text = format!("[STATUS: {}]", clip(name, width.saturating_sub(10)));
+        let text = say!("[STATUS: {}]", clip(name, width.saturating_sub(10)));
         let style = match list.status {
             Some(_) => Style::new().fg(Color::LightCyan).bold(),
             None => Style::new(),
@@ -178,7 +179,7 @@ pub fn draw(
 
     let mut actions = actions(*kind, list.checked.len());
     if hidden > 0 {
-        let more = (Click::More, format!("[MORE {hidden}]"), Style::new());
+        let more = (Click::More, say!("[MORE {}]", hidden), Style::new());
         actions.insert(0, vec![more]);
     }
     let bottom = inner.bottom().saturating_sub(actions.len() as u16);
@@ -189,10 +190,10 @@ pub fn draw(
     let height = bottom.saturating_sub(y + 1);
     let room = Rect::new(inner.x + 1, y, width as u16, height).intersection(inner);
     let empty = match kind {
-        Kind::Issues if !list.busy().is_empty() => "No other issues.",
-        Kind::Issues if list.status.is_some() => "No open issues with this status.",
-        Kind::Issues => "No open issues.",
-        Kind::Prs => "No open PRs.",
+        Kind::Issues if !list.busy().is_empty() => t("No other issues."),
+        Kind::Issues if list.status.is_some() => t("No open issues with this status."),
+        Kind::Issues => t("No open issues."),
+        Kind::Prs => t("No open PRs."),
     };
     let note = match (&list.items, &list.error) {
         (None, Some(error)) => Some((error.as_str(), Style::new().fg(Color::LightRed))),

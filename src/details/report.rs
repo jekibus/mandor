@@ -6,6 +6,7 @@ use ratatui::layout::{Constraint, Position, Rect};
 use ratatui::style::Stylize;
 use ratatui::widgets::{Block, Clear, Paragraph};
 
+use crate::language::{say, t};
 use crate::text::wrap;
 
 const CLOSE: &str = "[ESC CLOSE]";
@@ -40,7 +41,7 @@ pub struct Report {
 impl Report {
     pub fn new(name: &str, text: &str) -> Self {
         Self {
-            title: format!(" Last report: {name} "),
+            title: say!(" Last report: {} ", name),
             text: tidy(text),
             first: 0,
             room: 0,
@@ -72,12 +73,12 @@ impl Report {
             f.render_widget(Paragraph::new(line), row(y));
         }
         let bottom = row(inner.bottom().saturating_sub(1));
-        let size = CLOSE.len() as u16;
+        let size = t(CLOSE).len() as u16;
         self.close = Rect::new(bottom.x, bottom.y, size, 1).intersection(bottom);
-        f.render_widget(Paragraph::new(CLOSE), self.close);
+        f.render_widget(Paragraph::new(t(CLOSE)), self.close);
         if end > 0 {
             let note = Rect::new(bottom.x + size + 2, bottom.y, bottom.width, 1);
-            let text = Paragraph::new("scroll to read everything").dim();
+            let text = Paragraph::new(t("scroll to read everything")).dim();
             f.render_widget(text, note.intersection(bottom));
         }
     }

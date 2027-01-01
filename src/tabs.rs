@@ -6,15 +6,16 @@ use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
+use crate::language::{en, t};
 use crate::text::clip;
 
 const NAME: usize = 24;
 const MORE: &str = "…";
 const ADD: &str = "[+]";
 const CHOICES: [(Click, &str); 3] = [
-    (Click::NewFile, "[NEW FILE]"),
-    (Click::Terminal, "[TERMINAL]"),
-    (Click::History, "[GIT TREE]"),
+    (Click::NewFile, en("[NEW FILE]")),
+    (Click::Terminal, en("[TERMINAL]")),
+    (Click::History, en("[GIT TREE]")),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,11 +31,11 @@ pub enum Button {
 impl Button {
     fn label(self) -> &'static str {
         match self {
-            Self::Plan => "[SHOW PLAN]",
-            Self::Split => "[SPLIT]",
-            Self::Unsplit => "[UNSPLIT]",
-            Self::Up => "[UP]",
-            Self::Down => "[DOWN]",
+            Self::Plan => t("[SHOW PLAN]"),
+            Self::Split => t("[SPLIT]"),
+            Self::Unsplit => t("[UNSPLIT]"),
+            Self::Up => t("[UP]"),
+            Self::Down => t("[DOWN]"),
         }
     }
 }
@@ -99,7 +100,7 @@ pub fn draw(f: &mut Frame, area: Rect, row: &Row) -> Hits {
     let total: usize = buttons.iter().map(|b| b.label().len() + 1).sum();
     let mut extra = vec![(Click::Add, ADD)];
     if row.adding {
-        extra.extend(CHOICES);
+        extra.extend(CHOICES.map(|(click, text)| (click, t(text))));
     }
     let reserved: usize = extra.iter().map(|(_, t)| t.len() + 1).sum();
     let names = row.tabs.iter().map(|(name, close)| {

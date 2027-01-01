@@ -7,6 +7,7 @@ use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph};
 
+use crate::language::{say, t};
 use crate::limits::{Usage, numbers};
 use crate::store::Worker;
 use crate::text::{clip, wrap};
@@ -81,10 +82,10 @@ impl AccountPopup {
     fn stays(&self, item: &Item) -> Option<&'static str> {
         let to = self.target();
         if item.now == to {
-            return Some("already there");
+            return Some(t("already there"));
         }
         let may = item.allowed.iter().any(|a| a == to);
-        (!may).then_some("not checked for its project")
+        (!may).then_some(t("not checked for its project"))
     }
 
     fn chosen(&self) -> impl Iterator<Item = &Item> {
@@ -143,20 +144,22 @@ impl AccountPopup {
         let warnings = account.map_or(&[][..], |a| &a.warnings);
         let mut notes: Vec<_> = warnings.iter().map(|w| (w.clone(), warn)).collect();
         if let Some(why) = self.items.first().and_then(|i| self.stays(i)) {
-            notes.push((format!("{} stays: {why}.", self.items[0].name), warn));
+            notes.push((say!("{} stays: {}.", self.items[0].name, why), warn));
         }
         let count = |is: fn(&&Item) -> bool| self.chosen().filter(is).count();
         let halfway = count(|i| i.open && i.halfway);
         if halfway > 0 {
-            let text = format!("!! Stopped halfway, then asked to continue: {halfway}.");
+            let text = say!("!! Stopped halfway, then asked to continue: {}.", halfway);
             notes.push((text, warn));
         }
         if count(|i| i.open && i.draft) > 0 {
-            notes.push(("!! Unsent text in an input box is lost.".into(), warn));
+            notes.push((t("!! Unsent text in an input box is lost.").into(), warn));
         }
         if count(|i| i.open) > 0 {
-            let text = "Claude then asks on each screen: pick \"Copy to ... and continue\", not \
-Exit. A long conversation uses much of the new limit.";
+            let text = t(
+                "Claude then asks on each screen: pick \"Copy to ... and continue\", not \
+Exit. A long conversation uses much of the new limit.",
+            );
             notes.push((text.into(), Style::new().dim()));
         }
         notes
@@ -168,7 +171,7 @@ Exit. A long conversation uses much of the new limit.";
         };
         let room = usize::from(WIDTH) - 4;
         let mut lines: Vec<(Line, Option<Press>)> = vec![
-            (format!("{} now uses {}", main.name, main.now).into(), None),
+            (say!("{} now uses {}", main.name, main.now).into(), None),
             (Line::default(), None),
         ];
         for (i, account) in self.accounts.iter().enumerate() {
@@ -182,14 +185,14 @@ Exit. A long conversation uses much of the new limit.";
             let mut line = vec![Span::styled(name, style)];
             line.extend(numbers(&account.usage));
             if account.name == main.now {
-                line.push(Span::raw("  now").dim());
+                line.push(Span::raw(t("  now")).dim());
             }
             lines.push((line.into(), Some(Press::Pick(i))));
         }
         let workers = &self.items[1..];
         if !workers.is_empty() {
             let mark = if self.all { "[x]" } else { "[ ]" };
-            let text = format!("{mark} Also move its workers ({})", workers.len());
+            let text = say!("{} Also move its workers ({})", mark, workers.len());
             lines.push((Line::default(), None));
             lines.push((text.into(), Some(Press::Workers)));
         }
@@ -201,7 +204,7 @@ Exit. A long conversation uses much of the new limit.";
             lines.push((if moves { line } else { line.dim() }, None));
         }
         if workers.len() > NAMES {
-            let text = format!("    and {} more", workers.len() - NAMES);
+            let text = say!("    and {} more", workers.len() - NAMES);
             lines.push((Line::from(text).dim(), None));
         }
         lines.push((Line::default(), None));
@@ -215,7 +218,7 @@ Exit. A long conversation uses much of the new limit.";
             .area()
             .centered(Constraint::Length(WIDTH), Constraint::Length(height));
         f.render_widget(Clear, area);
-        let block = Block::bordered().title(" Move to another account ");
+        let block = Block::bordered().title(t(" Move to another account "));
         let inner = block.inner(area);
         f.render_widget(block, area);
         self.hits.clear();
@@ -228,12 +231,12 @@ Exit. A long conversation uses much of the new limit.";
         }
         let count = self.chosen().count();
         let (yes, style) = match count {
-            0 => ("[Y MOVE]".to_string(), Style::new().dim()),
-            1 => ("[Y MOVE]".to_string(), Style::new().green().bold()),
-            n => (format!("[Y MOVE {n}]"), Style::new().green().bold()),
+            0 => (t("[Y MOVE]").to_string(), Style::new().dim()),
+            1 => (t("[Y MOVE]").to_string(), Style::new().green().bold()),
+            n => (say!("[Y MOVE {}]", n), Style::new().green().bold()),
         };
         let buttons = [
-            (Press::Close, "[ESC CANCEL]".to_string(), Style::new()),
+            (Press::Close, t("[ESC CANCEL]").to_string(), Style::new()),
             (Press::Move, yes, style),
         ];
         let mut x = inner.x + 1;

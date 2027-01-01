@@ -168,6 +168,7 @@
 - [x] `[COMMANDS ON]` per project: approve new commands on the phone, but never remove their "ask every time"
 - [x] Telegram waits 3 minutes (2 in another window), 10 seconds without a window, 40 seconds after a laptop was closed; `[PAUSE]`
 - [x] `[LANGUAGE]` for answers of Claude and phone messages; tasks for workers in the user's language
+- [x] `[LANGUAGE]` for the whole screen, and the same button names in the guide of leaders; a test finds texts without a translation
 - [x] The Inbox says why `[A APPROVE ALL]` is missing
 
 ## Released in 0.3.4
@@ -180,10 +181,9 @@
 - [x] `[RENAME]` in `[DETAILS]`: another name for a leader. Its folder keeps the old one, because Claude finds conversations by folder
 
 ## Later
-For 2 to 4 the user sees the design first.
-1. All buttons and texts of Mandor in the chosen language, in one release
-2. Try a worker's result on another port before the commit
-3. Leaders read a database with an account that can only read
-4. Leaders call an API on `localhost`, only on approved ports
-5. Split the changes in one file over several commits
-6. Stash, delete branch, and rebase from the git menu
+For 1 to 3 the user sees the design first.
+1. Try a worker's result on another port before the commit
+2. Leaders read a database with an account that can only read
+3. Leaders call an API on `localhost`, only on approved ports
+4. Split the changes in one file over several commits
+5. Stash, delete branch, and rebase from the git menu

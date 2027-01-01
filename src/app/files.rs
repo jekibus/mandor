@@ -11,6 +11,7 @@ use ratatui::layout::Position;
 use super::{App, Popup};
 use crate::desk::Desk;
 use crate::files::{self, Buttons, Click, Hits, Mode, Page, Place, Status, Tab, Timer, Tree};
+use crate::language;
 use crate::search::{self, Entry, Search};
 
 /// The most file names shown when file contents are searched too.
@@ -150,7 +151,7 @@ impl App {
         self.work(job, move |app, (result, place): (Result<Found>, Place)| {
             let folder = app.files.folders.entry(place).or_default();
             folder.timers.entry(tab).or_default().finish();
-            folder.error = result.as_ref().err().map(|e| format!("{e:#}"));
+            folder.error = result.as_ref().err().map(language::error);
             match result {
                 Ok(Found::Tree(paths)) => folder.tree.fill(paths),
                 Ok(Found::Status(status)) => {

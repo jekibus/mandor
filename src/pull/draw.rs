@@ -8,6 +8,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::{Field, Found, PullPopup, Stage};
 use crate::github::Compare;
+use crate::language::{many, say, t};
 use crate::text::clip;
 use crate::view;
 
@@ -23,13 +24,9 @@ impl PullPopup {
     fn summary(&self) -> Vec<(String, Style)> {
         let warn = Style::new().fg(Color::LightYellow);
         let compare = match &self.found {
-            Found::Checking => return vec![("Comparing...".into(), Style::new().dim())],
+            Found::Checking => return vec![(t("Comparing...").into(), Style::new().dim())],
             Found::No(why) => return vec![(why.clone(), Style::new().fg(Color::LightRed))],
             Found::Ready(compare) => compare,
-        };
-        let many = |n: usize, what: &str| match n {
-            1 => format!("1 {what}"),
-            n => format!("{n} {what}s"),
         };
         let mut first = format!(
             "{}, {}.",
@@ -39,17 +36,17 @@ impl PullPopup {
         let style = match &compare.conflicts {
             None => Style::new(),
             Some(files) if files.is_empty() => {
-                first += " No conflicts.";
+                first += t(" No conflicts.");
                 Style::new().fg(Color::LightGreen)
             }
             Some(files) => {
-                first += &format!(" CONFLICTS: {}", files.join(", "));
+                first += &say!(" CONFLICTS: {}", files.join(", "));
                 warn
             }
         };
         let push = compare.push.map(|n| match n {
-            0 => "The branch is not on GitHub yet and will be pushed.".to_string(),
-            n => format!("{} not on GitHub yet, will be pushed.", many(n, "commit")),
+            0 => t("The branch is not on GitHub yet and will be pushed.").to_string(),
+            n => say!("{} not on GitHub yet, will be pushed.", many(n, "commit")),
         });
         let push = push.map(|text| (text, warn));
         [(first, style)].into_iter().chain(push).collect()
@@ -59,11 +56,11 @@ impl PullPopup {
         self.fields.clear();
         (self.create, self.close) = (Rect::ZERO, Rect::ZERO);
         let project = self.project.file_name().unwrap_or_default();
-        let name = format!(" New PR · {} ", clip(&project.to_string_lossy(), 40));
+        let name = say!(" New PR · {} ", clip(&project.to_string_lossy(), 40));
         let note = match &self.stage {
             Stage::Form => None,
-            Stage::Loading => Some((name.as_str(), "Getting the branches...")),
-            Stage::Sending => Some((name.as_str(), "Creating the PR...")),
+            Stage::Loading => Some((name.as_str(), t("Getting the branches..."))),
+            Stage::Sending => Some((name.as_str(), t("Creating the PR..."))),
             Stage::Done(title, text) => Some((*title, text.as_str())),
         };
         if let Some((title, text)) = note {
@@ -90,8 +87,8 @@ impl PullPopup {
             false => Style::new(),
         };
         let sides = [
-            (Field::From, "From", &self.branches.from),
-            (Field::To, "To", &self.branches.to),
+            (Field::From, t("From"), &self.branches.from),
+            (Field::To, t("To"), &self.branches.to),
         ];
         for (y, (field, label, branch)) in sides.into_iter().enumerate() {
             let line = row(y as u16, 1);
@@ -119,8 +116,8 @@ impl PullPopup {
 
         let body = inner.height.saturating_sub(FIXED).max(1);
         let places = [
-            (Field::Title, "Title", row(5, 2)),
-            (Field::Body, "Body", row(7, body)),
+            (Field::Title, t("Title"), row(5, 2)),
+            (Field::Body, t("Body"), row(7, body)),
         ];
         for (field, label, place) in places {
             let on = self.focus == field;
@@ -133,7 +130,11 @@ impl PullPopup {
             self.fields.push((field, right(place)));
         }
 
-        let mark = if self.draft { "[x] DRAFT" } else { "[ ] DRAFT" };
+        let mark = if self.draft {
+            t("[x] DRAFT")
+        } else {
+            t("[ ] DRAFT")
+        };
         let place = Rect {
             width: mark.len() as u16,
             ..row(7 + body, 1)
@@ -143,8 +144,8 @@ impl PullPopup {
         self.fields.push((Field::Draft, place));
 
         let create = match &self.found {
-            Found::Ready(Compare { push: Some(_), .. }) => "[^S PUSH + CREATE]",
-            _ => "[^S CREATE]",
+            Found::Ready(Compare { push: Some(_), .. }) => t("[^S PUSH + CREATE]"),
+            _ => t("[^S CREATE]"),
         };
         let button = |x: u16, text: &str| Rect {
             x,
@@ -152,12 +153,12 @@ impl PullPopup {
             ..row(8 + body, 1)
         };
         self.create = button(inner.x + 1, create).intersection(inner);
-        self.close = button(self.create.right() + 2, "[ESC CANCEL]").intersection(inner);
+        self.close = button(self.create.right() + 2, t("[ESC CANCEL]")).intersection(inner);
         let style = match self.ready() {
             Some(_) => Style::new().green().bold(),
             None => Style::new().dim(),
         };
         f.render_widget(Paragraph::new(create).style(style), self.create);
-        f.render_widget("[ESC CANCEL]", self.close);
+        f.render_widget(t("[ESC CANCEL]"), self.close);
     }
 }

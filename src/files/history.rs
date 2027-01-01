@@ -11,6 +11,7 @@ use ratatui::widgets::{Paragraph, Wrap};
 
 use super::git;
 use crate::gitops::{Kind, Ref, refs};
+use crate::language::{self, t};
 use crate::text::clip;
 
 /// This many of the latest commits, so that large repos stay fast.
@@ -110,7 +111,7 @@ pub struct History {
 
 impl History {
     pub fn finish(&mut self, loaded: Result<Vec<Step>>) {
-        self.error = loaded.as_ref().err().map(|e| format!("{e:#}"));
+        self.error = loaded.as_ref().err().map(language::error);
         if let Ok(steps) = loaded {
             self.steps = Some(steps);
         }
@@ -169,7 +170,7 @@ impl History {
         let mut area = area;
         if area.height > 3 {
             area.height -= 1;
-            let label = if focused { "[M MENU]" } else { "[MENU]" };
+            let label = if focused { t("[M MENU]") } else { t("[MENU]") };
             let size = label.len() as u16;
             let foot = Rect::new(area.x + 1, area.bottom(), area.width.saturating_sub(1), 1);
             self.menu = Rect {
@@ -183,8 +184,8 @@ impl History {
         let count = self.steps.as_ref().map_or(0, Vec::len);
         let note = match (&self.steps, &self.error) {
             (_, Some(error)) => Some(Span::raw(format!(" {error}")).light_red()),
-            (None, _) => Some(Span::raw(" loading...").dim()),
-            (Some(steps), _) if steps.is_empty() => Some(Span::raw(" No commits yet.").dim()),
+            (None, _) => Some(Span::raw(t(" loading...")).dim()),
+            (Some(steps), _) if steps.is_empty() => Some(Span::raw(t(" No commits yet.")).dim()),
             _ => None,
         };
         if let Some(note) = note {

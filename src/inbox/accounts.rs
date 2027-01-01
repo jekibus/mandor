@@ -7,6 +7,7 @@ use ratatui::widgets::Paragraph;
 
 use super::{Choice, InboxPopup, paint};
 use crate::app::Accounts;
+use crate::language::t;
 
 impl InboxPopup {
     /// Height of the account line and its warning.
@@ -33,7 +34,7 @@ impl InboxPopup {
             x += width + 2;
             rect
         };
-        put(f, "Account".into());
+        put(f, t("Account").into());
         for (name, used) in &accounts.choices {
             let mark = if name == selected { "(•)" } else { "( )" };
             let used = used.map_or(String::new(), |used| format!(" {used}%"));
@@ -48,7 +49,7 @@ impl InboxPopup {
             if let Some(next) = next {
                 let choice = Choice::Account((*next).clone());
                 self.next = Some(choice.clone());
-                let rect = put(f, "[A NEXT]".into());
+                let rect = put(f, t("[A NEXT]").into());
                 self.buttons.push((choice, rect));
             }
         }

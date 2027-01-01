@@ -12,6 +12,7 @@ use ratatui::widgets::{Block, Borders, Paragraph};
 
 pub use self::report::{Report, tidy};
 use crate::columns::Status;
+use crate::language::t;
 use crate::run::{Run, State};
 use crate::text::{clip, wrap};
 
@@ -161,9 +162,9 @@ impl Page {
     /// A command of a project. The first button starts or stops it, and the name opens its tab.
     pub fn run(&mut self, run: &Run, state: State, project: &Path) {
         let button = match (state, run.service) {
-            (State::Running, _) => "[STOP]",
-            (_, true) => "[START]",
-            (_, false) => "[RUN]",
+            (State::Running, _) => t("[STOP]"),
+            (_, true) => t("[START]"),
+            (_, false) => t("[RUN]"),
         };
         let style = match state {
             State::Running | State::Ended(0) => Style::new().green(),
@@ -174,7 +175,7 @@ impl Page {
         let mut buttons = vec![(button, Some(Click::Run(place().0, place().1)))];
         if state != State::Running {
             let delete = Click::DeleteRun(place().0, place().1);
-            buttons.insert(0, (DELETE, Some(delete)));
+            buttons.insert(0, (t(DELETE), Some(delete)));
         }
         let used: usize = buttons.iter().map(|(text, _)| text.len() + 1).sum();
         let room = self.width.saturating_sub(used + 2);
@@ -195,7 +196,7 @@ impl Page {
 
     /// The report fills the height that the other parts leave free.
     pub fn report(&mut self, text: &str) {
-        self.head("LAST REPORT", "[MORE]", Click::Report);
+        self.head(t("LAST REPORT"), t("[MORE]"), Click::Report);
         self.report = Some((self.rows.len(), tidy(text)));
     }
 
@@ -203,7 +204,7 @@ impl Page {
     pub fn draw(mut self, f: &mut Frame, area: Rect, first: &mut usize) -> Vec<(Click, Rect)> {
         let block = Block::new()
             .borders(Borders::LEFT | Borders::TOP)
-            .title(" DETAILS ");
+            .title(t(" DETAILS "));
         let inner = block.inner(area);
         f.render_widget(block, area);
         let height = usize::from(inner.height);
@@ -234,9 +235,9 @@ impl Page {
                 let size = text.len() as u16;
                 let x = right.saturating_sub(size);
                 let button = Rect::new(x, y, size, 1).intersection(place);
-                let style = match text {
-                    DELETE => Style::reset().light_red(),
-                    _ => Style::reset(),
+                let style = match text == t(DELETE) {
+                    true => Style::reset().light_red(),
+                    false => Style::reset(),
                 };
                 f.render_widget(Paragraph::new(text).style(style), button);
                 right = x.saturating_sub(1);

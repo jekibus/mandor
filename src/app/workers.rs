@@ -9,6 +9,7 @@ use super::App;
 use super::jobs::respond;
 use crate::command::{self, Command};
 use crate::ipc::{Reply, Request};
+use crate::language::say;
 use crate::notify::{Kind, Place};
 use crate::store::Worker;
 
@@ -271,7 +272,7 @@ starting, or its screen has a question or unsent text from the user."
             }
             "StopFailure" => {
                 report.0 = "stopped by an error".into();
-                let news = format!("{} stopped by an error", worker.name);
+                let news = say!("{} stopped by an error", worker.name);
                 self.add_news(news, true, Place::Worker(id.into()));
                 let offered = self.failed(worker.clone(), &worker.account, &text);
                 let next = match offered {

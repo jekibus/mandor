@@ -7,6 +7,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::{Form, Item};
+use crate::language::{say, t};
 use crate::limits::Limits;
 use crate::text::short_path;
 
@@ -39,7 +40,7 @@ impl Form {
             return b.draw(f, popup);
         }
         f.render_widget(Clear, popup);
-        let block = Block::bordered().title(" New leader ");
+        let block = Block::bordered().title(t(" New leader "));
         let inner = block.inner(popup);
         f.render_widget(block, popup);
         self.items.clear();
@@ -50,7 +51,7 @@ impl Form {
             let area = Rect::new(x, y, cells(text), 1).intersection(inner);
             f.render_widget(Paragraph::new(text).dim(), area);
         };
-        label(f, x, y, "Name");
+        label(f, x, y, t("Name"));
         let name = self.name();
         let field = Rect::new(x + 6, y, inner.width.saturating_sub(8), 1).intersection(inner);
         // The automatic name is dimmed, until the user changes it.
@@ -66,10 +67,10 @@ impl Form {
             f.set_cursor_position((field.x + width.min(field.width), y));
         }
         y += 2;
-        label(f, x, y, "Leader account, limit used");
+        label(f, x, y, t("Leader account, limit used"));
         y += 1;
         if self.accounts.is_empty() {
-            label(f, x, y, LOGIN);
+            label(f, x, y, t(LOGIN));
         }
         let mut at = x;
         for (i, (name, used)) in limits.choices(&self.accounts).iter().enumerate() {
@@ -93,8 +94,8 @@ impl Form {
         let widths: Vec<u16> = self.accounts.iter().map(|a| cells(a).max(3) + 2).collect();
         let remove = inner.right().saturating_sub(8);
         let table = remove.saturating_sub(widths.iter().sum()).max(x + 16);
-        label(f, x, y, "Projects");
-        label(f, table, y, "Worker accounts");
+        label(f, x, y, t("Projects"));
+        label(f, table, y, t("Worker accounts"));
         y += 1;
         let mut at = table;
         for (name, width) in self.accounts.iter().zip(&widths) {
@@ -103,7 +104,7 @@ impl Form {
         }
         y += 1;
         if count == 0 {
-            label(f, x, y, "None yet. Add a folder below.");
+            label(f, x, y, t("None yet. Add a folder below."));
             y += 1;
         }
         for i in self.first..self.first + self.shown {
@@ -122,38 +123,38 @@ impl Form {
                 self.item(f, inner, at, y, Item::Worker(i, a), &text);
                 at += width;
             }
-            self.item(f, inner, remove, y, Item::Remove(i), "[DEL]");
+            self.item(f, inner, remove, y, Item::Remove(i), t("[DEL]"));
             y += 1;
         }
         y += 1;
-        self.item(f, inner, x, y, Item::Add, "[ADD]");
+        self.item(f, inner, x, y, Item::Add, t("[ADD]"));
         if self.shown < count {
             label(
                 f,
                 x + 20,
                 y,
-                &format!("{} of {count}, scroll for more", self.shown),
+                &say!("{} of {}, scroll for more", self.shown, count),
             );
         }
         y += 2;
-        label(f, x, y, "Max workers at once");
+        label(f, x, y, t("Max workers at once"));
         let end = self.item(f, inner, x + 24, y, Item::Less, "[-]");
         label(f, end + 1, y, &self.choices.max_workers.to_string());
         self.item(f, inner, end + 3, y, Item::More, "[+]");
         y += 2;
         let error = Rect::new(x, y, inner.width.saturating_sub(1), 1).intersection(inner);
         if self.error.is_empty() {
-            label(f, x, y, TRUST);
+            label(f, x, y, t(TRUST));
         }
         f.render_widget(Paragraph::new(self.error.as_str()).fg(Color::Red), error);
         y += 1;
         let mut at = x;
         if !self.home_screen {
-            at = self.item(f, inner, x, y, Item::Cancel, "[CANCEL]") + 2;
+            at = self.item(f, inner, x, y, Item::Cancel, t("[CANCEL]")) + 2;
         }
-        at = self.item(f, inner, at, y, Item::Start, "[NEW]") + 2;
-        at = self.item(f, inner, at, y, Item::Terminal, "[TERMINAL]") + 2;
-        self.item(f, inner, at, y, Item::Language, self.language.button());
+        at = self.item(f, inner, at, y, Item::Start, t("[NEW]")) + 2;
+        at = self.item(f, inner, at, y, Item::Terminal, t("[TERMINAL]")) + 2;
+        self.item(f, inner, at, y, Item::Language, t(self.language.button()));
     }
 
     /// Draw one part and record its position. Returns the column after it.
