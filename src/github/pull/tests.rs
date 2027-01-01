@@ -107,3 +107,18 @@ fn finds_conflicts_without_touching_files() {
     assert_eq!(git(&work, &["status", "--porcelain"]).unwrap(), "");
     assert_eq!(fs::read_to_string(work.join("a.txt")).unwrap(), "dev\n");
 }
+
+#[test]
+fn leaders_only_compare_what_is_on_github() {
+    let work = setup();
+    let error = |from, to| format!("{:#}", compare_remote(&work, from, to).unwrap_err());
+    assert!(error("feat", "dev").contains("feat is not on GitHub"));
+    assert!(error("dev", "dev").contains("same branch"));
+    run(&work, &["push", "-q", "origin", "feat"]);
+    assert!(error("dev", "feat").contains("no commits"));
+    // Not pushed, so it is not part of the PR.
+    commit(&work, "c.txt", "c\n", "later");
+    let found = compare_remote(&work, "feat", "dev").unwrap();
+    assert_eq!((found.push, found.commits), (None, 1));
+    assert_eq!(found.list, "- feat: login");
+}

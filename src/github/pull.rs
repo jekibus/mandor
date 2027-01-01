@@ -1,4 +1,5 @@
-//! A new PR between two branches, made by the user. Only `open` changes GitHub.
+//! A new PR between two branches, made by the user or proposed by a leader.
+//! Only `open` changes GitHub.
 
 use std::path::Path;
 
@@ -38,6 +39,8 @@ pub struct Compare {
     pub conflicts: Option<Vec<String>>,
     pub title: String,
     pub body: String,
+    /// One line per commit.
+    pub list: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -117,6 +120,36 @@ pub fn compare(project: &Path, from: &str, to: &str, sent: bool) -> Result<Compa
         bail!("Pick two different branches.");
     }
     let (head, push) = head(project, from, sent)?;
+    between(project, from, to, head, push)
+}
+
+/// Only what is on GitHub now, without commits that are only on this computer.
+pub fn compare_remote(project: &Path, from: &str, to: &str) -> Result<Compare> {
+    if from == to {
+        bail!("--from and --to are the same branch");
+    }
+    let bases = Bases::load(project, None, None)?;
+    if bases.local {
+        bail!("this project has no remote, so a PR is not possible");
+    }
+    for name in [from, to] {
+        if !bases.names.iter().any(|n| n == name) {
+            bail!("branch {name} is not on GitHub");
+        }
+    }
+    fetch(project)?;
+    let name = format!("refs/remotes/origin/{from}");
+    let head = git(project, &["rev-parse", "-q", "--verify", &name])?;
+    between(project, from, to, head.trim().into(), None)
+}
+
+fn between(
+    project: &Path,
+    from: &str,
+    to: &str,
+    head: String,
+    push: Option<usize>,
+) -> Result<Compare> {
     let base = format!("refs/remotes/origin/{to}");
     let range = format!("{base}..{head}");
     let commits = count(project, &[&range])?;
@@ -126,7 +159,7 @@ pub fn compare(project: &Path, from: &str, to: &str, sent: bool) -> Result<Compa
     let both = format!("{base}...{head}");
     let files = git(project, &["diff", "--name-only", "-z", &both])
         .with_context(|| format!("{from} and {to} have no history in common"))?;
-    let (title, body) = text(project, &range, from, to)?;
+    let (title, body, list) = text(project, &range, from, to)?;
     Ok(Compare {
         push,
         commits,
@@ -134,6 +167,7 @@ pub fn compare(project: &Path, from: &str, to: &str, sent: bool) -> Result<Compa
         conflicts: conflicts(project, &base, &head),
         title,
         body,
+        list,
         head,
     })
 }
@@ -155,7 +189,7 @@ fn conflicts(project: &Path, base: &str, head: &str) -> Option<Vec<String>> {
 }
 
 /// A first title and text from the commits.
-fn text(project: &Path, range: &str, from: &str, to: &str) -> Result<(String, String)> {
+fn text(project: &Path, range: &str, from: &str, to: &str) -> Result<(String, String, String)> {
     let log = |format: &str| {
         let text = git(
             project,
@@ -166,19 +200,20 @@ fn text(project: &Path, range: &str, from: &str, to: &str) -> Result<(String, St
     };
     let subjects = log("--format=%s")?;
     let subjects: Vec<_> = subjects.lines().collect();
-    if let [only] = subjects[..] {
-        return Ok((only.into(), log("--format=%b")?.trim().into()));
+    let mut list: Vec<_> = subjects.iter().map(|s| format!("- {s}")).collect();
+    if list.len() > LISTED {
+        list.truncate(LISTED);
+        list.push(format!("- and {} more commits", subjects.len() - LISTED));
     }
-    let mut body: Vec<_> = subjects.iter().map(|s| format!("- {s}")).collect();
-    if body.len() > LISTED {
-        body.truncate(LISTED);
-        body.push(format!("- and {} more commits", subjects.len() - LISTED));
+    let list = list.join("\n");
+    if let [only] = subjects[..] {
+        return Ok((only.into(), log("--format=%b")?.trim().into(), list));
     }
     let title = match subjects.first() {
         Some(first) if !SHARED.contains(&from) => first.to_string(),
         _ => format!("Merge {from} into {to}"),
     };
-    Ok((title, body.join("\n")))
+    Ok((title, list.clone(), list))
 }
 
 /// Number of the open PR between these branches, if there is one.

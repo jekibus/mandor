@@ -67,10 +67,7 @@ pub fn read(call: Call, repo: &str, change: &Change) -> Result<(Value, Before)> 
 }
 
 pub fn plan(call: Call, change: &Change) -> Result<Planned> {
-    let repo = text(&call("GET", "repos/{owner}/{repo}", None)?["full_name"]);
-    if repo.is_empty() {
-        bail!("cannot read the repository from gh");
-    }
+    let repo = super::new::repo(call)?;
     if let Act::Release(release) = &change.act {
         return plan_release(call, repo, change, release);
     }

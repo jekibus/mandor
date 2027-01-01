@@ -11,7 +11,7 @@ impl Proposal {
             Step::Check(_) | Step::SetRun(_) | Step::RunOff(_) | Step::Commit(_) => true,
             Step::Deliver(bundle) => bundle.push.is_none() && bundle.pr.is_none(),
             Step::Issue(_) => true,
-            Step::Change(planned) => !planned.change.is_release(),
+            Step::Change(planned) => !planned.change.alone(),
             // A choice, or an effect that should be looked at before the next one.
             Step::New(_)
             | Step::Git(_)

@@ -5,7 +5,8 @@ use std::cell::RefCell;
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
-use super::{Change, Planned, apply, parse, prepare};
+use super::{Act, Change, Planned, apply, new, parse, prepare};
+use crate::github::Compare;
 
 struct Hub {
     issue: RefCell<Value>,
@@ -42,6 +43,7 @@ impl Hub {
         }
         Ok(match path.trim_start_matches("repos/me/shop/") {
             "repos/{owner}/{repo}" => json!({ "full_name": "me/shop" }),
+            "git/ref/heads/dev" => json!({ "object": { "sha": "abc" } }),
             "user" => json!({ "login": "me" }),
             "issues/7" => self.issue.borrow().clone(),
             "pulls/7" => self.pull.borrow().clone(),
@@ -187,6 +189,43 @@ fn releases_use_the_commit_that_was_shown() {
 }
 
 #[test]
+fn a_new_pr_holds_what_was_shown() {
+    let hub = Hub::new();
+    let line = "pr new --project shop --from dev --to main --title Dev_to_main --draft --body x";
+    let change = change(line).unwrap();
+    assert!(change.alone());
+    let Act::New(pr) = &change.act else {
+        panic!("{change:?}");
+    };
+    let mut found = Compare {
+        head: "abc".into(),
+        push: None,
+        commits: 2,
+        files: 3,
+        conflicts: Some(vec!["a.txt".into()]),
+        title: String::new(),
+        body: String::new(),
+        list: "- one\n- two".into(),
+    };
+    let planned = new::describe("me/shop".into(), &change, pr, &found);
+    assert!(planned.note.contains("2 commits, 3 files") && planned.note.contains("!! CONFLICTS"));
+    assert!(planned.text.contains("Dev to main") && planned.text.ends_with("- one\n- two"));
+    hub.apply(&planned).unwrap();
+    let (path, body) = hub.last();
+    assert_eq!(path, "POST repos/me/shop/pulls");
+    assert_eq!(
+        (&body["head"], &body["base"]),
+        (&json!("dev"), &json!("main"))
+    );
+    assert_eq!(body["draft"], true);
+
+    found.head = "old".into();
+    let planned = new::describe("me/shop".into(), &change, pr, &found);
+    assert!(error(hub.apply(&planned)).contains("other commits"));
+    assert_eq!(hub.sent.borrow().len(), 1);
+}
+
+#[test]
 fn refuses_wrong_commands() {
     for wrong in [
         "issue edit 7 --project shop",
@@ -204,6 +243,11 @@ fn refuses_wrong_commands() {
         "release new ../v1 --project shop --target main --body x",
         "release new v1 --project shop --target ../../x --body x",
         "release new v1 --project shop --body x",
+        "pr new --project shop --from dev --title a --body x",
+        "pr new --project shop --from ../dev --to main --title a --body x",
+        "pr new --project shop --from dev --to main --title a\nb --body x",
+        "pr new --project shop --from dev --to main --body x",
+        "issue new --project shop --from dev --to main --title a --body x",
     ] {
         assert!(change(wrong).is_err(), "{wrong}");
     }

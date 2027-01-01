@@ -60,6 +60,7 @@
 - [x] Issues show their assignee behind the status (`WIP · name +1`, the user first), and `[FIND]` finds that name
 - [x] Issues in progress are listed above `[STATUS]` as `IN PROGRESS`, not filtered and not listed twice. 3 at first, the rest with `[MORE]`
 - [x] `[NEW PR]`: the user makes a PR from any branch to another, with a push if needed. Title and text come from the commits
+- [x] `pr new`: leaders propose a PR between two branches on GitHub, such as dev to main. The Inbox shows its commits and conflicts
 - [x] `[NEW PR]`: try it on a real GitHub repository
 - [x] Leaders propose edits, comments, closing, labels, and assignees of issues and PRs, plus PR reviews, drafts, CI reruns, and releases
 - [x] `issue images`: leaders see the pictures of an issue or PR

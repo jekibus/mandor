@@ -9,6 +9,9 @@ use super::{Act, Before, Call, Edit, Planned, Verdict};
 pub fn apply(call: Call, planned: &Planned) -> Result<String> {
     let (repo, change) = (&planned.repo, &planned.change);
     let n = change.number;
+    if let Act::New(pr) = &change.act {
+        return super::new::apply(call, planned, pr);
+    }
     if let Act::Release(r) = &change.act {
         if has_tag(call, repo, &r.tag)? {
             bail!("the tag {} exists by now, so nothing was changed", r.tag);
@@ -78,7 +81,7 @@ Read it again and propose it again if it still makes sense"
             }
             return Ok(format!("CI runs started again: {}.", now.runs.len()));
         }
-        Act::Release(_) => unreachable!("handled above"),
+        Act::Release(_) | Act::New(_) => unreachable!("handled above"),
     };
     Ok(format!("Done: {}", address(&made)))
 }
@@ -101,7 +104,7 @@ fn moved(act: &Act, old: &Before, now: &Before) -> Option<&'static str> {
         Act::Draft(_) => differs(old.draft != now.draft, "the state"),
         Act::Review(..) => differs(old.head != now.head, "the code"),
         Act::Rerun => differs((&old.head, &old.runs) != (&now.head, &now.runs), "the CI"),
-        Act::Release(_) => None,
+        Act::Release(_) | Act::New(_) => None,
     }
 }
 

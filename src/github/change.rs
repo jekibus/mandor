@@ -3,6 +3,7 @@
 
 mod apply;
 mod diff;
+mod new;
 mod parse;
 mod prepare;
 #[cfg(test)]
@@ -13,6 +14,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use serde_json::Value;
 
+use super::pull::NewPr;
 use super::{Kind, gh};
 
 /// Above the changed lines of a text. The Inbox colours what follows.
@@ -22,7 +24,7 @@ pub const LINES: &str = "━━ Changed lines ━━";
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     pub kind: Kind,
-    /// Issue or PR. 0 for a release.
+    /// Issue or PR. 0 for a release or a new PR.
     pub number: u64,
     pub act: Act,
 }
@@ -40,6 +42,8 @@ pub enum Act {
     /// Run the failed CI jobs of a PR again.
     Rerun,
     Release(Release),
+    /// A PR between two branches, without a worker.
+    New(NewPr),
 }
 
 /// Empty parts stay as they are.
@@ -116,12 +120,13 @@ impl Change {
             (Act::Review(..), _) => "PR review",
             (Act::Rerun, _) => "run failed CI again",
             (Act::Release(_), _) => "new release",
+            (Act::New(_), _) => "new PR",
         }
     }
 
-    /// A tag can start a deploy, so releases are always decided one by one.
-    pub fn is_release(&self) -> bool {
-        matches!(self.act, Act::Release(_))
+    /// Decided one by one, never with others: a tag can start a deploy, and PRs should be read.
+    pub fn alone(&self) -> bool {
+        matches!(self.act, Act::Release(_) | Act::New(_))
     }
 }
 
@@ -145,10 +150,11 @@ pub use self::parse::{is_change, parse};
 
 /// Reads GitHub and checks the change. Changes nothing.
 pub fn plan(project: &Path, change: &Change) -> Result<Planned> {
-    prepare::plan(
-        &|method, path, body| call(project, method, path, body),
-        change,
-    )
+    let call: Call = &|method, path, body| call(project, method, path, body);
+    match &change.act {
+        Act::New(pr) => new::plan(project, new::repo(call)?, change, pr),
+        _ => prepare::plan(call, change),
+    }
 }
 
 pub fn apply(project: &Path, planned: &Planned) -> Result<String> {

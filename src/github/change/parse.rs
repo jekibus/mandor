@@ -1,9 +1,11 @@
-//! Reads the commands `mandor issue|pr edit|comment|…` and `mandor release new`.
+//! Reads the commands `mandor issue|pr edit|comment|…` `mandor release new`, and
+//! `mandor pr new`.
 
 use anyhow::{Context, Result, bail};
 
-use super::{Act, Change, Edit, Release, Verdict};
+use super::{Act, Change, Edit, Release, Verdict, new};
 use crate::github::Kind;
+use crate::github::pull::NewPr;
 
 const USE: &str = "wrong use of this command, see `mandor --help`";
 
@@ -70,6 +72,9 @@ impl<'a> Options<'a> {
 
 /// The project folder, and the change.
 pub fn parse(args: &[&str]) -> Result<(String, Change)> {
+    if let ["pr", "new", rest @ ..] = args {
+        return new_pr(Options::new(rest, &["--draft"])?);
+    }
     let [group, verb, subject, rest @ ..] = args else {
         bail!(USE);
     };
@@ -179,6 +184,20 @@ fn new_release(tag: &str, o: &mut Options) -> Result<Release> {
         draft: o.flags.contains(&"--draft"),
         prerelease: o.flags.contains(&"--prerelease"),
     })
+}
+
+fn new_pr(mut o: Options) -> Result<(String, Change)> {
+    let project = o.need("--project")?;
+    let pr = NewPr {
+        from: new::branch(o.need("--from")?)?,
+        to: new::branch(o.need("--to")?)?,
+        title: o.need("--title")?,
+        body: o.need("--body")?,
+        draft: o.flags.contains(&"--draft"),
+    };
+    one_line(&pr.title)?;
+    o.end()?;
+    Ok((project, new::change(pr)))
 }
 
 fn one_line(title: &str) -> Result<()> {

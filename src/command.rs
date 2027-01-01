@@ -85,7 +85,7 @@ pub fn parse(args: &[String]) -> Result<Command> {
             let (project, change) = github::parse_change(&words)?;
             Command::Change(project, change)
         }
-        ["release", "new", ..] => {
+        ["release" | "pr", "new", ..] => {
             let (project, change) = github::parse_change(&words)?;
             Command::Change(project, change)
         }

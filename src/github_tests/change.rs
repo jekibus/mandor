@@ -51,16 +51,20 @@ fn github_changes_only_after_approval() {
         "x",
     ];
     assert!(ask(&mut ui, &release).ok);
+    let pr = "pr new --project shop --from dev --to main --title x --body x";
+    let pr: Vec<_> = pr.split(' ').collect();
+    assert!(ask(&mut ui, &pr).ok);
     ui.click("[OPEN]");
     ui.click("[A APPROVE ALL]");
     ui.shows("Approve these 2?");
-    ui.shows("Not included, to decide one by one: 1.");
+    ui.shows("Not included, to decide one by one: 2.");
     ui.click("[Y APPROVE 2]");
     let mut news = String::new();
     while !(news.contains("(edit issue) approved") && news.contains("(close issue) approved")) {
         news += &ask(&mut ui, &["worker", "wait"]).text;
     }
     assert!(made("edit issue") && made("close issue") && !made("new release"));
+    assert!(!made("new PR"));
 
     let other = ["issue", "close", "3", "--project", "other"];
     assert!(!ask(&mut ui, &other).ok, "not a project of this leader");
