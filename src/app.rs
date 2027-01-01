@@ -2,6 +2,7 @@
 
 mod account;
 mod alerts;
+mod allowed;
 mod batch;
 mod board;
 mod branch;

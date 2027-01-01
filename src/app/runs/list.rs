@@ -8,7 +8,7 @@ use ratatui::style::Stylize;
 use ratatui::text::Line;
 
 use super::App;
-use crate::details::Page;
+use crate::details::{Click, Page};
 use crate::run::{Run, State};
 
 /// The most commands shown before `[MORE]`. Running ones are always shown.
@@ -87,9 +87,9 @@ impl App {
         let few = active.max(SHOWN);
         match (total > few, self.details.runs.all) {
             (false, _) => page.title("RUN"),
-            (true, true) => page.fold("RUN", "[LESS]"),
+            (true, true) => page.head("RUN", "[LESS]", Click::Runs),
             (true, false) => {
-                page.fold(&format!("RUN {few} of {total}"), "[MORE]");
+                page.head(&format!("RUN {few} of {total}"), "[MORE]", Click::Runs);
                 let mut room = few - active;
                 for (_, runs) in &mut groups {
                     runs.retain(|r| {

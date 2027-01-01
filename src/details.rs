@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
@@ -34,6 +34,8 @@ pub enum Click {
     Rename,
     /// Move this session to another account.
     Account,
+    /// Choose the accounts for workers of this leader.
+    Allowed,
     /// Show all commands, or only some of them.
     Runs,
     /// Open its tab.
@@ -108,23 +110,21 @@ impl Page {
         self.line(Line::styled(text.to_string(), Style::new().dim()));
     }
 
-    /// The title of a part that can show more or less.
-    pub fn fold(&mut self, text: &str, button: &'static str) {
+    /// The title of a part, with a button.
+    pub fn head(&mut self, text: &str, button: &'static str, click: Click) {
         self.title(text);
         if let Some(row) = self.rows.last_mut() {
             row.buttons = vec![(button, None)];
-            row.click = Some(Click::Runs);
+            row.click = Some(click);
         }
     }
 
-    /// The account and its limits, with a button to change it.
-    pub fn account(&mut self, line: Vec<Span<'static>>) {
-        self.title("ACCOUNT");
-        if let Some(row) = self.rows.last_mut() {
-            row.buttons = vec![("[ACCOUNT]", None)];
-            row.click = Some(Click::Account);
-        }
-        self.line(line);
+    /// A project of a leader, and the accounts its workers may use.
+    pub fn project(&mut self, name: &str, accounts: &str) {
+        let name = clip(name, self.width * 2 / 3);
+        let room = self.width.saturating_sub(name.chars().count() + 1);
+        let accounts = clip(accounts, room);
+        self.line(vec![Span::raw(name), format!(" {accounts:>room$}").dim()]);
     }
 
     /// `text` with a button behind it. The whole line can be clicked.
@@ -195,11 +195,7 @@ impl Page {
 
     /// The report fills the height that the other parts leave free.
     pub fn report(&mut self, text: &str) {
-        self.title("LAST REPORT");
-        if let Some(row) = self.rows.last_mut() {
-            row.buttons = vec![("[MORE]", None)];
-            row.click = Some(Click::Report);
-        }
+        self.head("LAST REPORT", "[MORE]", Click::Report);
         self.report = Some((self.rows.len(), tidy(text)));
     }
 

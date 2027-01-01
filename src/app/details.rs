@@ -30,7 +30,7 @@ pub(super) struct Details {
     pub(super) runs: RunList,
 }
 
-fn name(path: &Path) -> String {
+pub(super) fn name(path: &Path) -> String {
     let name = path.file_name().unwrap_or(path.as_os_str());
     name.to_string_lossy().into_owned()
 }
@@ -57,7 +57,8 @@ impl App {
         if let Some(account) = account {
             let mut line = vec![Span::raw(format!("{account}  "))];
             line.extend(limits::numbers(&self.limits.get(&account)));
-            page.account(line);
+            page.head("ACCOUNT", "[ACCOUNT]", Click::Account);
+            page.line(line);
         }
         if let Some(w) = &worker {
             let own = |a: &Worker| a.session_id == w.session_id;
@@ -216,9 +217,10 @@ impl App {
             let status = session(&w).map_or(Status::stopped(), Status::of);
             page.worker(&w.name, &status, w.session_id.clone());
         }
-        page.title("PROJECTS");
+        page.head("PROJECTS", "[ACCOUNTS]", Click::Allowed);
         for path in self.store.projects(leader) {
-            page.line(clip(&name(&path), page.width));
+            let accounts = self.store.worker_accounts(leader, &path);
+            page.project(&name(&path), &accounts.join(" "));
         }
     }
 
@@ -272,6 +274,7 @@ impl App {
                 Some(Click::Run(..) | Click::ShowRun(..)) if !self.details.runs.settled() => {}
                 Some(Click::Rename) => self.ask_rename(),
                 Some(Click::Account) => self.ask_account(self.active),
+                Some(Click::Allowed) => self.ask_allowed(),
                 Some(Click::Runs) => self.details.runs.toggle(),
                 Some(Click::Run(project, name)) => self.toggle_run(&project, &name),
                 Some(Click::DeleteRun(project, name)) => self.ask_delete_run(&project, &name),

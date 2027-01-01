@@ -61,7 +61,7 @@ Run the same command again to update. On Linux it needs no administrator rights 
 
 Ubuntu 24.04 and newer may refuse the sandbox with "setting up uid map: Permission denied" (not in WSL). Claude Code [describes the fix](https://code.claude.com/docs/en/sandbox-troubleshooting).
 
-Pick an account, add a project folder, check which accounts its workers may use, and click `[NEW]`. Then tell the leader what you need.
+Pick an account, add a project folder, check which accounts its workers may use, and click `[NEW]`. Then tell the leader what you need. `[ACCOUNTS]` in `[DETAILS]` changes the worker accounts later.
 
 You can also open sessions directly, without a leader:
 

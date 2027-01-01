@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use crossterm::event::{Event, KeyCode};
+
 use super::{approve, ask, setup_with};
 use crate::store::Store;
 use crate::ui_tests::Ui;
@@ -13,6 +15,10 @@ fn accounts(home: &Path) -> Vec<String> {
     let workers = workers.map(|w| format!("{} {}", w.name, w.account));
     let leader = format!("alfa {}", store.leader_account("alfa").unwrap());
     [leader].into_iter().chain(workers).collect()
+}
+
+fn key(ui: &mut Ui, code: KeyCode) {
+    ui.app.handle(Event::Key(code.into()));
 }
 
 /// Worker "one" works, worker "two" is stopped.
@@ -87,4 +93,52 @@ fn workers_can_stay_or_have_to() {
     ui.click("[Y MOVE]");
     ui.shows("●  alfa me");
     assert_eq!(accounts(&home), ["alfa me", "one job", "two job"]);
+}
+
+#[test]
+fn accounts_for_workers_change_while_the_leader_is_open() {
+    let (mut ui, home) = setup(&["job"]);
+    let allowed = || {
+        let store = Store::load(&home, &home.join(".mandor")).unwrap();
+        store.worker_accounts("alfa", &home.join("shop"))
+    };
+    ui.click("[ACCOUNTS]");
+    ui.shows("Accounts for workers");
+    // The first box is "job", the second one "me".
+    ui.click("[ ]");
+    ui.click("[ESC CANCEL]");
+    assert_eq!(allowed(), ["job"]);
+
+    ui.click("[ACCOUNTS]");
+    ui.click("[x]");
+    ui.click("[ENTER SAVE]");
+    ui.shows("Pick an account for shop.");
+    key(&mut ui, KeyCode::Right);
+    key(&mut ui, KeyCode::Char(' '));
+    key(&mut ui, KeyCode::Enter);
+    ui.hides("Accounts for workers");
+    assert_eq!(allowed(), ["me"]);
+    // A worker keeps its account until the user moves it, and now it may.
+    assert_eq!(accounts(&home), ["alfa job", "one job", "two job"]);
+    ui.click("[ACCOUNT]");
+    ui.click("[Y MOVE 3]");
+    ui.shows("●  one me");
+    ui.shows("○  two me");
+    assert_eq!(accounts(&home), ["alfa me", "one me", "two me"]);
+}
+
+#[test]
+fn proposed_worker_leaves_an_unchecked_account() {
+    let (mut ui, home) = setup(&["job"]);
+    let new = "worker new --project shop --name three --account job --issue none --task x";
+    let new: Vec<_> = new.split(' ').collect();
+    assert!(ask(&mut ui, &new).ok);
+    ui.click("[ACCOUNTS]");
+    ui.click("[x]");
+    key(&mut ui, KeyCode::Right);
+    key(&mut ui, KeyCode::Char(' '));
+    ui.click("[ENTER SAVE]");
+    approve(&mut ui);
+    ui.shows("●  three me");
+    assert_eq!(accounts(&home)[3], "three me");
 }

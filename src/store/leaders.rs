@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 
-use super::{Choices, Leader, Store, Worker};
+use super::{Choices, Leader, Project, Store, Worker};
 use crate::claude;
 use crate::session::Spec;
 use crate::text::{folder_name, now};
@@ -58,6 +58,18 @@ impl Store {
             let found = all.find(|x| x.session_id == w.session_id);
             found.context("unknown worker")?.account = w.account.clone();
         }
+        self.save()
+    }
+
+    /// Accounts that workers of this leader may use, for every project. Workers that already use
+    /// another account keep it.
+    pub fn set_worker_accounts(&mut self, name: &str, projects: &[Project]) -> Result<()> {
+        if let Some(p) = projects.iter().find(|p| p.worker_accounts.is_empty()) {
+            let folder = p.path.file_name().unwrap_or_default();
+            bail!("Pick an account for {}.", folder.to_string_lossy());
+        }
+        let found = self.config.leaders.iter_mut().find(|l| l.name == name);
+        found.context("unknown leader")?.projects = projects.to_vec();
         self.save()
     }
 

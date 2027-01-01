@@ -9,6 +9,7 @@ use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 
 use super::App;
+use super::allowed::Allowed;
 use super::manage::warning;
 use super::merge::MergePopup;
 use super::rename::Rename;
@@ -50,6 +51,8 @@ pub enum Popup {
     /// A command under RUN to remove, and its project.
     DeleteRun(Box<(PathBuf, Run)>, Buttons),
     Rename(Box<Rename>),
+    /// Accounts for the workers of a leader.
+    Allowed(Box<Allowed>),
     /// Name of the leader to delete.
     Delete(String, Buttons),
     /// A terminal that is still running something.
@@ -218,6 +221,7 @@ impl App {
                     *buttons = view::confirm(f, " Close this terminal? ", text, "[Y CLOSE]");
                 }
                 Popup::Rename(rename) => rename.draw(f),
+                Popup::Allowed(popup) => popup.draw(f),
                 Popup::Remote(popup) => popup.draw(f),
                 Popup::Phone(popup) => popup.draw(f, &phone.0, &phone.1, paused),
                 Popup::Merge(popup) => popup.draw(f),
@@ -257,6 +261,10 @@ impl App {
             (Some(Popup::Ask(ask)), _) => {
                 let choice = ask.on_key(k);
                 self.answered(choice);
+            }
+            (Some(Popup::Allowed(popup)), _) => {
+                let choice = popup.on_key(k);
+                self.allowed_answered(choice);
             }
             (Some(Popup::Rename(rename)), _) => {
                 let choice = rename.on_key(k);
@@ -384,6 +392,10 @@ impl App {
             Some(Popup::Phone(popup)) => {
                 let choice = popup.on_mouse(m);
                 self.phone_chosen(choice);
+            }
+            Some(Popup::Allowed(popup)) => {
+                let choice = popup.on_mouse(m);
+                self.allowed_answered(choice);
             }
             Some(Popup::Rename(rename)) => {
                 let choice = rename.click(pos).filter(|_| down);

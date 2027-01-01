@@ -110,6 +110,7 @@
 - [x] Choose the worker account in the Inbox, with a warning if it is almost used up. Mandor never changes it by itself
 - [x] Move a worker or leader to another account when its limit is reached. Always through the Inbox
 - [x] `[ACCOUNT]` in `[DETAILS]` moves a session to another account at any time, a leader together with its workers. The popup is the approval
+- [x] `[ACCOUNTS]` next to PROJECTS changes which accounts the workers of an existing leader may use, per project
 - [x] A leader that switched accounts can still read the project memory of its old account. Not copied, because each account has its own memory that could clash
 - [x] Leaders read the project memory of all accounts checked for the project, because accounts are picked by limits. Read only, not copied
 - [x] Laptop notifications, can be turned off (F8)
